@@ -1,0 +1,45 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Jot.App.App"
+             xmlns:local="using:Jot.App"
+			 xmlns:converters="using:NRS.Mvvm.Converters"
+			 xmlns:appconverters="using:Jot.App.Support.Converters"
+             RequestedThemeVariant="Dark">
+
+	<Application.Styles>
+		<!-- Fluent's own accent (focus rings, scroll bars, selection) set to Jot's amber. -->
+		<FluentTheme>
+			<FluentTheme.Palettes>
+				<ColorPaletteResources x:Key="Dark" Accent="#FFF2B544" RegionColor="#FF0E0F11" />
+			</FluentTheme.Palettes>
+		</FluentTheme>
+		<StyleInclude Source="avares://NRS.Mvvm/Styles/General.axaml"/>
+		<StyleInclude Source="avares://NRS.Mvvm/Styles/ToolbarStyles.axaml"/>
+		<StyleInclude Source="avares://NRS.Mvvm/Styles/DataGrid.axaml"/>
+		<StyleInclude Source="avares://NRS.Mvvm/Styles/Calendar.axaml"/>
+		<StyleInclude Source="avares://NRS.Mvvm/Controls/ControlStyles.axaml"/>
+		<StyleInclude Source="avares://NRS.Mvvm/Controls/FormControls/FormControlStyles.axaml"/>
+
+		<StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+		<!-- Jot's look: colours, type, cards, buttons and inputs. -->
+		<StyleInclude Source="avares://Jot.App/Support/Styles/JotStyles.axaml"/>
+	</Application.Styles>
+
+	<Application.Resources>
+		<ResourceDictionary>
+			<converters:ValidationConverter x:Key="ValidationConverter" />
+			<appconverters:SectionIconConverter x:Key="SectionIconConverter" />
+			<appconverters:RelativeTimeConverter x:Key="RelativeTimeConverter" />
+			<converters:BoolToStringConverter x:Key="BoolToStringConverter" />
+			<converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
+			<converters:StringToBoolConverter x:Key="StringToBoolConverter" />
+			<converters:EntityCatalogDataRowConverter
+						x:Key="EntityCatalogDataRowConverter"
+						ItemDeletedBrush="{StaticResource  ItemDeletedBrush}"
+						ItemHasErrorsBrush="{StaticResource  ItemHasErrorsBrush}"
+						ItemAddedBrush="{StaticResource  ItemAddedBrush}"
+						ItemHasChangesBrush="{StaticResource  ItemHasChangesBrush}" />
+		</ResourceDictionary>
+	</Application.Resources>
+</Application>

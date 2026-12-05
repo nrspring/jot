@@ -1,0 +1,26 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:converters="using:NRS.Mvvm.Converters"
+        xmlns:controls="using:NRS.Mvvm.Controls.FormControls">
+	<Design.PreviewWith>
+		<controls:FormDateControl />
+	</Design.PreviewWith>
+	<Styles.Resources>
+		<converters:DateTimeOffsetToDateOnlyConverter x:Key="DateTimeOffsetToDateOnlyConverter" />
+	</Styles.Resources>
+	<Style Selector="controls|FormDateControl">
+		<!-- Set Defaults -->
+		<Setter Property="Template">
+			<ControlTemplate>
+				<StackPanel Classes="NRSFormControlStackPanel">
+					<TextBlock Classes="NRSLabel" Text="{TemplateBinding Label}"></TextBlock>
+					<CalendarDatePicker HorizontalAlignment="Stretch"  
+										PlaceholderText="{TemplateBinding Watermark}" 
+										SelectedDate="{Binding Value, Converter={StaticResource DateTimeOffsetToDateOnlyConverter}, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+										/>
+					<TextBlock Classes="NRSErrorMessage" Text="{TemplateBinding ErrorMessage}" />
+				</StackPanel>
+			</ControlTemplate>
+		</Setter>
+	</Style>
+</Styles>

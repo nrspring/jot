@@ -1,0 +1,128 @@
+<Window xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+		xmlns:nrs="clr-namespace:NRS.Mvvm.Controls;assembly=NRS.Mvvm"
+		xmlns:styles="using:Jot.App.Support.Styles"
+		mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+		x:Class="Jot.App.MainWindow.MainWindow"
+		x:CompileBindings="False"
+		xmlns:section="clr-namespace:Jot.App.MainWindow"
+		Icon="/Assets/avalonia-logo.ico"
+		Title="Jot"
+		MinWidth="820"
+		MinHeight="560"
+		Background="{StaticResource WindowBrush}"
+		WindowState="Maximized">
+	<Window.Styles>
+		<!-- The sidebar slides between an icon rail and a full menu. -->
+		<Style Selector="Border.Sidebar">
+			<Setter Property="Width" Value="76" />
+			<Setter Property="ClipToBounds" Value="True" />
+			<Setter Property="Transitions">
+				<Transitions>
+					<DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+				</Transitions>
+			</Setter>
+		</Style>
+		<Style Selector="Border.Sidebar.open">
+			<Setter Property="Width" Value="236" />
+		</Style>
+	</Window.Styles>
+
+	<Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !IsSpinning}">
+		<Border Grid.Column="0" Classes="Sidebar" Classes.open="{Binding IsMenuOpen}">
+			<section:SectionMenu />
+		</Border>
+
+		<Border Grid.Column="1" Classes="Surface" Margin="0,12,12,12">
+			<ContentControl IsVisible="{Binding CurrentView, Converter={x:Static ObjectConverters.IsNotNull}}"
+				Content="{Binding $parent[Window].((section:MainWindowViewModel)DataContext).CurrentView}}"
+				DataContext="{Binding $parent[Window].((section:MainWindowViewModel)DataContext).CurrentViewModel}"/>
+		</Border>
+
+		<nrs:FormSpinnerControl Grid.ColumnSpan="2"
+								IsVisible="{Binding IsSpinning}"
+								Foreground="{StaticResource AccentBrush}"
+								ZIndex="10"
+								HorizontalAlignment="Center"
+								VerticalAlignment="Center" />
+
+		<!-- Asked on first run, and again whenever the chosen notes folder can't be found. -->
+		<Border Grid.ColumnSpan="2"
+				IsVisible="{Binding IsNotesRootPromptVisible}"
+				ZIndex="20"
+				Background="#D907080A">
+			<Border Classes="Card"
+					Width="600"
+					Padding="36,32"
+					CornerRadius="20"
+					BoxShadow="0 24 64 0 #A6000000"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center">
+				<StackPanel Spacing="24">
+					<StackPanel Spacing="18">
+						<Border Classes="IconBadge large" HorizontalAlignment="Left">
+							<PathIcon Data="{x:Static styles:JotIcons.FolderOpen}" />
+						</Border>
+						<StackPanel Spacing="8">
+							<TextBlock Classes="PageTitle" FontSize="24" Text="Choose your notes folder" />
+							<TextBlock Classes="Body" Text="{Binding NotesRootPromptMessage}" />
+						</StackPanel>
+					</StackPanel>
+
+					<StackPanel Spacing="8">
+						<TextBlock Classes="Eyebrow" Text="NOTES FOLDER" />
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+							<TextBox Grid.Column="0"
+									 Text="{Binding NotesRootPath}"
+									 PlaceholderText="Folder path" />
+							<Button Grid.Column="1"
+									Classes="subtle"
+									Command="{Binding BrowseNotesRootCommand}"
+									ToolTip.Tip="Browse for a folder">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<PathIcon Data="{x:Static styles:JotIcons.FolderOpen}" />
+									<TextBlock Text="Browse" />
+								</StackPanel>
+							</Button>
+						</Grid>
+						<StackPanel Orientation="Horizontal" Spacing="6">
+							<TextBlock Classes="Caption" Text="Suggested:" VerticalAlignment="Center" />
+							<Button Classes="ghost link"
+									FontSize="12"
+									Content="{Binding SuggestedNotesRoot}"
+									Command="{Binding UseSuggestedNotesRootCommand}"
+									ToolTip.Tip="Use the suggested folder, in Documents so it is easy to find and back up" />
+						</StackPanel>
+					</StackPanel>
+
+					<Border Classes="Banner negative"
+							IsVisible="{Binding NotesRootError, Converter={x:Static ObjectConverters.IsNotNull}}">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+							<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+							<TextBlock Grid.Column="1" Text="{Binding NotesRootError}" />
+						</Grid>
+					</Border>
+
+					<Border Classes="Divider" Margin="-36,0" />
+
+					<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+						<TextBlock Classes="Caption"
+								   VerticalAlignment="Center"
+								   Text="The folder is created if it doesn't exist." />
+						<Button Grid.Column="1"
+								Classes="ghost"
+								Content="Exit"
+								Command="{Binding ExitApplicationCommand}" />
+						<Button Grid.Column="2"
+								Classes="accent"
+								Content="Continue"
+								IsDefault="True"
+								Command="{Binding UseNotesRootCommand}" />
+					</Grid>
+				</StackPanel>
+			</Border>
+		</Border>
+	</Grid>
+</Window>

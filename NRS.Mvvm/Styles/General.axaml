@@ -1,0 +1,92 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<Styles.Resources>
+		<ResourceDictionary>
+			<!-- Primary Brushes (for primary actions) -->
+			<SolidColorBrush x:Key="PrimaryBrush" Color="#FF1E88E5" />       <!-- Blue accent -->
+			<SolidColorBrush x:Key="PrimaryBrushHover" Color="#FF1565C0" />  <!-- Darker blue on hover -->
+
+			<!-- Secondary / Accent -->
+			<SolidColorBrush x:Key="SecondaryBrush" Color="#FF26A69A" />     <!-- Teal accent -->
+			<SolidColorBrush x:Key="SecondaryBrushHover" Color="#FF1E8E76" />
+			<SolidColorBrush x:Key="TertiaryBrush" Color="#FF2E2E2E" />      <!-- Subtle panel accent -->
+
+			<!-- Text Brushes -->
+			<SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFFFFFFF" />    <!-- Primary text on dark bg -->
+			<SolidColorBrush x:Key="SecondaryTextBrush" Color="#FFB0BEC5" />  <!-- Secondary, muted text -->
+			<SolidColorBrush x:Key="TertiaryTextBrush" Color="#FF90A4AE" />   <!-- More muted -->
+
+			<!-- Semantic Brushes -->
+			<SolidColorBrush x:Key="WarningBrush" Color="#FFFFB300" />       <!-- Amber / warning -->
+			<SolidColorBrush x:Key="WarningBrushHover" Color="#FFFF8F00" />
+			<SolidColorBrush x:Key="ErrorBrush" Color="#FFE53935" />         <!-- Error / validation -->
+			<SolidColorBrush x:Key="SuccessBrush" Color="#FF43A047" />       <!-- Success -->
+			<SolidColorBrush x:Key="InfoBrush" Color="#FF26C6DA" />          <!-- Informational / info -->
+			<SolidColorBrush x:Key="InfoBrushHover" Color="#FF1AA7B2" />
+			<SolidColorBrush x:Key="WarningTextBrush" Color="#FFFFFFFF" />
+			<SolidColorBrush x:Key="ErrorTextBrush" Color="#FFFFFFFF" />
+			<SolidColorBrush x:Key="SuccessTextBrush" Color="#FFFFFFFF" />
+			<SolidColorBrush x:Key="InfoTextBrush" Color="#FF000000" />
+
+			<!-- Row highlight brushes (semi-transparent overlays for dark theme) -->
+			<SolidColorBrush x:Key="ItemAddedBrush" Color="#2243A047" />    <!-- subtle green overlay -->
+			<SolidColorBrush x:Key="ItemDeletedBrush" Color="#22FFB300" />  <!-- subtle amber overlay -->
+			<SolidColorBrush x:Key="ItemHasErrorsBrush" Color="#22E53935" /> <!-- stronger red overlay for errors -->
+			<SolidColorBrush x:Key="ItemHasChangesBrush" Color="#22FFFFB8" /> <!-- subtle yellow overlay for changed items -->
+		</ResourceDictionary>
+	</Styles.Resources>
+	
+	<!-- Styles -->
+    <Style Selector="Label.PageTitle">
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+    </Style>
+	<Style Selector="Label.SectionHeader">
+		<Setter Property="FontSize" Value="20"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Label.SubSectionHeader">
+		<Setter Property="FontSize" Value="16"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+    <Style Selector="Border.Section">
+        <Setter Property="Background" Value="#1E1E1E"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Margin" Value="5"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="#444444"/>
+    </Style>
+    <Style Selector="Border.SubSection">
+        <Setter Property="Background" Value="#2A2A2A"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Margin" Value="5"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="#444444"/>
+    </Style>
+
+	<Style Selector="Button.NoStyling">
+		<Setter Property="Background" Value="Transparent"></Setter>
+		<Setter Property="Margin" Value="0"></Setter>
+		<Setter Property="Padding" Value="0"></Setter>
+	</Style>
+
+	<Style Selector="ItemsControl.NRSAlternatingRows ContentPresenter:nth-child(2n) Border">
+		<Setter Property="Background" Value="#111111"/>
+	</Style>
+
+	<Style Selector="ListBox.NRSCompactItems ListBoxItem">
+		<Setter Property="Padding" Value="4,2"/>
+		<Setter Property="Margin" Value="0"/>
+	</Style>
+
+	<!-- Set font color of disabled buttons to black -->
+	<Style Selector="Button:disabled">
+		<Setter Property="Foreground" Value="Black"/>
+	</Style>
+</Styles>

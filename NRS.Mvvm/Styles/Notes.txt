@@ -1,0 +1,30 @@
+﻿Background color
+primary button
+primary button hover
+
+secondary button
+secondary button hover
+
+tertiary button
+tertiary button hover
+
+confirmation button
+confirmation button hover
+
+danger button
+danger button hover
+
+informational notification
+warning notification
+failure notification
+
+*Section panel (border)
+
+Header
+Header Comment
+
+Menu Button
+Menu Button Hover
+Menu Button Current
+
+Create an avalonia style sheet for the following items.  It should be a dark theme with blues for the secondary and yellows for the primary.  Informational should be green with danger being red.  the section panel should have a radius on the border with padding and margins

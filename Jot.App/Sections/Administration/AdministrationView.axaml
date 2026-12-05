@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:styles="using:Jot.App.Support.Styles"
+             mc:Ignorable="d"
+             d:DesignWidth="1400"
+             d:DesignHeight="900"
+             x:CompileBindings="False"
+             x:Class="Jot.App.Sections.Administration.AdministrationView">
+	<UserControl.Styles>
+		<!-- A row inside a settings card: icon, words, and an optional action on the right. -->
+		<Style Selector="Grid.SettingRow">
+			<Setter Property="Margin" Value="24,20" />
+			<Setter Property="ColumnSpacing" Value="16" />
+		</Style>
+	</UserControl.Styles>
+
+	<ScrollViewer>
+		<StackPanel Margin="44,40" Spacing="32" MaxWidth="900" HorizontalAlignment="Left">
+			<StackPanel Spacing="8">
+				<TextBlock Classes="PageTitle" Text="Administration" />
+				<TextBlock Classes="PageSubtitle" Text="Application-wide settings for Jot." />
+			</StackPanel>
+
+			<!-- The outcome of the last export or import. -->
+			<Border Classes="Banner positive"
+					IsVisible="{Binding SuccessMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+					<PathIcon Data="{x:Static styles:JotIcons.CheckCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+					<TextBlock Grid.Column="1" Text="{Binding SuccessMessage}" />
+				</Grid>
+			</Border>
+			<Border Classes="Banner negative"
+					IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+					<TextBlock Grid.Column="1" Text="{Binding ErrorMessage}" />
+				</Grid>
+			</Border>
+
+			<!-- Where things are kept. -->
+			<StackPanel Spacing="12">
+				<TextBlock Classes="Eyebrow" Text="STORAGE" />
+				<Border Classes="Card" Padding="0">
+					<StackPanel>
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.Folder}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Notes folder" />
+								<TextBlock Classes="Path" Text="{Binding NotesRoot}" ToolTip.Tip="{Binding NotesRoot}" />
+							</StackPanel>
+						</Grid>
+						<Border Classes="Divider" />
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.File}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Settings file" />
+								<TextBlock Classes="Path" Text="{Binding SettingsFilePath}" ToolTip.Tip="{Binding SettingsFilePath}" />
+							</StackPanel>
+						</Grid>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+
+			<!-- Moving settings between computers, or keeping a copy. -->
+			<StackPanel Spacing="12">
+				<TextBlock Classes="Eyebrow" Text="BACKUP &amp; RESTORE" />
+				<Border Classes="Card" Padding="0">
+					<StackPanel>
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*,Auto">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.Export}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Export settings" />
+								<TextBlock Classes="Body" Text="Save a copy of your settings to a JSON file." />
+							</StackPanel>
+							<Button Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
+									Command="{Binding ExportSettingsCommand}">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<PathIcon Data="{x:Static styles:JotIcons.Export}" />
+									<TextBlock Text="Export…" />
+								</StackPanel>
+							</Button>
+						</Grid>
+						<Border Classes="Divider" />
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*,Auto">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.Import}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Import settings" />
+								<TextBlock Classes="Body"
+										   Text="Replace your settings with those in a file. If the file's notes folder doesn't exist on this computer, your current one is kept." />
+							</StackPanel>
+							<Button Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
+									Command="{Binding ImportSettingsCommand}">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<PathIcon Data="{x:Static styles:JotIcons.Import}" />
+									<TextBlock Text="Import…" />
+								</StackPanel>
+							</Button>
+						</Grid>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+		</StackPanel>
+	</ScrollViewer>
+</UserControl>

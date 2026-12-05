@@ -1,0 +1,318 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+	<!--
+		Jot's look: a near-black window, a raised content surface, quiet cards and one warm amber accent.
+		Loaded after the Fluent theme and the NRS styles, so anything here wins over them.
+	-->
+	<Styles.Resources>
+		<ResourceDictionary>
+			<!-- Surfaces, darkest to lightest. -->
+			<SolidColorBrush x:Key="WindowBrush" Color="#FF0E0F11" />
+			<SolidColorBrush x:Key="SurfaceBrush" Color="#FF16171A" />
+			<SolidColorBrush x:Key="SurfaceBorderBrush" Color="#FF222327" />
+			<SolidColorBrush x:Key="CardBrush" Color="#FF1C1D21" />
+			<SolidColorBrush x:Key="CardHoverBrush" Color="#FF222328" />
+			<SolidColorBrush x:Key="CardBorderBrush" Color="#FF2A2B30" />
+			<SolidColorBrush x:Key="CardHoverBorderBrush" Color="#FF3A3B42" />
+			<SolidColorBrush x:Key="InputBrush" Color="#FF121316" />
+			<SolidColorBrush x:Key="DividerBrush" Color="#FF26272C" />
+
+			<!-- Text. -->
+			<SolidColorBrush x:Key="StrongTextBrush" Color="#FFEDEDEF" />
+			<SolidColorBrush x:Key="MutedTextBrush" Color="#FFA1A1AA" />
+			<SolidColorBrush x:Key="FaintTextBrush" Color="#FF71717A" />
+
+			<!-- The accent, and the colours that sit on or behind it. -->
+			<SolidColorBrush x:Key="AccentBrush" Color="#FFF2B544" />
+			<SolidColorBrush x:Key="AccentHoverBrush" Color="#FFF7C565" />
+			<SolidColorBrush x:Key="AccentPressedBrush" Color="#FFDDA034" />
+			<SolidColorBrush x:Key="AccentTintBrush" Color="#1FF2B544" />
+			<SolidColorBrush x:Key="OnAccentBrush" Color="#FF1A1306" />
+
+			<!-- Status. -->
+			<SolidColorBrush x:Key="PositiveBrush" Color="#FF4ADE80" />
+			<SolidColorBrush x:Key="PositiveTintBrush" Color="#1A4ADE80" />
+			<SolidColorBrush x:Key="NegativeBrush" Color="#FFF87171" />
+			<SolidColorBrush x:Key="NegativeTintBrush" Color="#1AF87171" />
+
+			<!-- Fluent's own text box colours, so every TextBox matches without a class. -->
+			<SolidColorBrush x:Key="TextControlBackground" Color="#FF121316" />
+			<SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF15161A" />
+			<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF121316" />
+			<SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF2F3036" />
+			<SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF3F4047" />
+			<SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FFF2B544" />
+			<SolidColorBrush x:Key="TextControlForeground" Color="#FFEDEDEF" />
+			<SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFEDEDEF" />
+			<SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFEDEDEF" />
+			<SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#66F2B544" />
+		</ResourceDictionary>
+	</Styles.Resources>
+
+	<!-- ===== Typography ===== -->
+
+	<Style Selector="TextBlock.PageTitle">
+		<Setter Property="FontSize" Value="28" />
+		<Setter Property="FontWeight" Value="Bold" />
+		<Setter Property="LetterSpacing" Value="-0.5" />
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.PageSubtitle">
+		<Setter Property="FontSize" Value="14" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.Eyebrow">
+		<Setter Property="FontSize" Value="11" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="LetterSpacing" Value="1" />
+		<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.CardTitle">
+		<Setter Property="FontSize" Value="15" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.Body">
+		<Setter Property="FontSize" Value="14" />
+		<Setter Property="LineHeight" Value="21" />
+		<Setter Property="TextWrapping" Value="Wrap" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.Caption">
+		<Setter Property="FontSize" Value="12" />
+		<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
+	</Style>
+	<Style Selector="TextBlock.Path">
+		<Setter Property="FontSize" Value="12" />
+		<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+		<Setter Property="TextTrimming" Value="CharacterEllipsis" />
+	</Style>
+
+	<!-- ===== Surfaces ===== -->
+
+	<!-- The raised panel the pages sit on. -->
+	<Style Selector="Border.Surface">
+		<Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource SurfaceBorderBrush}" />
+		<Setter Property="BorderThickness" Value="1" />
+		<Setter Property="CornerRadius" Value="16" />
+		<Setter Property="ClipToBounds" Value="True" />
+	</Style>
+
+	<Style Selector="Border.Card">
+		<Setter Property="Background" Value="{StaticResource CardBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+		<Setter Property="BorderThickness" Value="1" />
+		<Setter Property="CornerRadius" Value="14" />
+		<Setter Property="Padding" Value="24,20" />
+	</Style>
+
+	<!-- A card that reacts to the pointer: lifts a little and brightens its edge. -->
+	<Style Selector="Border.Card.interactive">
+		<Setter Property="RenderTransform" Value="translateY(0px)" />
+		<Setter Property="Transitions">
+			<Transitions>
+				<BrushTransition Property="Background" Duration="0:0:0.15" />
+				<BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+				<TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+				<BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.15" />
+			</Transitions>
+		</Setter>
+	</Style>
+	<Style Selector="Border.Card.interactive:pointerover">
+		<Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource CardHoverBorderBrush}" />
+		<Setter Property="RenderTransform" Value="translateY(-2px)" />
+		<Setter Property="BoxShadow" Value="0 12 28 0 #66000000" />
+	</Style>
+
+	<!-- A rounded square holding an icon. -->
+	<Style Selector="Border.IconBadge">
+		<Setter Property="Width" Value="40" />
+		<Setter Property="Height" Value="40" />
+		<Setter Property="CornerRadius" Value="10" />
+		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+	</Style>
+	<Style Selector="Border.IconBadge.large">
+		<Setter Property="Width" Value="56" />
+		<Setter Property="Height" Value="56" />
+		<Setter Property="CornerRadius" Value="14" />
+	</Style>
+	<Style Selector="Border.IconBadge PathIcon">
+		<Setter Property="Width" Value="20" />
+		<Setter Property="Height" Value="20" />
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
+	<Style Selector="Border.IconBadge.large PathIcon">
+		<Setter Property="Width" Value="26" />
+		<Setter Property="Height" Value="26" />
+	</Style>
+
+	<Style Selector="Border.Divider">
+		<Setter Property="Height" Value="1" />
+		<Setter Property="Background" Value="{StaticResource DividerBrush}" />
+	</Style>
+
+	<!-- An inline message: a tinted strip with an icon. -->
+	<Style Selector="Border.Banner">
+		<Setter Property="CornerRadius" Value="10" />
+		<Setter Property="Padding" Value="14,10" />
+		<Setter Property="BorderThickness" Value="1" />
+	</Style>
+	<Style Selector="Border.Banner.positive">
+		<Setter Property="Background" Value="{StaticResource PositiveTintBrush}" />
+		<Setter Property="BorderBrush" Value="#334ADE80" />
+	</Style>
+	<Style Selector="Border.Banner.positive PathIcon">
+		<Setter Property="Foreground" Value="{StaticResource PositiveBrush}" />
+	</Style>
+	<Style Selector="Border.Banner.negative">
+		<Setter Property="Background" Value="{StaticResource NegativeTintBrush}" />
+		<Setter Property="BorderBrush" Value="#33F87171" />
+	</Style>
+	<Style Selector="Border.Banner.negative PathIcon">
+		<Setter Property="Foreground" Value="{StaticResource NegativeBrush}" />
+	</Style>
+	<Style Selector="Border.Banner TextBlock">
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+		<Setter Property="TextWrapping" Value="Wrap" />
+		<Setter Property="VerticalAlignment" Value="Center" />
+	</Style>
+
+	<!-- ===== Buttons ===== -->
+	<!-- One simple template for all of Jot's buttons, so hover and disabled colours are set on the button itself. -->
+
+	<Style Selector="Button.accent, Button.subtle, Button.ghost, Button.nav">
+		<Setter Property="Cursor" Value="Hand" />
+		<Setter Property="CornerRadius" Value="8" />
+		<Setter Property="Padding" Value="16,9" />
+		<Setter Property="BorderThickness" Value="1" />
+		<Setter Property="FontSize" Value="13" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="HorizontalContentAlignment" Value="Center" />
+		<Setter Property="VerticalContentAlignment" Value="Center" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="{TemplateBinding Background}"
+						BorderBrush="{TemplateBinding BorderBrush}"
+						BorderThickness="{TemplateBinding BorderThickness}"
+						CornerRadius="{TemplateBinding CornerRadius}"
+						Padding="{TemplateBinding Padding}">
+					<ContentPresenter Content="{TemplateBinding Content}"
+									  ContentTemplate="{TemplateBinding ContentTemplate}"
+									  Foreground="{TemplateBinding Foreground}"
+									  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+									  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+				</Border>
+			</ControlTemplate>
+		</Setter>
+		<Setter Property="Transitions">
+			<Transitions>
+				<BrushTransition Property="Background" Duration="0:0:0.12" />
+				<BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+			</Transitions>
+		</Setter>
+	</Style>
+	<Style Selector="Button.accent PathIcon, Button.subtle PathIcon, Button.ghost PathIcon, Button.nav PathIcon">
+		<Setter Property="Width" Value="16" />
+		<Setter Property="Height" Value="16" />
+	</Style>
+
+	<!-- The one main action on a screen. -->
+	<Style Selector="Button.accent">
+		<Setter Property="Background" Value="{StaticResource AccentBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+		<Setter Property="Foreground" Value="{StaticResource OnAccentBrush}" />
+	</Style>
+	<Style Selector="Button.accent:pointerover">
+		<Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource AccentHoverBrush}" />
+	</Style>
+	<Style Selector="Button.accent:pressed">
+		<Setter Property="Background" Value="{StaticResource AccentPressedBrush}" />
+		<Setter Property="BorderBrush" Value="{StaticResource AccentPressedBrush}" />
+	</Style>
+	<Style Selector="Button.accent:disabled">
+		<Setter Property="Background" Value="#33F2B544" />
+		<Setter Property="BorderBrush" Value="Transparent" />
+		<Setter Property="Foreground" Value="#80EDEDEF" />
+		<Setter Property="Cursor" Value="Arrow" />
+	</Style>
+
+	<!-- Secondary actions. -->
+	<Style Selector="Button.subtle">
+		<Setter Property="Background" Value="#FF25262B" />
+		<Setter Property="BorderBrush" Value="#FF33343A" />
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+	</Style>
+	<Style Selector="Button.subtle:pointerover">
+		<Setter Property="Background" Value="#FF2D2E34" />
+		<Setter Property="BorderBrush" Value="#FF45464E" />
+	</Style>
+	<Style Selector="Button.subtle:pressed">
+		<Setter Property="Background" Value="#FF222328" />
+	</Style>
+	<Style Selector="Button.subtle:disabled">
+		<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
+		<Setter Property="Cursor" Value="Arrow" />
+	</Style>
+
+	<!-- No chrome until hovered: dismissive actions, inline links, icon buttons. -->
+	<Style Selector="Button.ghost">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="BorderBrush" Value="Transparent" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+	</Style>
+	<Style Selector="Button.ghost:pointerover">
+		<Setter Property="Background" Value="#14FFFFFF" />
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+	</Style>
+	<Style Selector="Button.ghost:pressed">
+		<Setter Property="Background" Value="#0DFFFFFF" />
+	</Style>
+	<Style Selector="Button.ghost.link">
+		<Setter Property="Padding" Value="0" />
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
+	<Style Selector="Button.ghost.link:pointerover">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
+	</Style>
+
+	<!-- Sidebar items. "current" marks the page being shown. -->
+	<Style Selector="Button.nav">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="BorderBrush" Value="Transparent" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+		<Setter Property="HorizontalAlignment" Value="Stretch" />
+		<Setter Property="HorizontalContentAlignment" Value="Left" />
+		<Setter Property="Padding" Value="12,10" />
+		<Setter Property="FontWeight" Value="Medium" />
+		<Setter Property="FontSize" Value="14" />
+	</Style>
+	<Style Selector="Button.nav PathIcon">
+		<Setter Property="Width" Value="20" />
+		<Setter Property="Height" Value="20" />
+	</Style>
+	<Style Selector="Button.nav:pointerover">
+		<Setter Property="Background" Value="#12FFFFFF" />
+		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+	</Style>
+	<Style Selector="Button.nav.current">
+		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="Cursor" Value="Arrow" />
+	</Style>
+
+	<!-- ===== Inputs ===== -->
+
+	<Style Selector="TextBox">
+		<Setter Property="CornerRadius" Value="8" />
+		<Setter Property="Padding" Value="12,9" />
+		<Setter Property="MinHeight" Value="40" />
+		<Setter Property="VerticalContentAlignment" Value="Center" />
+		<Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+	</Style>
+</Styles>

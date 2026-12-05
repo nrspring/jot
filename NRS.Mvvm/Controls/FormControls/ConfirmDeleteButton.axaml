@@ -1,0 +1,37 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:NRS.Mvvm.Controls.FormControls">
+	<Design.PreviewWith>
+		<controls:ConfirmDeleteButton />
+	</Design.PreviewWith>
+
+	<Style Selector="controls|ConfirmDeleteButton">
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Grid MinWidth="120">
+					<!-- Delete state -->
+					<Button Name="PART_DeleteButton" 
+							Content="Delete" 
+							Background="DarkRed" 
+							Foreground="White"
+							IsVisible="{TemplateBinding IsInConfirmMode, Converter={x:Static BoolConverters.Not}}" />
+					
+					<!-- Confirm/Cancel state -->
+					<UniformGrid Columns="2" 
+								 IsVisible="{TemplateBinding IsInConfirmMode}">
+						<Button Name="PART_ConfirmButton" 
+								Content="Confirm" 
+								Background="Red" 
+								Foreground="White"
+								Margin="0,0,2,0" />
+						<Button Name="PART_CancelButton" 
+								Content="Cancel" 
+								Background="Gray" 
+								Foreground="White"
+								Margin="2,0,0,0" />
+					</UniformGrid>
+				</Grid>
+			</ControlTemplate>
+		</Setter>
+	</Style>
+</Styles>

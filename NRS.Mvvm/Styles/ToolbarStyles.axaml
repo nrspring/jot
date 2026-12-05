@@ -1,0 +1,220 @@
+<Styles xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Toolbar button styles moved from General.axaml -->
+    <Style Selector="Button.ToolBarPrimary">
+        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Width" Value="100"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}"
+                    Width="{TemplateBinding Width}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Hover effect for primary -->
+    <Style Selector="Button.ToolBarPrimary:pointerover">
+        <Setter Property="Background" Value="{StaticResource PrimaryBrushHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Disabled appearance for ToolBarPrimary -->
+    <Style Selector="Button.ToolBarPrimary:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Background" Value="#FFBDBDBD"/>
+        <Setter Property="Foreground" Value="#FF000000"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarSecondary">
+        <Setter Property="Background" Value="{StaticResource SecondaryBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Width" Value="100"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}"
+                    Width="{TemplateBinding Width}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Hover effect for secondary -->
+    <Style Selector="Button.ToolBarSecondary:pointerover">
+        <Setter Property="Background" Value="{StaticResource SecondaryBrushHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Disabled appearance for ToolBarSecondary -->
+    <Style Selector="Button.ToolBarSecondary:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Background" Value="#FFBDBDBD"/>
+        <Setter Property="Foreground" Value="#FF000000"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarWarning">
+        <Setter Property="Background" Value="{StaticResource WarningBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Width" Value="100"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}"
+                    Width="{TemplateBinding Width}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Hover effect for warning -->
+    <Style Selector="Button.ToolBarWarning:pointerover">
+        <Setter Property="Background" Value="{StaticResource WarningBrushHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Disabled appearance for ToolBarWarning -->
+    <Style Selector="Button.ToolBarWarning:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Background" Value="#FFBDBDBD"/>
+        <Setter Property="Foreground" Value="#FF6E6E6E"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarInfo">
+        <Setter Property="Background" Value="{StaticResource InfoBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource InfoTextBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Width" Value="100"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Padding="{TemplateBinding Padding}"
+                    Width="{TemplateBinding Width}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Hover effect for info -->
+    <Style Selector="Button.ToolBarInfo:pointerover">
+        <Setter Property="Background" Value="{StaticResource InfoBrushHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Disabled appearance for ToolBarInfo -->
+    <Style Selector="Button.ToolBarInfo:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Background" Value="#FFBDBDBD"/>
+        <Setter Property="Foreground" Value="#FF6E6E6E"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarIcon">
+        <Setter Property="Background" Value="{StaticResource SecondaryBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="MinWidth" Value="28"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarIcon:pointerover">
+        <Setter Property="Background" Value="{StaticResource SecondaryBrushHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <Style Selector="Button.ToolBarIcon:disabled">
+        <Setter Property="Opacity" Value="0.55"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Setter Property="Background" Value="#FFBDBDBD"/>
+        <Setter Property="Foreground" Value="#FF6E6E6E"/>
+    </Style>
+
+    <Style Selector="Button.SmallMenuButton">
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Button.LargeMenuButton">
+        <Setter Property="Width" Value="175"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Button.SmallMenuButtonCurrent:disabled /template/ ContentPresenter">
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Background" Value="{DynamicResource InfoBrush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Button.LargeMenuButtonCurrent:disabled /template/ ContentPresenter">
+        <Setter Property="Width" Value="175"/>
+        <Setter Property="Background" Value="{DynamicResource InfoBrush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Button.WideButton">
+        <Setter Property="Width" Value="150"/>
+    </Style>
+
+    <!-- Toolbar border style -->
+    <Style Selector="Border.Toolbar">
+        <Setter Property="Background" Value="#333333"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Margin" Value="5"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="#cccccc"/>
+    </Style>
+
+</Styles>

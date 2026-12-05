@@ -1,0 +1,38 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:NRS.Mvvm.Controls"
+        xmlns:viewmodels="using:NRS.Mvvm.ViewModels">
+	<Design.PreviewWith>
+		<controls:SimpleListWithAction />
+	</Design.PreviewWith>
+
+	<Style Selector="controls|SimpleListWithAction">
+		<!-- Set Defaults -->
+		<Setter Property="Template">
+			<ControlTemplate>
+				<ItemsControl ItemsSource="{TemplateBinding Catalog}" Name="CatalogList">
+					<ItemsControl.ItemsPanel>
+						<ItemsPanelTemplate>
+							<StackPanel />
+						</ItemsPanelTemplate>
+					</ItemsControl.ItemsPanel>
+					<ItemsControl.ItemTemplate>			
+						<DataTemplate x:DataType="viewmodels:ObservableIntStringKeyValuePair">
+							<Border Classes="SubSection">
+								<Grid>
+									<Button Command="{Binding $parent[ItemsControl].TemplatedParent.(controls:SimpleListWithAction.ButtonAction)}"
+											CommandParameter="{Binding .}"
+											Classes="NoStyling">
+										<TextBlock TextWrapping="Wrap" 
+												   Text="{Binding Value}">
+										</TextBlock>
+									</Button>
+								</Grid>
+							</Border>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</ControlTemplate>
+		</Setter>
+	</Style>
+</Styles>

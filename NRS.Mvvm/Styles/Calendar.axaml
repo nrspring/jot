@@ -1,0 +1,72 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!--
+	Re-skins the FluentTheme's Calendar/CalendarButton/CalendarDayButton/CalendarItem controls
+	(used by CalendarDatePicker's popup) on top of the theme's own ControlThemes rather than
+	replacing their templates outright — styles declared here just override property values the
+	existing templates already TemplateBind (CornerRadius, Background, BorderThickness, ...), or
+	target the templates' named parts (Border#Root, Border#Border, ...) directly. This keeps the
+	control's code-behind-driven part lookup (PART_MonthView, PART_YearView, etc.) intact while
+	swapping the default's hard-edged squares and thin border-only states for a rounded, filled,
+	card-style look consistent with Border.Section elsewhere in the app.
+	-->
+
+	<Styles.Resources>
+		<ResourceDictionary>
+			<SolidColorBrush x:Key="CalendarHoverFillBrush" Color="#331E88E5" />
+		</ResourceDictionary>
+	</Styles.Resources>
+
+	<!-- Popup card: rounder corners and a visible card border instead of the theme's square edge -->
+	<Style Selector="CalendarItem">
+		<Setter Property="CornerRadius" Value="14" />
+		<Setter Property="Background" Value="#1E1E1E" />
+		<Setter Property="BorderBrush" Value="#444444" />
+		<Setter Property="BorderThickness" Value="1" />
+	</Style>
+
+	<!-- Month/year header label: bolder so it reads as a title rather than a plain button -->
+	<Style Selector="CalendarItem /template/ Button#PART_HeaderButton">
+		<Setter Property="FontSize" Value="15" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+	</Style>
+
+	<!-- Prev/next nav: circular hover fill instead of a bare line-drawn arrow -->
+	<Style Selector="CalendarItem /template/ Button#PART_PreviousButton, CalendarItem /template/ Button#PART_NextButton">
+		<Setter Property="CornerRadius" Value="14" />
+		<Setter Property="Margin" Value="4" />
+	</Style>
+	<Style Selector="CalendarItem /template/ Button#PART_PreviousButton:pointerover /template/ ContentPresenter,
+	                 CalendarItem /template/ Button#PART_NextButton:pointerover /template/ ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource CalendarHoverFillBrush}" />
+		<Setter Property="CornerRadius" Value="14" />
+	</Style>
+
+	<!-- Day/month/year cells: filled circular pills instead of square 2px-bordered boxes -->
+	<Style Selector="CalendarDayButton, CalendarButton">
+		<Setter Property="BorderThickness" Value="0" />
+	</Style>
+	<Style Selector="CalendarDayButton /template/ Border#Root, CalendarButton /template/ Border#Root">
+		<Setter Property="CornerRadius" Value="20" />
+	</Style>
+	<Style Selector="CalendarDayButton /template/ Border#Border, CalendarButton /template/ Border#Border">
+		<Setter Property="CornerRadius" Value="20" />
+		<Setter Property="BorderThickness" Value="0" />
+	</Style>
+
+	<!-- Hover: a soft tinted fill rather than a hard-edged outline -->
+	<Style Selector="CalendarDayButton:pointerover /template/ Border#Root, CalendarButton:pointerover /template/ Border#Root">
+		<Setter Property="Background" Value="{StaticResource CalendarHoverFillBrush}" />
+	</Style>
+	<Style Selector="CalendarDayButton:pointerover /template/ Border#Border, CalendarButton:pointerover /template/ Border#Border">
+		<Setter Property="BorderThickness" Value="0" />
+	</Style>
+
+	<!-- Selected/today: solid accent-filled circle, no separate ring -->
+	<Style Selector="CalendarDayButton:selected /template/ Border#Border,
+	                 CalendarButton:selected /template/ Border#Border,
+	                 CalendarDayButton:today /template/ Border#Border">
+		<Setter Property="BorderThickness" Value="0" />
+	</Style>
+</Styles>
