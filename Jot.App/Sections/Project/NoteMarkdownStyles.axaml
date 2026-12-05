@@ -1,0 +1,121 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mdc="clr-namespace:Markdown.Avalonia.Controls;assembly=Markdown.Avalonia"
+        xmlns:ctxt="clr-namespace:ColorTextBlock.Avalonia;assembly=ColorTextBlock.Avalonia">
+	<!-- How a formatted note looks: Jot's colours over Markdown.Avalonia's own element classes. -->
+
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock">
+		<!-- No LineHeight here: a picture sits in a line of text and would be squashed to the line's height. -->
+		<Setter Property="FontSize" Value="14" />
+		<Setter Property="Margin" Value="0,6" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer TextBlock">
+		<Setter Property="FontSize" Value="14" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading1">
+		<Setter Property="FontSize" Value="28" />
+		<Setter Property="LineHeight" Value="36" />
+		<Setter Property="FontWeight" Value="Bold" />
+		<Setter Property="Margin" Value="0,4,0,10" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading2">
+		<Setter Property="FontSize" Value="21" />
+		<Setter Property="LineHeight" Value="29" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="Margin" Value="0,14,0,6" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading3">
+		<Setter Property="FontSize" Value="17" />
+		<Setter Property="LineHeight" Value="25" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="Margin" Value="0,12,0,4" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.Heading4">
+		<Setter Property="FontSize" Value="15" />
+		<Setter Property="FontWeight" Value="SemiBold" />
+		<Setter Property="Margin" Value="0,10,0,4" />
+		<Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+	</Style>
+
+	<!-- Code. -->
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.CodeBlock">
+		<Setter Property="Background" Value="{DynamicResource InputBrush}" />
+		<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+		<Setter Property="BorderThickness" Value="1" />
+		<Setter Property="CornerRadius" Value="8" />
+		<Setter Property="Padding" Value="8" />
+		<Setter Property="Margin" Value="0,8" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer TextBlock.CodeBlock">
+		<Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
+		<Setter Property="FontSize" Value="13" />
+		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CCode">
+		<Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
+		<Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+		<Setter Property="Background" Value="#26FFFFFF" />
+	</Style>
+
+	<!-- Lists. -->
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Grid.List">
+		<Setter Property="Margin" Value="18,0,0,0" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock.ListMarker">
+		<Setter Property="Margin" Value="0,6,8,6" />
+		<Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+	</Style>
+
+	<!-- Tables. -->
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.Table">
+		<Setter Property="Margin" Value="0,8" />
+		<Setter Property="BorderThickness" Value="0,0,1,1" />
+		<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+		<Setter Property="CornerRadius" Value="0" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Grid.Table > Border">
+		<Setter Property="BorderThickness" Value="1,1,0,0" />
+		<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+		<Setter Property="Padding" Value="10,4" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.TableHeader">
+		<Setter Property="Background" Value="#FF26272C" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.TableHeader ctxt|CTextBlock">
+		<Setter Property="FontWeight" Value="SemiBold" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.OddTableRow">
+		<Setter Property="Background" Value="Transparent" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.EvenTableRow">
+		<Setter Property="Background" Value="#0DFFFFFF" />
+	</Style>
+
+	<!-- Quotes, links, rules. -->
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.Blockquote">
+		<Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+		<Setter Property="BorderThickness" Value="3,0,0,0" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer StackPanel.Blockquote">
+		<Setter Property="Margin" Value="12,2" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.Blockquote ctxt|CTextBlock">
+		<Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CHyperlink">
+		<Setter Property="IsUnderline" Value="True" />
+		<Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+		<Setter Property="HoverForeground" Value="{DynamicResource AccentHoverBrush}" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer mdc|Rule">
+		<Setter Property="Margin" Value="0,10" />
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="Foreground" Value="{DynamicResource CardHoverBorderBrush}" />
+	</Style>
+</Styles>

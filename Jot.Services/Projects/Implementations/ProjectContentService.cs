@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
@@ -119,11 +120,118 @@ public class ProjectContentService : IProjectContentService
 
             using var stream = new MemoryStream(bytes);
             using var reader = new StreamReader(stream);   // honours a byte-order mark, otherwise UTF-8
-            return new FileContent(reader.ReadToEnd());
+            return new FileContent(reader.ReadToEnd(), null, file.LastWriteTimeUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new FileContent(null, $"Jot couldn't read this file: {ex.Message}");
+        }
+    }
+
+    public FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            return new FileSaveResult(false, "That file is not part of this project.");
+
+        text ??= string.Empty;
+        var temp = path + ".jot-tmp";
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+                return new FileSaveResult(false, "This file no longer exists, so it can't be saved. Refresh to see what is there now.");
+
+            if (file.IsReadOnly)
+                return new FileSaveResult(false, "This file is read-only, so Jot can't save changes to it.");
+
+            if (expectedLastWriteUtc is { } expected && file.LastWriteTimeUtc != expected)
+                return new FileSaveResult(false, "This file was changed outside Jot after you opened it.", Conflict: true);
+
+            // Keep the file the way it was: its line endings (a new file takes the system's) and whether it has a BOM.
+            var existing = File.ReadAllBytes(path);
+            var hasBom = existing.Length >= 3 && existing[0] == 0xEF && existing[1] == 0xBB && existing[2] == 0xBF;
+            var head = Encoding.UTF8.GetString(existing, 0, Math.Min(existing.Length, 65536));
+            var newline = head.Contains("\r\n") ? "\r\n" : head.Contains('\n') ? "\n" : Environment.NewLine;
+
+            var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (newline != "\n")
+                normalized = normalized.Replace("\n", newline);
+
+            var bytes = new UTF8Encoding(hasBom).GetPreamble().Concat(Encoding.UTF8.GetBytes(normalized)).ToArray();
+            if (bytes.Length > MaxViewableBytes)
+                return new FileSaveResult(false, $"This is too long to save: Jot works with files up to {MaxViewableBytes / 1024} KB.");
+
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, path, overwrite: true);
+            return new FileSaveResult(true, null, false, new FileInfo(path).LastWriteTimeUtc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(temp); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            return new FileSaveResult(false, $"Jot couldn't save this file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// What a note's picture folder is named after the note: "plan.md" keeps its pictures in "plan.assets". Such folders
+    /// are the note's own, so they are left out of listings and of the review of folders made outside Jot.
+    /// </summary>
+    public const string AssetsFolderSuffix = ".assets";
+
+    private const int MaxImageBytes = 20 * 1024 * 1024;
+
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png)
+    {
+        if (!TryResolve(projectPath, documentRelativePath, out var root, out var documentPath) || string.Equals(documentPath, root, StringComparison.OrdinalIgnoreCase))
+            return new ImageSaveResult(false, "That note is not part of this project.");
+
+        if (png is null || png.Length < PngSignature.Length || !png.AsSpan(0, PngSignature.Length).SequenceEqual(PngSignature))
+            return new ImageSaveResult(false, "That isn't a picture Jot can save.");
+
+        if (png.Length > MaxImageBytes)
+            return new ImageSaveResult(false, $"That picture is too large to save ({png.Length / 1024 / 1024:N0} MB). Jot saves pictures up to {MaxImageBytes / 1024 / 1024} MB.");
+
+        try
+        {
+            var folder = Path.GetDirectoryName(documentPath);
+            if (folder is null || !Directory.Exists(folder))
+                return new ImageSaveResult(false, "The note's folder no longer exists. Refresh and try again.");
+
+            var assetsName = Path.GetFileNameWithoutExtension(documentPath) + AssetsFolderSuffix;
+            var assets = Path.Combine(folder, assetsName);
+            if (File.Exists(assets))
+                return new ImageSaveResult(false, $"There is a file named \"{assetsName}\" where the pictures should go.");
+
+            // A link to somewhere else is not written through, as everywhere else in a project.
+            if (Directory.Exists(assets) && new DirectoryInfo(assets).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                return new ImageSaveResult(false, $"The \"{assetsName}\" folder is a link to somewhere else, so Jot won't save into it.");
+
+            Directory.CreateDirectory(assets);
+
+            // CreateNew, so two pastes in the same second can't overwrite each other.
+            var stem = $"image-{DateTime.Now:yyyyMMdd-HHmmss}";
+            for (var attempt = 1; attempt <= 100; attempt++)
+            {
+                var name = attempt == 1 ? stem + ".png" : $"{stem}-{attempt}.png";
+                try
+                {
+                    using var stream = new FileStream(Path.Combine(assets, name), FileMode.CreateNew, FileAccess.Write);
+                    stream.Write(png);
+                    return new ImageSaveResult(true, null, $"{Uri.EscapeDataString(assetsName)}/{name}");
+                }
+                catch (IOException) when (File.Exists(Path.Combine(assets, name)))
+                {
+                    // Taken: try the next name.
+                }
+            }
+
+            return new ImageSaveResult(false, "Jot couldn't find a free name for the picture.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ImageSaveResult(false, $"Jot couldn't save the picture: {ex.Message}");
         }
     }
 
@@ -264,7 +372,8 @@ public class ProjectContentService : IProjectContentService
     }
 
     private static bool IsHidden(FileSystemInfo item) =>
-        item.Name.StartsWith('.') || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System);
+        item.Name.StartsWith('.') || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System)
+        || (item is DirectoryInfo && item.Name.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Jot's own files: project.json at the root of the project, and folder.json in each folder.</summary>
     private static bool IsSettingsFile(FileSystemInfo item, bool isRoot) =>

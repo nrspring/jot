@@ -11,7 +11,21 @@ namespace Jot.Services.Projects.Models;
 public record ProjectEntry(string Name, string DisplayName, string RelativePath, bool IsFolder, DateTime LastModified, long Size, bool HasChildren);
 
 /// <summary>A file's text, or why it can't be shown.</summary>
-public record FileContent(string? Text, string? Error = null);
+/// <param name="Text">The file's text, or null when it couldn't be read.</param>
+/// <param name="Error">Why it couldn't be read.</param>
+/// <param name="LastWriteUtc">When the file was last changed, to notice later if something else changed it.</param>
+public record FileContent(string? Text, string? Error = null, DateTime LastWriteUtc = default);
+
+/// <summary>The outcome of saving a file.</summary>
+/// <param name="Reason">Why it wasn't saved.</param>
+/// <param name="Conflict">True when it wasn't saved because the file was changed by something else since it was read.</param>
+/// <param name="LastWriteUtc">When the file was last changed, which for a save is now.</param>
+public record FileSaveResult(bool Succeeded, string? Reason = null, bool Conflict = false, DateTime LastWriteUtc = default);
+
+/// <summary>The outcome of saving a pasted picture.</summary>
+/// <param name="Reason">Why it wasn't saved.</param>
+/// <param name="RelativeLink">Where the picture is, relative to the note's folder and written with forward slashes, ready for a Markdown link.</param>
+public record ImageSaveResult(bool Succeeded, string? Reason = null, string? RelativeLink = null);
 
 /// <summary>What is directly inside a folder of a project, or why it couldn't be read.</summary>
 public record FolderListing(IReadOnlyList<ProjectEntry> Entries, string? Error = null);

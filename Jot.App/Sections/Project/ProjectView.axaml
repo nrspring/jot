@@ -4,11 +4,17 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:styles="using:Jot.App.Support.Styles"
              xmlns:project="using:Jot.App.Sections.Project"
+             xmlns:ae="using:AvaloniaEdit"
+             xmlns:md="clr-namespace:Markdown.Avalonia;assembly=Markdown.Avalonia"
              mc:Ignorable="d"
              d:DesignWidth="1400"
              d:DesignHeight="900"
              x:CompileBindings="False"
              x:Class="Jot.App.Sections.Project.ProjectView">
+	<UserControl.KeyBindings>
+		<KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+	</UserControl.KeyBindings>
+
 	<UserControl.Styles>
 		<!-- Tree rows follow the app's colours: a soft amber tint for the selection, a faint one for hover. -->
 		<Style Selector="TreeViewItem">
@@ -138,30 +144,97 @@
 
 			<Border Grid.Column="2" Classes="Card" Padding="0">
 				<Grid>
-					<!-- The open document: its text as it is in the file, read-only. -->
-					<Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasDocument}">
-						<StackPanel Grid.Row="0" Spacing="4" Margin="26,18,26,14">
-							<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" />
-							<TextBlock Classes="Caption" Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" />
-						</StackPanel>
+					<!-- The open document: formatted (or as it is) to read, a text box to edit. -->
+					<Grid RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding HasDocument}">
+						<Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="26,16,16,14">
+							<StackPanel Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" />
+								<TextBlock Classes="Caption" Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" />
+							</StackPanel>
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+										IsVisible="{Binding CanEdit}">
+								<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding SaveStatus}" />
+								<Button Classes="subtle" Padding="12,7"
+										IsVisible="{Binding IsEditing}"
+										ToolTip.Tip="Save now (Ctrl+S). Jot also saves as you pause."
+										Command="{Binding SaveCommand}">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.Save}" />
+										<TextBlock Text="Save" />
+									</StackPanel>
+								</Button>
+								<Button Classes="accent" Padding="12,7" Command="{Binding ToggleEditCommand}">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.Pencil}" IsVisible="{Binding !IsEditing}" />
+										<PathIcon Data="{x:Static styles:JotIcons.Eye}" IsVisible="{Binding IsEditing}" />
+										<TextBlock Text="{Binding ModeButtonText}" />
+									</StackPanel>
+								</Button>
+							</StackPanel>
+						</Grid>
 						<Border Grid.Row="1" Classes="Divider" />
-						<ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
-							<SelectableTextBlock Text="{Binding DocumentText}"
-												 IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNullOrEmpty}}"
-												 Margin="26,18,26,26"
-												 FontFamily="Cascadia Mono,Consolas,monospace"
-												 FontSize="13"
-												 LineHeight="21"
-												 TextWrapping="Wrap"
-												 Foreground="{StaticResource StrongTextBrush}" />
-						</ScrollViewer>
-						<Border Grid.Row="2" Classes="Banner negative" Margin="16" VerticalAlignment="Top"
-								IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-							<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+
+						<!-- Saving went wrong. Keeps the edits; if the file changed under us, offers the two ways out. -->
+						<Border Grid.Row="2" Classes="Banner negative" Margin="16,12,16,0"
+								IsVisible="{Binding HasSaveError}">
+							<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
 								<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
-								<TextBlock Grid.Column="1" Text="{Binding DocumentError}" TextWrapping="Wrap" />
+								<TextBlock Grid.Column="1" Text="{Binding SaveError}" TextWrapping="Wrap" VerticalAlignment="Center" />
+								<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConflict}">
+									<Button Classes="subtle" Padding="10,5" Content="Keep my version"
+											ToolTip.Tip="Save what is here over the changes made outside Jot"
+											Command="{Binding KeepMyVersionCommand}" />
+									<Button Classes="subtle" Padding="10,5" Content="Use the file's version"
+											ToolTip.Tip="Drop the edits here and read the file as it is now"
+											Command="{Binding LoadFileAsItIsCommand}" />
+								</StackPanel>
 							</Grid>
 						</Border>
+
+						<Grid Grid.Row="3">
+							<!-- A Markdown note, formatted. -->
+							<md:MarkdownScrollViewer x:Name="NoteViewer" IsVisible="{Binding IsRenderedView}"
+													 Markdown="{Binding RenderedText}"
+													 AssetPathRoot="{Binding DocumentFolderPath}"
+													 Margin="14,8,14,14">
+								<md:MarkdownScrollViewer.Styles>
+									<StyleInclude Source="avares://Jot.App/Sections/Project/NoteMarkdownStyles.axaml" />
+								</md:MarkdownScrollViewer.Styles>
+							</md:MarkdownScrollViewer>
+
+							<!-- Any other file, as it is in the file. -->
+							<ScrollViewer IsVisible="{Binding IsPlainView}" HorizontalScrollBarVisibility="Disabled">
+								<SelectableTextBlock Text="{Binding DocumentText}"
+													 Margin="26,18,26,26"
+													 FontFamily="Cascadia Mono,Consolas,monospace"
+													 FontSize="13"
+													 LineHeight="21"
+													 TextWrapping="Wrap"
+													 Foreground="{StaticResource StrongTextBrush}" />
+							</ScrollViewer>
+
+							<!-- Editing. -->
+							<ae:TextEditor x:Name="EditorBox"
+										   IsVisible="{Binding IsEditorVisible}"
+										   WordWrap="True"
+										   ShowLineNumbers="False"
+										   HorizontalScrollBarVisibility="Disabled"
+										   VerticalScrollBarVisibility="Auto"
+										   Background="Transparent"
+										   Padding="26,18,26,26"
+										   FontFamily="Cascadia Mono,Consolas,monospace"
+										   FontSize="13"
+										   Foreground="{StaticResource StrongTextBrush}" />
+
+							<!-- The file can't be shown. -->
+							<Border Classes="Banner negative" Margin="16" VerticalAlignment="Top"
+									IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+									<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+									<TextBlock Grid.Column="1" Text="{Binding DocumentError}" TextWrapping="Wrap" />
+								</Grid>
+							</Border>
+						</Grid>
 					</Grid>
 
 					<!-- Nothing open yet. -->

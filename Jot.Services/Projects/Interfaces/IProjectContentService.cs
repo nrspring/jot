@@ -33,6 +33,29 @@ public interface IProjectContentService
     FileContent ReadFile(string projectPath, string relativePath);
 
     /// <summary>
+    /// Saves text to a file that is already in the project, keeping its line endings and byte-order mark as they were.
+    /// The file is replaced in one step, so a failure part-way leaves the old file as it was.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder.</param>
+    /// <param name="text">The new text.</param>
+    /// <param name="expectedLastWriteUtc">
+    /// When the file was last changed as far as the caller knows (<see cref="FileContent.LastWriteUtc"/>). If the file
+    /// has changed since, nothing is written and the result says so. Null writes regardless.
+    /// </param>
+    FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc);
+
+    /// <summary>
+    /// Saves a picture pasted into a note, as a PNG in a folder named for the note, next to it: "plan.md" keeps its
+    /// pictures in "plan.assets". The folder is the note's own, so listings and the review of folders made outside Jot
+    /// leave it out. The picture is named for the time it was pasted.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="documentRelativePath">The note the picture is for, relative to the project folder.</param>
+    /// <param name="png">The picture, as a PNG.</param>
+    ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png);
+
+    /// <summary>
     /// Makes a Markdown note in a folder of the project. The file is named by normalizing <paramref name="title"/>
     /// and adding <c>.md</c>, and starts with the title as a heading, so the title is what the list shows.
     /// </summary>

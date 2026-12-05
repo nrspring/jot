@@ -21,6 +21,7 @@
 		<StyleInclude Source="avares://NRS.Mvvm/Controls/FormControls/FormControlStyles.axaml"/>
 
 		<StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+		<StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
 
 		<!-- Jot's look: colours, type, cards, buttons and inputs. -->
 		<StyleInclude Source="avares://Jot.App/Support/Styles/JotStyles.axaml"/>

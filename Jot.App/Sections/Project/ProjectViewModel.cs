@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia.Threading;
 using NRS.Mvvm.Interfaces;
 using NRS.Mvvm.Models;
 using NRS.Mvvm.Support.Constants;
@@ -144,13 +147,226 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string documentLocation = string.Empty;
 
-    /// <summary>The document's text, exactly as it is in the file.</summary>
+    /// <summary>
+    /// The document's text. It is what the file holds until the user edits it, and then what they have typed, which is
+    /// saved a moment after they stop (or at once with Save).
+    /// </summary>
     [ObservableProperty]
     private string documentText = string.Empty;
+
+    partial void OnDocumentTextChanged(string value)
+    {
+        IsDirty = !string.Equals(value, _savedText, StringComparison.Ordinal);
+        if (IsDirty && IsEditing)
+            RestartAutosave();
+
+        // The formatted view is only drawn when it is showing, not on every keystroke.
+        if (!IsEditing)
+            RenderedText = NoteMarkdown.ForDisplay(value);
+    }
+
+    /// <summary>
+    /// Saves a picture pasted into the open note and gives the Markdown that shows it, or null if it couldn't be saved
+    /// (the reason is shown on the page) or the document isn't a note.
+    /// </summary>
+    public string? AddPastedImage(byte[] png)
+    {
+        if (DocumentPath is not { } path || !IsMarkdownDocument)
+            return null;
+
+        var result = content.SaveImage(Project.Path, path, png);
+        if (!result.Succeeded)
+        {
+            PageError = result.Reason;
+            return null;
+        }
+
+        PageError = null;
+        return $"![image]({result.RelativeLink})";
+    }
+
+    /// <summary>The text as the formatted view draws it.</summary>
+    [ObservableProperty]
+    private string renderedText = string.Empty;
+
+    /// <summary>Where the open document is, so pictures in a note can be found relative to it.</summary>
+    public string DocumentFolderPath =>
+        DocumentPath is null ? string.Empty : Path.GetDirectoryName(Path.Combine(Project.Path, DocumentPath)) ?? string.Empty;
+
+    /// <summary>
+    /// Opens a link clicked in a note. Only web and mail links are opened: a note can hold any link, and following
+    /// one to a file or program on this PC is not something a click in a document should do.
+    /// </summary>
+    [RelayCommand]
+    public void OpenLink(object? target)
+    {
+        if (!Uri.TryCreate(target?.ToString(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            PageError = $"Jot couldn't open that link: {ex.Message}";
+        }
+    }
 
     /// <summary>Why the document can't be shown, when it can't.</summary>
     [ObservableProperty]
     private string? documentError;
+
+    /// <summary>The text as it is in the file, to tell whether there is anything to save.</summary>
+    private string _savedText = string.Empty;
+
+    /// <summary>When the file was last changed, when it was read or last saved by Jot, to notice if something else changed it.</summary>
+    private DateTime _fileWriteUtc;
+
+    private DispatcherTimer? _autosave;
+
+    /// <summary>How long after the last keystroke an edit is saved.</summary>
+    private static readonly TimeSpan AutosaveDelay = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>True while the document is a text box rather than shown.</summary>
+    [ObservableProperty]
+    private bool isEditing;
+
+    partial void OnIsEditingChanged(bool value)
+    {
+        if (!value)
+            RenderedText = NoteMarkdown.ForDisplay(DocumentText);
+
+        RaiseViewState();
+    }
+
+    /// <summary>True when the text differs from what is in the file.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyPropertyChangedFor(nameof(SaveStatus))]
+    private bool isDirty;
+
+    /// <summary>Why the document couldn't be saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveError))]
+    private string? saveError;
+
+    public bool HasSaveError => SaveError is not null;
+
+    /// <summary>True when the file was changed outside Jot while it was open, so saving would overwrite that.</summary>
+    [ObservableProperty]
+    private bool isConflict;
+
+    /// <summary>A Markdown note, which is shown formatted. Other files are shown as they are.</summary>
+    public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
+    public bool CanEdit => HasDocument && DocumentError is null;
+
+    public bool IsEditorVisible => CanEdit && IsEditing;
+
+    /// <summary>A Markdown note, shown formatted.</summary>
+    public bool IsRenderedView => CanEdit && !IsEditing && IsMarkdownDocument;
+
+    /// <summary>Some other file, shown as it is in the file.</summary>
+    public bool IsPlainView => CanEdit && !IsEditing && !IsMarkdownDocument;
+
+    /// <summary>The button that switches between editing and viewing: it names what clicking it does.</summary>
+    public string ModeButtonText => !IsEditing ? "Edit" : IsMarkdownDocument ? "Preview" : "Done";
+
+    public string SaveStatus => IsDirty ? "Unsaved changes" : string.Empty;
+
+    private void RaiseViewState()
+    {
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText) })
+            OnPropertyChanged(property);
+    }
+
+    /// <summary>Switches between editing the document and viewing it. Leaving edit mode saves.</summary>
+    [RelayCommand]
+    public void ToggleEdit()
+    {
+        if (IsEditing && !TrySave(force: false))
+            return;
+
+        IsEditing = !IsEditing;
+        if (IsEditing)
+            EditorFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised when the cursor should go into the text box, so the user can type straight away.</summary>
+    public event EventHandler? EditorFocusRequested;
+
+    [RelayCommand(CanExecute = nameof(IsDirty))]
+    public void Save() => TrySave(force: false);
+
+    /// <summary>After a conflict: save the text here over what changed outside Jot.</summary>
+    [RelayCommand]
+    public void KeepMyVersion() => TrySave(force: true);
+
+    /// <summary>After a conflict: let go of the edits here and read the file as it is now.</summary>
+    [RelayCommand]
+    public void LoadFileAsItIs()
+    {
+        if (DocumentPath is { } path)
+            OpenDocument(path, FindNode(path, expand: false)?.Name ?? Path.GetFileName(path));
+    }
+
+    private void RestartAutosave()
+    {
+        _autosave ??= new DispatcherTimer { Interval = AutosaveDelay };
+        _autosave.Tick -= OnAutosaveTick;
+        _autosave.Tick += OnAutosaveTick;
+        _autosave.Stop();
+        _autosave.Start();
+    }
+
+    private void OnAutosaveTick(object? sender, EventArgs e) => TrySave(force: false);
+
+    /// <summary>
+    /// Writes the document if it has changed. If it can't be, the edits stay in the text box and the reason is shown.
+    /// </summary>
+    /// <param name="force">Save even though the file was changed outside Jot.</param>
+    /// <returns>False if there were changes and they could not be saved.</returns>
+    private bool TrySave(bool force)
+    {
+        _autosave?.Stop();
+        if (DocumentPath is not { } path || !IsDirty)
+            return true;
+
+        var result = content.WriteFile(Project.Path, path, DocumentText, force ? null : _fileWriteUtc);
+        if (!result.Succeeded)
+        {
+            SaveError = result.Reason;
+            IsConflict = result.Conflict;
+            return false;
+        }
+
+        _savedText = DocumentText;
+        _fileWriteUtc = result.LastWriteUtc;
+        IsDirty = false;
+        SaveError = null;
+        IsConflict = false;
+        UpdateTitleFromFile(path);
+        return true;
+    }
+
+    /// <summary>A note is listed by its first heading, which an edit may have changed.</summary>
+    private void UpdateTitleFromFile(string path)
+    {
+        var folder = Path.GetDirectoryName(path) ?? string.Empty;
+        var entry = content.List(Project.Path, folder).Entries
+            .FirstOrDefault(x => x.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+            return;
+
+        DocumentTitle = entry.DisplayName;
+        if (FindNode(path, expand: false) is { } node)
+            node.Name = entry.DisplayName;
+    }
+
+    /// <summary>Saves any unsaved edits before leaving the page. If they can't be saved, the user stays to see why.</summary>
+    public override Task<bool> CanNavigateAwayAsync() => Task.FromResult(TrySave(force: false));
 
     #endregion
 
@@ -170,8 +386,17 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (_selecting || value is not { IsPlaceholder: false })
             return;
 
+        // Moving to another document saves this one first. If that fails, stay on it: the edits and the reason are on screen.
+        if (value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase) && !TrySave(force: false))
+        {
+            _selecting = true;
+            SelectedNode = DocumentPath is null ? null : FindNode(DocumentPath, expand: false);
+            _selecting = false;
+            return;
+        }
+
         CurrentPath = FolderOf(value);
-        if (value.IsFile)
+        if (value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase))
             OpenDocument(value.RelativePath, value.Name);
     }
 
@@ -184,22 +409,31 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var hasChildren = content.List(Project.Path, string.Empty).Entries.Count > 0;
         _root = new FolderNode(content, Project.Path, Project.Name, Path.GetFileName(Project.Path), string.Empty, true, hasChildren) { IsExpanded = true };
         _selecting = true;
-        Tree = [_root];
-        SelectedNode = _root;
+        // The page is already the project, so the tree starts at what is inside it. The root node stays as the hidden parent that holds them.
+        _root.LoadChildren();
+        Tree = _root.Children;
+        SelectedNode = null;
         CurrentPath = string.Empty;
         _selecting = false;
     }
 
-    /// <summary>Shows a file on the right, as plain text.</summary>
+    /// <summary>Reads a file and shows it on the right. Whatever was open before is let go: save it first.</summary>
     private void OpenDocument(string relativePath, string title)
     {
+        _autosave?.Stop();
         var file = content.ReadFile(Project.Path, relativePath);
 
+        _savedText = file.Text ?? string.Empty;
+        _fileWriteUtc = file.LastWriteUtc;
         DocumentPath = relativePath;
         DocumentTitle = title;
-        DocumentText = file.Text ?? string.Empty;
+        DocumentText = _savedText;
         DocumentError = file.Error;
+        IsDirty = false;
+        SaveError = null;
+        IsConflict = false;
         UpdateDocumentLocation();
+        RaiseViewState();
     }
 
     /// <summary>Words the path to the open document with the names the user gave the folders, which the tree knows.</summary>
@@ -226,6 +460,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [RelayCommand]
     public void Refresh()
     {
+        if (!TrySave(force: false))
+            return;
+
         // An explicit refresh asks again about folders the user said "Not now" to.
         _skipped.Clear();
         _reviewDone = 0;
@@ -267,11 +504,18 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void CloseDocument()
     {
+        _autosave?.Stop();
+        _savedText = string.Empty;
         DocumentPath = null;
         DocumentTitle = string.Empty;
         DocumentLocation = string.Empty;
         DocumentText = string.Empty;
         DocumentError = null;
+        IsDirty = false;
+        SaveError = null;
+        IsConflict = false;
+        IsEditing = false;
+        RaiseViewState();
     }
 
 
@@ -386,6 +630,13 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     {
         if (_reviewing is null)
             return;
+
+        // A rename can move the open document, so put any edits to it safely on disk first.
+        if (!TrySave(force: false))
+        {
+            ReviewError = SaveError;
+            return;
+        }
 
         var result = content.AdoptFolder(Project.Path, _reviewing.RelativePath, newFolderName);
         if (!result.Succeeded)
@@ -516,6 +767,13 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         if (FindNode(newPath, expand: false) is { } node)
             SelectedNode = node;
+
+        // A new note is empty but for its title, so it opens ready to write in.
+        if (isNote && DocumentPath?.Equals(newPath, StringComparison.OrdinalIgnoreCase) == true)
+        {
+            IsEditing = true;
+            EditorFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private bool CanCreateNewItem() => ProjectNaming.GetProblem(ProjectNaming.Normalize(NewItemBaseName())) is null;
