@@ -65,6 +65,16 @@ public interface IProjectContentService
     OperationResult CreateNote(string projectPath, string parentRelativePath, string title);
 
     /// <summary>
+    /// Moves a folder or a file into another folder of the project, keeping its name. A note takes its picture folder
+    /// ("plan.assets") with it. Nothing is replaced: if the destination already has something of that name, or a
+    /// folder would go inside itself, the move is refused. Moving something to the folder it is already in does nothing.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder or file to move, relative to the project folder.</param>
+    /// <param name="targetFolderRelativePath">The folder to move it into, relative to the project folder. Empty for the project folder itself.</param>
+    OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath);
+
+    /// <summary>
     /// Finds every folder in the project, however deep, that has no settings file: ones made outside Jot.
     /// Each comes before the folders inside it. Hidden, system and dot-prefixed folders, and folders that are
     /// links to somewhere else, are left out, along with everything inside them.

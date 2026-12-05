@@ -278,6 +278,82 @@ public class ProjectContentService : IProjectContentService
         }
     }
 
+    public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var source)
+            || string.Equals(source, root, StringComparison.OrdinalIgnoreCase)
+            || !TryResolve(projectPath, targetFolderRelativePath, out _, out var targetFolder))
+            return OperationResult.Refused("That is not part of this project.");
+
+        var isFolder = Directory.Exists(source);
+        if (!isFolder && !File.Exists(source))
+            return OperationResult.Refused("That no longer exists. Refresh and try again.");
+
+        if (!Directory.Exists(targetFolder))
+            return OperationResult.Refused("The folder you are moving it to no longer exists. Refresh and try again.");
+
+        FileSystemInfo item = isFolder ? new DirectoryInfo(source) : new FileInfo(source);
+        var currentFolder = Path.GetDirectoryName(source)!;
+        if (IsLink(item) || IsSettingsFile(item, string.Equals(currentFolder, root, StringComparison.OrdinalIgnoreCase)))
+            return OperationResult.Refused($"\"{item.Name}\" can't be moved.");
+
+        if (string.Equals(currentFolder, targetFolder, StringComparison.OrdinalIgnoreCase))
+            return OperationResult.Success();
+
+        if (isFolder && (string.Equals(targetFolder, source, StringComparison.OrdinalIgnoreCase)
+                         || targetFolder.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            return OperationResult.Refused("A folder can't be moved into itself.");
+
+        var destination = Path.Combine(targetFolder, item.Name);
+        if (Directory.Exists(destination) || File.Exists(destination))
+            return OperationResult.Refused($"There is already something named \"{item.Name}\" in that folder.");
+
+        // A note's pictures go with it, or its links would lead nowhere.
+        string? assetsFrom = null, assetsTo = null;
+        if (!isFolder && item.Extension.Equals(NoteExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            var assetsName = Path.GetFileNameWithoutExtension(item.Name) + AssetsFolderSuffix;
+            var from = Path.Combine(currentFolder, assetsName);
+            if (Directory.Exists(from))
+            {
+                var to = Path.Combine(targetFolder, assetsName);
+                if (Directory.Exists(to) || File.Exists(to))
+                    return OperationResult.Refused($"There is already something named \"{assetsName}\" in that folder, where this note's pictures would go.");
+
+                assetsFrom = from;
+                assetsTo = to;
+            }
+        }
+
+        try
+        {
+            if (isFolder)
+                Directory.Move(source, destination);
+            else
+                File.Move(source, destination);
+
+            if (assetsFrom is not null && assetsTo is not null)
+            {
+                try
+                {
+                    Directory.Move(assetsFrom, assetsTo);
+                }
+                catch
+                {
+                    // Put the note back, so it and its pictures stay together.
+                    File.Move(destination, source);
+                    throw;
+                }
+            }
+
+            return OperationResult.Success();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return OperationResult.Refused($"Jot couldn't move \"{item.Name}\": {ex.Message}");
+        }
+    }
+
     public IReadOnlyList<ProjectEntry> FindUnregisteredFolders(string projectPath)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));

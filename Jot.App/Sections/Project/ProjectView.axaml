@@ -38,6 +38,17 @@
 		<Style Selector="TreeViewItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
+		<!-- While dragging: the folder that will take the item is outlined, or the whole list when it will go to the top of the project. -->
+		<Style Selector="TreeViewItem.drop-target /template/ Border#PART_LayoutRoot">
+			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+			<Setter Property="BorderThickness" Value="1" />
+		</Style>
+		<Style Selector="TreeView.drop-root">
+			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="CornerRadius" Value="8" />
+		</Style>
 	</UserControl.Styles>
 
 	<Panel>
@@ -116,8 +127,9 @@
 						</Button>
 					</Grid>
 					<Border Grid.Row="1" Classes="Divider" />
-					<TreeView Grid.Row="2"
+					<TreeView x:Name="FileTree" Grid.Row="2"
 							  Margin="10"
+							  DragDrop.AllowDrop="True"
 							  ItemsSource="{Binding Tree}"
 							  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
 							  Background="Transparent">

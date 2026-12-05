@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit.TextMate;
 using TextMateSharp.Grammars;
 
@@ -37,6 +39,8 @@ public partial class ProjectView : UserControl
                 vm.EndRename();
         }, RoutingStrategies.Tunnel);
 
+        SetUpTreeDragging();
+
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
         EditorBox.Options.EnableHyperlinks = false;
@@ -49,6 +53,148 @@ public partial class ProjectView : UserControl
                 vm.DocumentText = EditorBox.Text ?? string.Empty;
         };
     }
+
+    #region Dragging files and folders in the tree
+
+    // A drag starts once the pointer has moved a little with the button down, so an ordinary click still selects.
+    private const double DragThreshold = 6;
+
+    private PointerPressedEventArgs? _dragPress;
+    private Point _dragOrigin;
+    private FolderNode? _dragged;
+    private TreeViewItem? _dropHighlight;
+
+    private void SetUpTreeDragging()
+    {
+        FileTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
+        FileTree.AddHandler(PointerMovedEvent, OnTreePointerMoved, RoutingStrategies.Tunnel);
+        FileTree.AddHandler(PointerReleasedEvent, (_, _) => _dragPress = null, RoutingStrategies.Tunnel);
+        FileTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
+        FileTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ClearDropHighlight());
+        FileTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+    }
+
+    private static TreeViewItem? ItemAt(object? source) => (source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true);
+
+    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _dragPress = null;
+        if (!e.GetCurrentPoint(FileTree).Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<ToggleButton>(includeSelf: true) is not null)
+            return;
+
+        if (ItemAt(e.Source)?.DataContext is FolderNode { IsPlaceholder: false } node)
+        {
+            _dragPress = e;
+            _dragged = node;
+            _dragOrigin = e.GetPosition(FileTree);
+        }
+    }
+
+    private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragPress is not { } press || _dragged is not { } node)
+            return;
+
+        if (!e.GetCurrentPoint(FileTree).Properties.IsLeftButtonPressed)
+        {
+            _dragPress = null;
+            return;
+        }
+
+        var moved = e.GetPosition(FileTree) - _dragOrigin;
+        if (Math.Abs(moved.X) < DragThreshold && Math.Abs(moved.Y) < DragThreshold)
+            return;
+
+        _dragPress = null;
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.CreateText(node.Name));
+        try
+        {
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragged = null;
+            ClearDropHighlight();
+        }
+    }
+
+    /// <summary>
+    /// Where the item being dragged would go: the folder under the pointer, the folder a file is in, or the project itself
+    /// over blank space. False when that is where it already is, or a folder would go inside itself.
+    /// </summary>
+    private bool TryGetDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
+    {
+        folder = null;
+        container = null;
+        if (_dragged is not { } dragged)
+            return false;
+
+        var item = ItemAt(source);
+        if (item?.DataContext is FolderNode { IsPlaceholder: false, IsFolder: false })
+            item = item.FindAncestorOfType<TreeViewItem>();
+
+        if (item is not null)
+        {
+            if (item.DataContext is not FolderNode { IsFolder: true, IsPlaceholder: false } found)
+                return false;
+
+            folder = found;
+            container = item;
+        }
+
+        var folderPath = folder?.RelativePath ?? string.Empty;
+        var separator = Path.DirectorySeparatorChar;
+        if (string.Equals(Path.GetDirectoryName(dragged.RelativePath) ?? string.Empty, folderPath, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return !(dragged.IsFolder && (folderPath.Equals(dragged.RelativePath, StringComparison.OrdinalIgnoreCase)
+                                      || folderPath.StartsWith(dragged.RelativePath + separator, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private void OnTreeDragOver(object? sender, DragEventArgs e)
+    {
+        if (!TryGetDropFolder(e.Source, out _, out var container))
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropHighlight();
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        if (!ReferenceEquals(container, _dropHighlight))
+        {
+            ClearDropHighlight();
+            _dropHighlight = container;
+        }
+
+        // No folder under the pointer means the top of the project: outline the whole list.
+        (container ?? FileTree as Control).Classes.Set(container is null ? "drop-root" : "drop-target", true);
+        e.Handled = true;
+    }
+
+    private void OnTreeDrop(object? sender, DragEventArgs e)
+    {
+        var dragged = _dragged;
+        var allowed = TryGetDropFolder(e.Source, out var folder, out _);
+        ClearDropHighlight();
+        e.Handled = true;
+
+        if (!allowed || dragged is null || _viewModel is null)
+            return;
+
+        // The move rebuilds the tree, so let the drag finish first.
+        Dispatcher.UIThread.Post(() => _viewModel.MoveNode(dragged, folder), DispatcherPriority.Input);
+    }
+
+    private void ClearDropHighlight()
+    {
+        _dropHighlight?.Classes.Set("drop-target", false);
+        _dropHighlight = null;
+        FileTree.Classes.Set("drop-root", false);
+    }
+
+    #endregion
 
     protected override void OnDataContextChanged(EventArgs e)
     {

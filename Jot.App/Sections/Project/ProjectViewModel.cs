@@ -471,11 +471,25 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
     /// <summary>Reads the tree again, keeping the same folders open, the same item selected and the same document open where they still exist.</summary>
-    private void RebuildTree()
+    /// <param name="remap">Gives the new path of something that has been moved, so what was open or selected under its old path is found again.</param>
+    /// <param name="alsoExpand">A folder to open as well, such as the one something was just moved into.</param>
+    private void RebuildTree(Func<string, string>? remap = null, string? alsoExpand = null)
     {
-        var selectedPath = SelectedNode is { IsPlaceholder: false } selected ? selected.RelativePath : string.Empty;
+        remap ??= static path => path;
+        var selectedPath = SelectedNode is { IsPlaceholder: false } selected ? remap(selected.RelativePath) : string.Empty;
         var expanded = new List<string>();
         CollectExpanded(_root, expanded);
+        expanded = expanded.Select(remap).ToList();
+        if (!string.IsNullOrEmpty(alsoExpand))
+        {
+            // Every folder on the way down must be open for the moved item to show.
+            var path = string.Empty;
+            foreach (var segment in alsoExpand.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                path = path.Length == 0 ? segment : Path.Combine(path, segment);
+                expanded.Add(path);
+            }
+        }
 
         BuildTree();
         foreach (var folder in expanded)
@@ -670,6 +684,63 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             CollectExpanded(child, found);
         }
     }
+
+    #region Moving
+
+    /// <summary>
+    /// Moves a folder or file into the folder <paramref name="target"/> is (or, for a file, the folder it is in). A null
+    /// target is the project itself. Does nothing if it would go where it already is.
+    /// </summary>
+    public void MoveNode(FolderNode source, FolderNode? target)
+    {
+        if (source.IsPlaceholder)
+            return;
+
+        var targetFolder = target is null ? string.Empty : FolderOf(target);
+        var separator = Path.DirectorySeparatorChar;
+        bool Inside(string path, string folder) =>
+            path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + separator, StringComparison.OrdinalIgnoreCase);
+
+        if (string.Equals(Path.GetDirectoryName(source.RelativePath) ?? string.Empty, targetFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (source.IsFolder && Inside(targetFolder, source.RelativePath))
+        {
+            PageError = "A folder can't be moved into itself.";
+            return;
+        }
+
+        // What is open is written first: to its old place if it is the thing being moved, so the edits come along, and because the tree is read again afterwards.
+        if (!TrySave(force: false))
+            return;
+
+        var result = content.Move(Project.Path, source.RelativePath, targetFolder);
+        if (!result.Succeeded)
+        {
+            PageError = result.Reason;
+            return;
+        }
+
+        PageError = null;
+        var oldPath = source.RelativePath;
+        var newPath = Path.Combine(targetFolder, source.FolderName);
+        string Remap(string path) => Inside(path, oldPath) ? newPath + path[oldPath.Length..] : path;
+
+        if (DocumentPath is { } document)
+            DocumentPath = Remap(document);
+
+        // Show it where it is now, and keep the same note open.
+        RebuildTree(Remap, targetFolder);
+        if (FindNode(newPath) is { } moved)
+        {
+            _selecting = true;
+            SelectedNode = moved;
+            CurrentPath = FolderOf(moved);
+            _selecting = false;
+        }
+    }
+
+    #endregion
 
     #region New folder or note
 
