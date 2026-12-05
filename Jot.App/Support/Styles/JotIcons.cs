@@ -26,6 +26,13 @@ public static class JotIcons
     public static readonly Geometry File = Geometry.Parse(
         "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z");
 
+    /// <summary>A page with a plus in it.</summary>
+    public static readonly Geometry FilePlus = Geometry.Parse(
+        "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z M11,11H13V13H15V15H13V17H11V15H9V13H11V11Z");
+
+    public static readonly Geometry Pencil = Geometry.Parse(
+        "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z");
+
     public static readonly Geometry Export = Geometry.Parse(
         "M2 12H4V17H20V12H22V17C22 18.11 21.11 19 20 19H4C2.9 19 2 18.11 2 17V12M12 2L6.46 7.46L7.88 8.88L11 5.75V15H13V5.75L16.13 8.88L17.55 7.45L12 2Z");
 
@@ -40,6 +47,15 @@ public static class JotIcons
 
     public static readonly Geometry AlertCircle = Geometry.Parse(
         "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z");
+
+    public static readonly Geometry Plus = Geometry.Parse(
+        "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z");
+
+    public static readonly Geometry Refresh = Geometry.Parse(
+        "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z");
+
+    public static readonly Geometry ChevronRight = Geometry.Parse(
+        "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z");
 
     public static readonly Geometry CollapseLeft = Geometry.Parse(
         "M18.41,7.41L17,6L11,12L17,18L18.41,16.59L13.83,12L18.41,7.41M12.41,7.41L11,6L5,12L11,18L12.41,16.59L7.83,12L12.41,7.41Z");

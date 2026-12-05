@@ -1,0 +1,284 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:styles="using:Jot.App.Support.Styles"
+             xmlns:project="using:Jot.App.Sections.Project"
+             mc:Ignorable="d"
+             d:DesignWidth="1400"
+             d:DesignHeight="900"
+             x:CompileBindings="False"
+             x:Class="Jot.App.Sections.Project.ProjectView">
+	<UserControl.Styles>
+		<!-- Tree rows follow the app's colours: a soft amber tint for the selection, a faint one for hover. -->
+		<Style Selector="TreeViewItem">
+			<Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+			<Setter Property="MinHeight" Value="32" />
+			<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+		</Style>
+		<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot">
+			<Setter Property="CornerRadius" Value="8" />
+			<Setter Property="Margin" Value="0,1" />
+		</Style>
+		<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+			<Setter Property="Background" Value="#12FFFFFF" />
+		</Style>
+		<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+		</Style>
+		<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+		</Style>
+		<Style Selector="TreeViewItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Panel>
+	<Grid RowDefinitions="Auto,*" Margin="32,28,32,32" RowSpacing="22">
+		<!-- Header: the project's name and where it lives, refresh. -->
+		<StackPanel Grid.Row="0" Spacing="14">
+		<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+			<StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
+				<!-- The title is a button; clicking it turns it into a text box to change the name. -->
+				<Panel HorizontalAlignment="Left">
+					<Button Classes="cardlink" HorizontalAlignment="Left"
+							IsVisible="{Binding !IsRenaming}"
+							ToolTip.Tip="Click to rename this project"
+							Command="{Binding BeginRenameCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<TextBlock Classes="PageTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="900" />
+							<PathIcon Data="{x:Static styles:JotIcons.Pencil}" Width="16" Height="16"
+									  VerticalAlignment="Center"
+									  Foreground="{StaticResource FaintTextBrush}" />
+						</StackPanel>
+					</Button>
+					<TextBox x:Name="RenameBox"
+							 IsVisible="{Binding IsRenaming}"
+							 Text="{Binding RenameText}"
+							 MinWidth="420"
+							 MinHeight="0"
+							 Padding="10,0"
+							 MaxLength="100"
+							 FontSize="26"
+							 FontWeight="Bold">
+						<TextBox.KeyBindings>
+							<KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}" />
+							<KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+						</TextBox.KeyBindings>
+					</TextBox>
+				</Panel>
+				<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}"
+						   Text="{Binding RenameError}"
+						   IsVisible="{Binding RenameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+				<StackPanel Orientation="Horizontal" Spacing="8">
+					<PathIcon Data="{x:Static styles:JotIcons.Folder}"
+							  Width="13" Height="13"
+							  Foreground="{StaticResource FaintTextBrush}" />
+					<TextBlock Classes="Path" Text="{Binding FolderPath}" ToolTip.Tip="{Binding FolderPath}" />
+				</StackPanel>
+			</StackPanel>
+			<Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center"
+					ToolTip.Tip="Look for changes made outside Jot"
+					Command="{Binding RefreshCommand}">
+				<PathIcon Data="{x:Static styles:JotIcons.Refresh}" />
+			</Button>
+		</Grid>
+		<Border Classes="Banner negative" IsVisible="{Binding PageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+			<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+				<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+				<TextBlock Grid.Column="1" Text="{Binding PageError}" TextWrapping="Wrap" />
+			</Grid>
+		</Border>
+		</StackPanel>
+
+		<!-- Folders and files on the left; the open document, and only that, on the right. -->
+		<Grid Grid.Row="1" ColumnDefinitions="300,Auto,*">
+			<Border Grid.Column="0" Classes="Card" Padding="0">
+				<Grid RowDefinitions="Auto,Auto,*">
+					<Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="16,8,8,8" ColumnSpacing="2">
+						<TextBlock Classes="Eyebrow" Text="FILES" VerticalAlignment="Center" />
+						<Button Grid.Column="1" Classes="ghost" Padding="8,6"
+								ToolTip.Tip="Make a folder in the selected folder"
+								Command="{Binding ShowNewFolderCommand}">
+							<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
+						</Button>
+						<Button Grid.Column="2" Classes="ghost" Padding="8,6"
+								ToolTip.Tip="Write a new note in the selected folder"
+								Command="{Binding ShowNewNoteCommand}">
+							<PathIcon Data="{x:Static styles:JotIcons.FilePlus}" />
+						</Button>
+					</Grid>
+					<Border Grid.Row="1" Classes="Divider" />
+					<TreeView Grid.Row="2"
+							  Margin="10"
+							  ItemsSource="{Binding Tree}"
+							  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+							  Background="Transparent">
+						<TreeView.ItemTemplate>
+							<TreeDataTemplate ItemsSource="{Binding Children}" x:DataType="project:FolderNode">
+								<StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding FolderName}">
+									<Panel Width="16" Height="16">
+										<PathIcon Width="16" Height="16" IsVisible="{Binding IsFolder}"
+												  Data="{x:Static styles:JotIcons.Folder}"
+												  Foreground="{StaticResource AccentBrush}" />
+										<PathIcon Width="16" Height="16" IsVisible="{Binding !IsFolder}"
+												  Data="{x:Static styles:JotIcons.File}"
+												  Foreground="{StaticResource MutedTextBrush}" />
+									</Panel>
+									<TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+								</StackPanel>
+							</TreeDataTemplate>
+						</TreeView.ItemTemplate>
+					</TreeView>
+				</Grid>
+			</Border>
+
+			<GridSplitter Grid.Column="1" Width="14" Background="Transparent" ResizeDirection="Columns" />
+
+			<Border Grid.Column="2" Classes="Card" Padding="0">
+				<Grid>
+					<!-- The open document: its text as it is in the file, read-only. -->
+					<Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasDocument}">
+						<StackPanel Grid.Row="0" Spacing="4" Margin="26,18,26,14">
+							<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" />
+							<TextBlock Classes="Caption" Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" />
+						</StackPanel>
+						<Border Grid.Row="1" Classes="Divider" />
+						<ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+							<SelectableTextBlock Text="{Binding DocumentText}"
+												 IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+												 Margin="26,18,26,26"
+												 FontFamily="Cascadia Mono,Consolas,monospace"
+												 FontSize="13"
+												 LineHeight="21"
+												 TextWrapping="Wrap"
+												 Foreground="{StaticResource StrongTextBrush}" />
+						</ScrollViewer>
+						<Border Grid.Row="2" Classes="Banner negative" Margin="16" VerticalAlignment="Top"
+								IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+							<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+								<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+								<TextBlock Grid.Column="1" Text="{Binding DocumentError}" TextWrapping="Wrap" />
+							</Grid>
+						</Border>
+					</Grid>
+
+					<!-- Nothing open yet. -->
+					<StackPanel IsVisible="{Binding IsDocumentEmpty}" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+						<Border Classes="IconBadge large" HorizontalAlignment="Center">
+							<PathIcon Data="{x:Static styles:JotIcons.File}" />
+						</Border>
+						<TextBlock Classes="CardTitle" Text="Choose a document" HorizontalAlignment="Center" />
+						<TextBlock Classes="Body" Text="Pick a note or file from the list on the left." HorizontalAlignment="Center" />
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+
+	<!-- New folder. -->
+	<Border IsVisible="{Binding IsNewItemVisible}" ZIndex="5" Background="#D90E0F11">
+		<Border Classes="Card"
+				Width="480"
+				Padding="32,28"
+				CornerRadius="18"
+				BoxShadow="0 24 64 0 #A6000000"
+				HorizontalAlignment="Center"
+				VerticalAlignment="Center">
+			<StackPanel Spacing="22">
+				<StackPanel Spacing="6">
+					<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding NewItemTitle}" />
+					<TextBlock Classes="Body" Text="{Binding NewItemLocation}" />
+				</StackPanel>
+
+				<StackPanel Spacing="8">
+					<TextBlock Classes="Eyebrow" Text="{Binding NewItemLabel}" />
+					<TextBox x:Name="NewItemBox"
+							 Text="{Binding NewItemName}"
+							 PlaceholderText="{Binding NewItemPlaceholder}">
+						<TextBox.KeyBindings>
+							<KeyBinding Gesture="Enter" Command="{Binding CreateNewItemCommand}" />
+							<KeyBinding Gesture="Escape" Command="{Binding CancelNewItemCommand}" />
+						</TextBox.KeyBindings>
+					</TextBox>
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Panel Width="13" Height="13" VerticalAlignment="Center">
+							<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding !IsNewNote}" />
+							<PathIcon Data="{x:Static styles:JotIcons.File}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding IsNewNote}" />
+						</Panel>
+						<TextBlock Classes="Path" Text="{Binding NewItemPreview}" />
+					</StackPanel>
+				</StackPanel>
+
+				<Border Classes="Banner negative" IsVisible="{Binding NewItemError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+						<TextBlock Grid.Column="1" Text="{Binding NewItemError}" TextWrapping="Wrap" />
+					</Grid>
+				</Border>
+
+				<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+					<Button Classes="ghost" Content="Cancel" Command="{Binding CancelNewItemCommand}" />
+					<Button Classes="accent" Content="{Binding NewItemButtonText}" Command="{Binding CreateNewItemCommand}" />
+				</StackPanel>
+			</StackPanel>
+		</Border>
+	</Border>
+
+	<!-- A folder made outside Jot whose name breaks the naming rules: offer to rename it. -->
+	<Border IsVisible="{Binding IsReviewVisible}" ZIndex="6" Background="#D90E0F11">
+		<Border Classes="Card"
+				Width="520"
+				Padding="32,28"
+				CornerRadius="18"
+				BoxShadow="0 24 64 0 #A6000000"
+				HorizontalAlignment="Center"
+				VerticalAlignment="Center">
+			<StackPanel Spacing="22">
+				<StackPanel Spacing="6">
+					<Grid ColumnDefinitions="*,Auto">
+						<TextBlock Classes="PageTitle" FontSize="22" Text="Rename this folder?" />
+						<TextBlock Grid.Column="1" Classes="Caption" VerticalAlignment="Center" Text="{Binding ReviewProgress}" />
+					</Grid>
+					<!-- The runs touch each other on purpose: a line break between them would show as a space. -->
+					<TextBlock Classes="Body"><Run Text="Jot found a folder it didn't create: " /><Run Text="{Binding ReviewFolderName}" FontWeight="SemiBold" Foreground="{StaticResource StrongTextBrush}" /><Run Text=". Folder names are lowercase letters, numbers and hyphens. Renaming keeps the original name as the folder's title." /></TextBlock>
+					<TextBlock Classes="Caption" Text="{Binding ReviewLocation}" />
+				</StackPanel>
+
+				<StackPanel Spacing="8">
+					<TextBlock Classes="Eyebrow" Text="NEW FOLDER NAME" />
+					<TextBox x:Name="ReviewBox" Text="{Binding ReviewNewName}">
+						<TextBox.KeyBindings>
+							<KeyBinding Gesture="Enter" Command="{Binding RenameReviewedCommand}" />
+							<KeyBinding Gesture="Escape" Command="{Binding SkipReviewedCommand}" />
+						</TextBox.KeyBindings>
+					</TextBox>
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" />
+						<TextBlock Classes="Path" Text="{Binding ReviewFolderPreview}" />
+					</StackPanel>
+				</StackPanel>
+
+				<Border Classes="Banner negative" IsVisible="{Binding ReviewError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+						<TextBlock Grid.Column="1" Text="{Binding ReviewError}" TextWrapping="Wrap" />
+					</Grid>
+				</Border>
+
+				<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+					<Button Grid.Column="0" Classes="ghost" Content="Not now"
+							ToolTip.Tip="Decide later. Jot will ask again next time."
+							Command="{Binding SkipReviewedCommand}" />
+					<Button Grid.Column="2" Classes="subtle" Content="Keep current name"
+							ToolTip.Tip="Add the settings file and leave the folder as it is."
+							Command="{Binding KeepReviewedNameCommand}" />
+					<Button Grid.Column="3" Classes="accent" Content="Rename"
+							Command="{Binding RenameReviewedCommand}" />
+				</Grid>
+			</StackPanel>
+		</Border>
+	</Border>
+	</Panel>
+</UserControl>

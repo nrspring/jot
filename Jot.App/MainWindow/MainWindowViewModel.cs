@@ -10,6 +10,7 @@ using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
 using Jot.App.Support.Services;
 using Jot.Services.Interfaces;
+using Jot.Services.Projects.Models;
 using Jot.Services.Settings.Interfaces;
 using System.Collections.ObjectModel;
 
@@ -19,6 +20,7 @@ public partial class MainWindowViewModel(
     IPageFactory pageFactory,
     ISettingsService settingsService,
     IFolderPickerService folderPickerService,
+    IProjectSelection projectSelection,
     IAppConfig appConfig) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
@@ -122,6 +124,10 @@ public partial class MainWindowViewModel(
     [RelayCommand]
     public async Task HandleMenuItemClicked(string pageName)
     {
+        // The Project item only marks where the user is; projects are opened from the Projects page.
+        if (PageCatalog.FirstOrDefault(x => x.Name == pageName) is { IsNavigable: false })
+            return;
+
         if (CurrentViewModel is not null && !await CurrentViewModel.CanNavigateAwayAsync())
             return;
 
@@ -132,9 +138,42 @@ public partial class MainWindowViewModel(
     {
         if (message == MessageConstants.NAVIGATE_TO_PAGE && data is PageNavigation navigation)
             await NavigateTo(navigation);
-        else if (message == AppMessageConstants.SETTINGS_IMPORTED)
+        else if (message == AppMessageConstants.OPEN_PROJECT && data is ProjectInfo project)
+            await OpenProject(project);
+        else if (message == AppMessageConstants.PROJECT_RENAMED && data is ProjectInfo renamed)
+        {
+            // The menu's label follows the new name, and the Projects page (built once and kept) is rebuilt to show it.
+            ShowSelectedProject(renamed);
+            await _pageFactory.GetPage(this, SectionConstants.HOME, useNew: true);
+        }
+        else if (message == AppMessageConstants.SETTINGS_CHANGED)
+        {
+            // The open project may belong to the old notes folder.
+            ShowSelectedProject(null);
+
             // Pages are cached once built, so rebuild the one that shows the notes folder's projects.
             await _pageFactory.GetPage(this, SectionConstants.HOME, useNew: true);
+        }
+    }
+
+    /// <summary>Opens the Project page for the chosen project, built fresh so it never shows the previous one.</summary>
+    private async Task OpenProject(ProjectInfo project)
+    {
+        if (CurrentViewModel is not null && !await CurrentViewModel.CanNavigateAwayAsync())
+            return;
+
+        ShowSelectedProject(project);
+        await _pageFactory.GetPage(this, SectionConstants.PROJECT, useNew: true);
+        await LoadPage(SectionConstants.PROJECT);
+    }
+
+    /// <summary>Remembers the open project and shows its name under the Project item in the menu.</summary>
+    private void ShowSelectedProject(ProjectInfo? project)
+    {
+        projectSelection.Current = project;
+
+        if (PageCatalog.FirstOrDefault(x => x.Name == SectionConstants.PROJECT) is { } item)
+            item.SubLabel = project?.Name;
     }
 
     /// <summary>Opens a page for a page that asked to, then hands the page the message it wanted delivered once it is showing.</summary>

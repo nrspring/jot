@@ -174,6 +174,13 @@
 	<Style Selector="Border.Banner.negative PathIcon">
 		<Setter Property="Foreground" Value="{StaticResource NegativeBrush}" />
 	</Style>
+	<Style Selector="Border.Banner.warning">
+		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+		<Setter Property="BorderBrush" Value="#40F2B544" />
+	</Style>
+	<Style Selector="Border.Banner.warning PathIcon">
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
 	<Style Selector="Border.Banner TextBlock">
 		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		<Setter Property="TextWrapping" Value="Wrap" />
@@ -299,11 +306,38 @@
 		<Setter Property="Background" Value="#12FFFFFF" />
 		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 	</Style>
+	<!-- A menu item that only shows where the user is: dimmed, and not clickable. -->
+	<Style Selector="Button.nav.locked">
+		<Setter Property="Opacity" Value="0.45" />
+		<Setter Property="Cursor" Value="Arrow" />
+		<Setter Property="IsHitTestVisible" Value="False" />
+	</Style>
+	<Style Selector="Button.nav.locked.current">
+		<Setter Property="Opacity" Value="1" />
+	</Style>
 	<Style Selector="Button.nav.current">
 		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
 		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
 		<Setter Property="FontWeight" Value="SemiBold" />
 		<Setter Property="Cursor" Value="Arrow" />
+	</Style>
+
+	<!-- A whole card that acts as one button, such as a project on the Projects page. -->
+	<Style Selector="Button.cardlink">
+		<Setter Property="Padding" Value="0" />
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="BorderThickness" Value="0" />
+		<Setter Property="Cursor" Value="Hand" />
+		<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+		<Setter Property="VerticalContentAlignment" Value="Stretch" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<ContentPresenter Content="{TemplateBinding Content}"
+								  ContentTemplate="{TemplateBinding ContentTemplate}"
+								  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+								  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+			</ControlTemplate>
+		</Setter>
 	</Style>
 
 	<!-- ===== Inputs ===== -->

@@ -27,6 +27,7 @@ namespace NRS.Mvvm.Implementations
                 {
                     Title = x.Title,
                     ShortTitle = x.ShortTitle,
+                    IsNavigable = x.IsNavigable,
                     Name = x.Name,
                     GroupHeader = x.Group is not null && x.Group != previousGroup ? x.Group : null
                 });

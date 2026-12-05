@@ -11,6 +11,7 @@ public class SectionIconConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
         SectionConstants.HOME => JotIcons.Projects,
+        SectionConstants.PROJECT => JotIcons.FolderOpen,
         SectionConstants.ADMINISTRATION => JotIcons.Settings,
         _ => JotIcons.File
     };

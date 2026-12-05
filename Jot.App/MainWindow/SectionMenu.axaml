@@ -48,6 +48,8 @@
 						</StackPanel>
 						<Button Classes="nav"
 								Classes.current="{Binding IsCurrent}"
+								Classes.locked="{Binding !IsNavigable}"
+								Focusable="{Binding IsNavigable}"
 								ToolTip.Tip="{Binding Title}"
 								Command="{Binding ElementName=Catalog, Path=DataContext.HandleMenuItemClickedCommand}"
 								CommandParameter="{Binding Name}">
@@ -58,6 +60,19 @@
 										   IsVisible="{Binding ElementName=Catalog, Path=DataContext.IsMenuOpen}" />
 							</StackPanel>
 						</Button>
+						<!-- What is open on that page, lined up under the item's title. -->
+						<TextBlock Classes="Caption"
+								   Margin="46,2,12,6"
+								   Text="{Binding SubLabel}"
+								   TextTrimming="CharacterEllipsis"
+								   ToolTip.Tip="{Binding SubLabel}">
+							<TextBlock.IsVisible>
+								<MultiBinding Converter="{x:Static BoolConverters.And}">
+									<Binding Path="SubLabel" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+									<Binding ElementName="Catalog" Path="DataContext.IsMenuOpen" />
+								</MultiBinding>
+							</TextBlock.IsVisible>
+						</TextBlock>
 					</StackPanel>
 				</DataTemplate>
 			</ItemsControl.ItemTemplate>

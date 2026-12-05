@@ -1,0 +1,59 @@
+using Jot.Services.Projects.Models;
+using Jot.Services.Support;
+
+namespace Jot.Services.Projects.Interfaces;
+
+/// <summary>Reads what is inside a project's folder.</summary>
+public interface IProjectContentService
+{
+    /// <summary>
+    /// Lists what is directly inside a folder of the project: folders first, then files, each by name. A Markdown
+    /// note is listed by its title (its first heading) when it has one.
+    /// Hidden and system items, anything starting with a dot, and Jot's own settings files are left out.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder to list, relative to the project folder. Empty for the project folder itself.</param>
+    FolderListing List(string projectPath, string relativePath);
+
+    /// <summary>
+    /// Makes a folder inside a folder of the project. The folder is named by normalizing <paramref name="displayName"/>,
+    /// and gets a settings file holding the name as the user wrote it.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="parentRelativePath">The folder to make it in, relative to the project folder. Empty for the project folder itself.</param>
+    /// <param name="displayName">The name the user typed.</param>
+    OperationResult CreateFolder(string projectPath, string parentRelativePath, string displayName);
+
+    /// <summary>
+    /// Reads a file of the project as text. Files that are too large, or that aren't text, are refused with a reason
+    /// rather than read.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder.</param>
+    FileContent ReadFile(string projectPath, string relativePath);
+
+    /// <summary>
+    /// Makes a Markdown note in a folder of the project. The file is named by normalizing <paramref name="title"/>
+    /// and adding <c>.md</c>, and starts with the title as a heading, so the title is what the list shows.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="parentRelativePath">The folder to make it in, relative to the project folder. Empty for the project folder itself.</param>
+    /// <param name="title">The title the user typed.</param>
+    OperationResult CreateNote(string projectPath, string parentRelativePath, string title);
+
+    /// <summary>
+    /// Finds every folder in the project, however deep, that has no settings file: ones made outside Jot.
+    /// Each comes before the folders inside it. Hidden, system and dot-prefixed folders, and folders that are
+    /// links to somewhere else, are left out, along with everything inside them.
+    /// </summary>
+    IReadOnlyList<ProjectEntry> FindUnregisteredFolders(string projectPath);
+
+    /// <summary>
+    /// Gives a folder made outside Jot its settings file, holding the name it has now as its display name.
+    /// Optionally renames it first. Does nothing if it already has one.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder, relative to the project folder.</param>
+    /// <param name="newFolderName">What to rename it to (normalized before use), or null to leave its name alone.</param>
+    OperationResult AdoptFolder(string projectPath, string relativePath, string? newFolderName);
+}

@@ -8,74 +8,209 @@
              d:DesignHeight="900"
              x:CompileBindings="False"
              x:Class="Jot.App.Sections.Home.HomeView">
-	<ScrollViewer>
-		<StackPanel Margin="44,40" Spacing="32">
-			<!-- Header: title, where the projects live, and how many there are. -->
-			<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-				<StackPanel Spacing="8">
-					<TextBlock Classes="PageTitle" Text="Projects" />
-					<StackPanel Orientation="Horizontal" Spacing="8">
-						<PathIcon Data="{x:Static styles:JotIcons.Folder}"
-								  Width="13" Height="13"
-								  Foreground="{StaticResource FaintTextBrush}" />
-						<TextBlock Classes="Path" Text="{Binding NotesRoot}" ToolTip.Tip="{Binding NotesRoot}" />
+	<Grid>
+		<ScrollViewer>
+			<StackPanel Margin="44,40" Spacing="28">
+				<!-- Header: title and where the projects live, then the page's actions. -->
+				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+					<StackPanel Spacing="8">
+						<StackPanel Orientation="Horizontal" Spacing="14">
+							<TextBlock Classes="PageTitle" Text="Projects" />
+							<Border VerticalAlignment="Center"
+									Padding="10,4"
+									CornerRadius="999"
+									Background="{StaticResource AccentTintBrush}"
+									IsVisible="{Binding !HasNoProjects}">
+								<TextBlock Text="{Binding ProjectCountText}"
+										   FontSize="12"
+										   FontWeight="SemiBold"
+										   Foreground="{StaticResource AccentBrush}" />
+							</Border>
+						</StackPanel>
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<PathIcon Data="{x:Static styles:JotIcons.Folder}"
+									  Width="13" Height="13"
+									  Foreground="{StaticResource FaintTextBrush}" />
+							<TextBlock Classes="Path" Text="{Binding NotesRoot}" ToolTip.Tip="{Binding NotesRoot}" />
+						</StackPanel>
+					</StackPanel>
+					<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="0,4,0,0">
+						<Button Classes="ghost"
+								Command="{Binding RefreshCommand}"
+								ToolTip.Tip="Look for projects added outside Jot">
+							<PathIcon Data="{x:Static styles:JotIcons.Refresh}" />
+						</Button>
+						<Button Classes="accent" Command="{Binding ShowNewProjectCommand}">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<PathIcon Data="{x:Static styles:JotIcons.Plus}" />
+								<TextBlock Text="New project" />
+							</StackPanel>
+						</Button>
+					</StackPanel>
+				</Grid>
+
+				<Border Classes="Banner negative" IsVisible="{Binding PageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+						<TextBlock Grid.Column="1" Text="{Binding PageError}" />
+					</Grid>
+				</Border>
+
+				<!-- One card per project folder. -->
+				<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding !HasNoProjects}" Margin="0,0,-16,0">
+					<ItemsControl.ItemsPanel>
+						<ItemsPanelTemplate>
+							<WrapPanel />
+						</ItemsPanelTemplate>
+					</ItemsControl.ItemsPanel>
+					<ItemsControl.ItemTemplate>
+						<DataTemplate>
+							<Button Classes="cardlink"
+									Margin="0,0,16,16"
+									Command="{Binding $parent[ItemsControl].DataContext.OpenProjectCommand}"
+									CommandParameter="{Binding}">
+							<Border Classes="Card interactive" Width="280" Padding="22,20"
+									ToolTip.Tip="{Binding Path}">
+								<StackPanel Spacing="18">
+									<Border Classes="IconBadge" HorizontalAlignment="Left">
+										<PathIcon Data="{x:Static styles:JotIcons.Folder}" />
+									</Border>
+									<StackPanel Spacing="4">
+										<TextBlock Classes="CardTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+										<TextBlock Classes="Caption"
+												   Text="{Binding LastModified, Converter={StaticResource RelativeTimeConverter}, ConverterParameter='Modified'}" />
+									</StackPanel>
+								</StackPanel>
+							</Border>
+							</Button>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+
+				<!-- Nothing in the notes folder yet. -->
+				<Border Classes="Card"
+						IsVisible="{Binding HasNoProjects}"
+						Padding="48,56"
+						HorizontalAlignment="Stretch">
+					<StackPanel Spacing="16" HorizontalAlignment="Center" MaxWidth="440">
+						<Border Classes="IconBadge large" HorizontalAlignment="Center">
+							<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
+						</Border>
+						<TextBlock Classes="CardTitle" FontSize="18" Text="No projects yet" HorizontalAlignment="Center" />
+						<TextBlock Classes="Body"
+								   TextAlignment="Center"
+								   Text="A project is a folder of notes. Create your first one, or drop a folder into your notes folder and press refresh." />
+						<Button Classes="accent" HorizontalAlignment="Center" Margin="0,8,0,0"
+								Command="{Binding ShowNewProjectCommand}">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<PathIcon Data="{x:Static styles:JotIcons.Plus}" />
+								<TextBlock Text="New project" />
+							</StackPanel>
+						</Button>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+		</ScrollViewer>
+
+		<!-- New project. -->
+		<Border IsVisible="{Binding IsNewProjectVisible}" ZIndex="5" Background="#D90E0F11">
+			<Border Classes="Card"
+					Width="480"
+					Padding="32,28"
+					CornerRadius="18"
+					BoxShadow="0 24 64 0 #A6000000"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center">
+				<StackPanel Spacing="22">
+					<StackPanel Spacing="6">
+						<TextBlock Classes="PageTitle" FontSize="22" Text="New project" />
+						<TextBlock Classes="Body" Text="Give the project a name. Jot makes a folder for it in your notes folder." />
+					</StackPanel>
+
+					<StackPanel Spacing="8">
+						<TextBlock Classes="Eyebrow" Text="PROJECT NAME" />
+						<TextBox x:Name="NewProjectBox"
+								 Text="{Binding NewProjectName}"
+								 PlaceholderText="e.g. Home Renovation">
+							<TextBox.KeyBindings>
+								<KeyBinding Gesture="Enter" Command="{Binding CreateProjectCommand}" />
+								<KeyBinding Gesture="Escape" Command="{Binding CancelNewProjectCommand}" />
+							</TextBox.KeyBindings>
+						</TextBox>
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" />
+							<TextBlock Classes="Path" Text="{Binding NewProjectFolderPreview}" />
+						</StackPanel>
+					</StackPanel>
+
+					<Border Classes="Banner negative" IsVisible="{Binding NewProjectError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+							<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+							<TextBlock Grid.Column="1" Text="{Binding NewProjectError}" />
+						</Grid>
+					</Border>
+
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+						<Button Classes="ghost" Content="Cancel" Command="{Binding CancelNewProjectCommand}" />
+						<Button Classes="accent" Content="Create project" Command="{Binding CreateProjectCommand}" />
 					</StackPanel>
 				</StackPanel>
-				<Border Grid.Column="1"
-						VerticalAlignment="Top"
-						Margin="0,6,0,0"
-						Padding="12,5"
-						CornerRadius="999"
-						Background="{StaticResource AccentTintBrush}"
-						IsVisible="{Binding !HasNoProjects}">
-					<TextBlock Text="{Binding ProjectCountText}"
-							   FontSize="12"
-							   FontWeight="SemiBold"
-							   Foreground="{StaticResource AccentBrush}" />
-				</Border>
-			</Grid>
+			</Border>
+		</Border>
 
-			<!-- One card per project folder. -->
-			<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding !HasNoProjects}" Margin="0,0,-16,0">
-				<ItemsControl.ItemsPanel>
-					<ItemsPanelTemplate>
-						<WrapPanel />
-					</ItemsPanelTemplate>
-				</ItemsControl.ItemsPanel>
-				<ItemsControl.ItemTemplate>
-					<DataTemplate>
-						<Border Classes="Card interactive" Width="280" Margin="0,0,16,16" Padding="22,20"
-								ToolTip.Tip="{Binding Path}">
-							<StackPanel Spacing="18">
-								<Border Classes="IconBadge" HorizontalAlignment="Left">
-									<PathIcon Data="{x:Static styles:JotIcons.Folder}" />
-								</Border>
-								<StackPanel Spacing="4">
-									<TextBlock Classes="CardTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-									<TextBlock Classes="Caption"
-											   Text="{Binding LastModified, Converter={StaticResource RelativeTimeConverter}, ConverterParameter='Modified'}" />
-								</StackPanel>
-							</StackPanel>
-						</Border>
-					</DataTemplate>
-				</ItemsControl.ItemTemplate>
-			</ItemsControl>
-
-			<!-- Nothing in the notes folder yet. -->
+		<!-- A folder made outside Jot whose name breaks the naming rules: offer to rename it. -->
+		<Border IsVisible="{Binding IsReviewVisible}" ZIndex="6" Background="#D90E0F11">
 			<Border Classes="Card"
-					IsVisible="{Binding HasNoProjects}"
-					Padding="48,56"
-					HorizontalAlignment="Stretch">
-				<StackPanel Spacing="16" HorizontalAlignment="Center" MaxWidth="440">
-					<Border Classes="IconBadge large" HorizontalAlignment="Center">
-						<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
+					Width="520"
+					Padding="32,28"
+					CornerRadius="18"
+					BoxShadow="0 24 64 0 #A6000000"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center">
+				<StackPanel Spacing="22">
+					<StackPanel Spacing="6">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="PageTitle" FontSize="22" Text="Rename this folder?" />
+							<TextBlock Grid.Column="1" Classes="Caption" VerticalAlignment="Center"
+									   Text="{Binding ReviewProgress}" />
+						</Grid>
+						<!-- The runs touch each other on purpose: a line break between them would show as a space. -->
+						<TextBlock Classes="Body"><Run Text="Jot found a folder it didn't create: " /><Run Text="{Binding ReviewFolderName}" FontWeight="SemiBold" Foreground="{StaticResource StrongTextBrush}" /><Run Text=". Folder names are lowercase letters, numbers and hyphens. Renaming keeps the original name as the project's title." /></TextBlock>
+					</StackPanel>
+
+					<StackPanel Spacing="8">
+						<TextBlock Classes="Eyebrow" Text="NEW FOLDER NAME" />
+						<TextBox x:Name="ReviewBox" Text="{Binding ReviewNewName}">
+							<TextBox.KeyBindings>
+								<KeyBinding Gesture="Enter" Command="{Binding RenameReviewedCommand}" />
+								<KeyBinding Gesture="Escape" Command="{Binding SkipReviewedCommand}" />
+							</TextBox.KeyBindings>
+						</TextBox>
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" />
+							<TextBlock Classes="Path" Text="{Binding ReviewFolderPreview}" />
+						</StackPanel>
+					</StackPanel>
+
+					<Border Classes="Banner negative" IsVisible="{Binding ReviewError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+							<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+							<TextBlock Grid.Column="1" Text="{Binding ReviewError}" />
+						</Grid>
 					</Border>
-					<TextBlock Classes="CardTitle" FontSize="18" Text="No projects yet" HorizontalAlignment="Center" />
-					<TextBlock Classes="Body"
-							   TextAlignment="Center"
-							   Text="Each folder inside your notes folder is a project. Create one there and it will show up here." />
+
+					<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+						<Button Grid.Column="0" Classes="ghost" Content="Not now"
+								ToolTip.Tip="Decide later. Jot will ask again next time."
+								Command="{Binding SkipReviewedCommand}" />
+						<Button Grid.Column="2" Classes="subtle" Content="Keep current name"
+								ToolTip.Tip="Add the settings file and leave the folder as it is."
+								Command="{Binding KeepReviewedNameCommand}" />
+						<Button Grid.Column="3" Classes="accent" Content="Rename"
+								Command="{Binding RenameReviewedCommand}" />
+					</Grid>
 				</StackPanel>
 			</Border>
-		</StackPanel>
-	</ScrollViewer>
+		</Border>
+	</Grid>
 </UserControl>

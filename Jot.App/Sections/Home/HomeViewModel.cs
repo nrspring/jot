@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using NRS.Mvvm.Interfaces;
 using NRS.Mvvm.ViewModels;
+using Jot.App.Support.Constants;
+using Jot.Services.Projects;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
 using Jot.Services.Settings.Interfaces;
@@ -13,6 +16,16 @@ public partial class HomeViewModel(
     ISettingsService settingsService,
     IProjectService projectService) : PageViewModel(mainWindow)
 {
+    /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>
+    private readonly Queue<ProjectInfo> _reviewQueue = new();
+
+    /// <summary>Folders the user chose "Not now" for. Left alone until the next launch or an explicit refresh.</summary>
+    private readonly HashSet<string> _skipped = new(StringComparer.OrdinalIgnoreCase);
+
+    private ProjectInfo? _reviewing;
+    private int _reviewTotal;
+    private int _reviewIndex;
+
     /// <summary>The parent folder, shown under the page title.</summary>
     public string NotesRoot => settingsService.NotesRoot ?? string.Empty;
 
@@ -27,10 +40,207 @@ public partial class HomeViewModel(
     /// <summary>"1 project", "4 projects".</summary>
     public string ProjectCountText => Projects.Count == 1 ? "1 project" : $"{Projects.Count} projects";
 
+    /// <summary>Set when something on the page could not be done, such as adding a settings file to a folder.</summary>
+    [ObservableProperty]
+    private string? pageError;
+
     public override Task Initialize()
     {
-        Projects = new ObservableCollection<ProjectInfo>(projectService.GetProjects());
-        HasNoProjects = Projects.Count == 0;
+        Refresh();
         return Task.CompletedTask;
+    }
+
+    /// <summary>Looks again, including at folders the user said "Not now" to.</summary>
+    [RelayCommand]
+    public void Refresh()
+    {
+        _skipped.Clear();
+        Scan();
+    }
+
+    /// <summary>
+    /// Lists the projects, and deals with any folders made outside Jot: a folder that already follows the naming
+    /// rules just gets its settings file, and one that doesn't is queued so the user can decide about a rename.
+    /// </summary>
+    private void Scan()
+    {
+        var failures = new List<string>();
+        var found = projectService.GetProjects();
+        var changed = false;
+
+        _reviewQueue.Clear();
+        foreach (var project in found.Where(x => !x.IsRegistered))
+        {
+            if (!ProjectNaming.IsStandard(project.FolderName))
+            {
+                if (!_skipped.Contains(project.Path))
+                    _reviewQueue.Enqueue(project);
+
+                continue;
+            }
+
+            var result = projectService.AdoptProject(project, null);
+            if (result.Succeeded)
+                changed = true;
+            else
+                failures.Add(result.Reason ?? project.FolderName);
+        }
+
+        PageError = failures.Count == 0 ? null : string.Join(" ", failures);
+        ShowProjects(changed ? projectService.GetProjects() : found);
+
+        _reviewTotal = _reviewQueue.Count;
+        _reviewIndex = 0;
+        ShowNextReview();
+    }
+
+    /// <summary>Opens the project's own page.</summary>
+    [RelayCommand]
+    public Task OpenProject(ProjectInfo project) =>
+        MainWindow.SendMessage(this, AppMessageConstants.OPEN_PROJECT, project);
+
+    private void ShowProjects(IEnumerable<ProjectInfo> found)
+    {
+        Projects = new ObservableCollection<ProjectInfo>(found);
+        HasNoProjects = Projects.Count == 0;
+        OnPropertyChanged(nameof(ProjectCountText));
+    }
+
+    #region New project
+
+    [ObservableProperty]
+    private bool isNewProjectVisible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NewProjectFolderPreview))]
+    [NotifyCanExecuteChangedFor(nameof(CreateProjectCommand))]
+    private string newProjectName = string.Empty;
+
+    [ObservableProperty]
+    private string? newProjectError;
+
+    /// <summary>What the folder will be called, or why the name can't be used.</summary>
+    public string NewProjectFolderPreview => DescribeFolder(NewProjectName);
+
+    [RelayCommand]
+    public void ShowNewProject()
+    {
+        NewProjectName = string.Empty;
+        NewProjectError = null;
+        IsNewProjectVisible = true;
+    }
+
+    [RelayCommand]
+    public void CancelNewProject() => IsNewProjectVisible = false;
+
+    [RelayCommand(CanExecute = nameof(CanCreateProject))]
+    public void CreateProject()
+    {
+        var result = projectService.CreateProject(NewProjectName);
+        if (!result.Succeeded)
+        {
+            NewProjectError = result.Reason;
+            return;
+        }
+
+        IsNewProjectVisible = false;
+        Scan();
+    }
+
+    private bool CanCreateProject() => IsUsable(NewProjectName);
+
+    #endregion
+
+    #region Rename review
+
+    [ObservableProperty]
+    private bool isReviewVisible;
+
+    /// <summary>The folder's current name.</summary>
+    [ObservableProperty]
+    private string reviewFolderName = string.Empty;
+
+    /// <summary>The suggested new name, which the user can change.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReviewFolderPreview))]
+    [NotifyCanExecuteChangedFor(nameof(RenameReviewedCommand))]
+    private string reviewNewName = string.Empty;
+
+    [ObservableProperty]
+    private string? reviewError;
+
+    /// <summary>"1 of 3", shown only when there is more than one folder to review.</summary>
+    [ObservableProperty]
+    private string reviewProgress = string.Empty;
+
+    public string ReviewFolderPreview => DescribeFolder(ReviewNewName);
+
+    private void ShowNextReview()
+    {
+        if (!_reviewQueue.TryDequeue(out var next))
+        {
+            _reviewing = null;
+            IsReviewVisible = false;
+            return;
+        }
+
+        _reviewing = next;
+        _reviewIndex++;
+        ReviewFolderName = next.FolderName;
+        ReviewNewName = ProjectNaming.Normalize(next.FolderName);
+        ReviewError = null;
+        ReviewProgress = _reviewTotal > 1 ? $"{_reviewIndex} of {_reviewTotal}" : string.Empty;
+        IsReviewVisible = true;
+    }
+
+    /// <summary>Renames the folder as suggested (or as edited), and gives it its settings file.</summary>
+    [RelayCommand(CanExecute = nameof(CanRenameReviewed))]
+    public void RenameReviewed() => FinishReview(ReviewNewName);
+
+    /// <summary>Gives the folder its settings file and leaves its name alone.</summary>
+    [RelayCommand]
+    public void KeepReviewedName() => FinishReview(null);
+
+    /// <summary>Decides nothing: the folder is offered again on the next launch, or when the list is refreshed.</summary>
+    [RelayCommand]
+    public void SkipReviewed()
+    {
+        if (_reviewing is not null)
+            _skipped.Add(_reviewing.Path);
+
+        ShowNextReview();
+    }
+
+    private bool CanRenameReviewed() => IsUsable(ReviewNewName);
+
+    private void FinishReview(string? newFolderName)
+    {
+        if (_reviewing is null)
+            return;
+
+        var result = projectService.AdoptProject(_reviewing, newFolderName);
+        if (!result.Succeeded)
+        {
+            ReviewError = result.Reason;
+            return;
+        }
+
+        // The list changes under the dialog as each folder is renamed, so refresh it before the next one.
+        ShowProjects(projectService.GetProjects());
+        ShowNextReview();
+    }
+
+    #endregion
+
+    private static bool IsUsable(string name) =>
+        ProjectNaming.GetProblem(ProjectNaming.Normalize(name)) is null;
+
+    private static string DescribeFolder(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "The folder name will appear here";
+
+        var normalized = ProjectNaming.Normalize(name);
+        return ProjectNaming.GetProblem(normalized) ?? normalized;
     }
 }

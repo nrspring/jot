@@ -12,6 +12,7 @@ public static class RegistrationExtensions
     {
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IProjectService, ProjectService>();
+        services.AddSingleton<IProjectContentService, ProjectContentService>();
         return services;
     }
 }
