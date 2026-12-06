@@ -61,6 +61,7 @@ public partial class ProjectView : UserControl
         DownloadButton.Click += OnDownloadClick;
         SheetGrid.LoadingRow += OnSheetRowLoading;
         SetUpHtmlView();
+        SetUpTablePicker();
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -545,6 +546,9 @@ public partial class ProjectView : UserControl
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
+        if (OnTableKey(e))
+            return;
+
         var isPaste = (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)
                       || (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift);
 

@@ -373,6 +373,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
+    /// <summary>The Table button is offered while a note is being edited.</summary>
+    public bool CanInsertTable => IsEditorVisible && IsMarkdownDocument;
+
     /// <summary>A Markdown note, shown formatted.</summary>
     public bool IsRenderedView => CanEdit && !IsEditing && IsMarkdownDocument;
 
@@ -386,7 +389,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
             OnPropertyChanged(property);
     }
 
