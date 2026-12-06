@@ -261,10 +261,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
-    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia;
+    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet;
 
-    /// <summary>The Download button. A picture or PDF that couldn't be drawn can still be copied out and tried elsewhere.</summary>
-    public bool CanDownload => IsMedia;
+    /// <summary>The Download button. A file that couldn't be drawn can still be copied out and tried elsewhere.</summary>
+    public bool CanDownload => IsMedia || IsSpreadsheet;
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
@@ -281,7 +281,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(CanDownload) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(CanDownload) })
             OnPropertyChanged(property);
     }
 
@@ -377,6 +377,40 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string? pageError;
 
+    #region Toast
+
+    /// <summary>How long a toast stays up before it goes by itself.</summary>
+    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(8);
+
+    private DispatcherTimer? _toastTimer;
+
+    /// <summary>A short message that appears over the page and fades away: for something that went wrong in passing.</summary>
+    [ObservableProperty]
+    private string? toastMessage;
+
+    /// <summary>Shows <paramref name="message"/> as a toast, replacing any already showing.</summary>
+    public void ShowToast(string message)
+    {
+        ToastMessage = message;
+
+        _toastTimer ??= new DispatcherTimer { Interval = ToastDuration };
+        _toastTimer.Tick -= OnToastTimerTick;
+        _toastTimer.Tick += OnToastTimerTick;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    [RelayCommand]
+    public void DismissToast()
+    {
+        _toastTimer?.Stop();
+        ToastMessage = null;
+    }
+
+    private void OnToastTimerTick(object? sender, EventArgs e) => DismissToast();
+
+    #endregion
+
     public override Task Initialize()
     {
         ScanForNewFolders();
@@ -426,7 +460,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         _autosave?.Stop();
         ClearMedia();
 
-        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf)
+        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet)
         {
             OpenMedia(relativePath, title);
             return;
@@ -470,9 +504,37 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>The picture or PDF is ready to be drawn.</summary>
     public bool IsMediaView => IsMedia && DocumentError is null && !IsLoadingMedia;
 
+    /// <summary>An Excel workbook: shown as a grid, never edited here.</summary>
+    public bool IsSpreadsheet => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Spreadsheet;
+
+    /// <summary>The workbook is ready to be drawn.</summary>
+    public bool IsSheetView => IsSpreadsheet && DocumentError is null && !IsLoadingMedia;
+
+    /// <summary>The sheets of the open workbook, as tabs.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<SheetData> sheets = [];
+
+    /// <summary>The sheet on show.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SheetNote))]
+    private SheetData? selectedSheet;
+
+    /// <summary>What the grid leaves out, said under it so nobody takes it for the whole workbook.</summary>
+    public string SheetNote => SelectedSheet is { Truncated: true }
+        ? $"First {SpreadsheetReader.MaxRows:N0} rows and {SpreadsheetReader.MaxColumns} columns only. Values only: no colours, charts or pictures."
+        : "Values only: colours, charts and pictures are not shown.";
+
+    /// <summary>The sheet to show again when a workbook is read again after changing.</summary>
+    private string? _preferredSheet;
+
+    /// <summary>When the open picture, PDF or workbook was last changed, to read it again if something else changes it.</summary>
+    private DateTime _mediaWriteUtc;
+
     private void ClearMedia()
     {
         _mediaVersion++;
+        Sheets = [];
+        SelectedSheet = null;
         IsLoadingMedia = false;
         DownloadNotice = null;
         foreach (var page in MediaPages)
@@ -495,6 +557,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         DocumentError = null;
         UpdateDocumentLocation();
 
+        _mediaWriteUtc = File.GetLastWriteTimeUtc(Path.Combine(Project.Path, relativePath));
         var bytes = content.ReadBytes(Project.Path, relativePath);
         if (bytes.Data is null)
         {
@@ -512,6 +575,24 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     {
         try
         {
+            if (FileKinds.Of(relativePath) == FileKind.Spreadsheet)
+            {
+                var book = await Task.Run(() => SpreadsheetReader.Read(new MemoryStream(data)));
+                if (version != _mediaVersion)
+                    return;
+
+                if (book.Error is not null)
+                {
+                    DocumentError = book.Error;
+                    return;
+                }
+
+                Sheets = book.Sheets;
+                SelectedSheet = book.Sheets.FirstOrDefault(x => x.Name == _preferredSheet) ?? book.Sheets[0];
+                _preferredSheet = null;
+                return;
+            }
+
             var pages = await DocumentPreview.RenderAsync(FileKinds.Of(relativePath), data);
 
             // The user moved on while this was drawing.
@@ -547,10 +628,88 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
     }
 
-    /// <summary>Copies the open picture or PDF into a folder, such as Downloads, and says where it went.</summary>
+    /// <summary>
+    /// Opens the workbook in Excel for editing. Without Excel it goes to whatever the system opens .xlsx files with.
+    /// Jot notices when the file has changed and shows the new version when the user comes back.
+    /// </summary>
+    [RelayCommand]
+    public void OpenInExcel()
+    {
+        if (DocumentPath is not { } path || !IsSpreadsheet)
+            return;
+
+        var full = Path.Combine(Project.Path, path);
+        if (!File.Exists(full))
+        {
+            PageError = "This file no longer exists. Refresh to see what is there now.";
+            return;
+        }
+
+        try
+        {
+            if (!TryStartExcel(full))
+                Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+
+            PageError = null;
+            DownloadNotice = "Opened for editing. Changes show here when you come back.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            PageError = $"Jot couldn't open the workbook: {ex.Message}";
+        }
+    }
+
+    /// <summary>Starts Excel itself, if it is installed, so it is Excel that opens the file and not some other program. False if it isn't.</summary>
+    private static bool TryStartExcel(string file)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start(new ProcessStartInfo("excel.exe", $"\"{file}\"") { UseShellExecute = true });
+                return true;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                var start = new ProcessStartInfo("open") { UseShellExecute = false };
+                start.ArgumentList.Add("-a");
+                start.ArgumentList.Add("Microsoft Excel");
+                start.ArgumentList.Add(file);
+                using var process = Process.Start(start);
+                process?.WaitForExit(3000);
+                return process is { ExitCode: 0 };
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            // Not installed: the caller falls back to the default program.
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Reads the open picture, PDF or workbook again if something else has changed the file, as happens after editing it in
+    /// Excel. Called when the window is brought back to the front.
+    /// </summary>
+    public void ReloadIfChangedOnDisk()
+    {
+        if (DocumentPath is not { } path || !(IsMedia || IsSpreadsheet) || IsLoadingMedia)
+            return;
+
+        var full = Path.Combine(Project.Path, path);
+        if (!File.Exists(full) || File.GetLastWriteTimeUtc(full) == _mediaWriteUtc)
+            return;
+
+        _preferredSheet = SelectedSheet?.Name;
+        OpenDocument(path, DocumentTitle);
+    }
+
+    /// <summary>Copies the open picture, PDF or workbook into a folder, such as Downloads, and says where it went.</summary>
     public void SaveCopyTo(string folder, string folderName)
     {
-        if (DocumentPath is not { } path || !IsMedia)
+        if (DocumentPath is not { } path || !CanDownload)
             return;
 
         var result = content.CopyOut(Project.Path, path, folder);
@@ -838,7 +997,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         if (source.IsFolder && Inside(targetFolder, source.RelativePath))
         {
-            PageError = "A folder can't be moved into itself.";
+            ShowToast("A folder can't be moved into itself.");
             return;
         }
 
@@ -849,7 +1008,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var result = content.Move(Project.Path, source.RelativePath, targetFolder);
         if (!result.Succeeded)
         {
-            PageError = result.Reason;
+            ShowToast(result.Reason ?? "Jot couldn't move that.");
             return;
         }
 
@@ -897,7 +1056,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
                 problems.Add(result.Reason);
         }
 
-        PageError = problems.Count == 0 ? null : string.Join(" ", problems);
+        PageError = null;
+        if (problems.Count > 0)
+            ShowToast(string.Join(" ", problems));
+
         if (added.Count == 0)
             return;
 

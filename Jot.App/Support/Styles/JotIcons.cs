@@ -39,6 +39,9 @@ public static class JotIcons
     public static readonly Geometry Download = Geometry.Parse(
         "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z");
 
+    public static readonly Geometry Table = Geometry.Parse(
+        "M5,4H19A2,2 0 0,1 21,6V18A2,2 0 0,1 19,20H5A2,2 0 0,1 3,18V6A2,2 0 0,1 5,4M5,8V12H11V8H5M13,8V12H19V8H13M5,14V18H11V14H5M13,14V18H19V14H13Z");
+
     public static readonly Geometry Save = Geometry.Parse(
         "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z");
 
@@ -57,7 +60,10 @@ public static class JotIcons
     public static readonly Geometry AlertCircle = Geometry.Parse(
         "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z");
 
-    public static readonly Geometry Plus = Geometry.Parse(
+    public static readonly Geometry Close = Geometry.Parse(
+        "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z");
+
+    public static readonly Geometry Plus =Geometry.Parse(
         "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z");
 
     public static readonly Geometry Refresh = Geometry.Parse(

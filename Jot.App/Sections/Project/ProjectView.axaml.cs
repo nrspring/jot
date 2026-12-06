@@ -43,6 +43,7 @@ public partial class ProjectView : UserControl
 
         SetUpTreeDragging();
         DownloadButton.Click += OnDownloadClick;
+        SheetGrid.LoadingRow += OnSheetRowLoading;
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -56,6 +57,60 @@ public partial class ProjectView : UserControl
                 vm.DocumentText = EditorBox.Text ?? string.Empty;
         };
     }
+
+    #region Workbooks
+
+    /// <summary>The sheet on show, as a read-only grid whose columns and rows are lettered and numbered as in Excel.</summary>
+    private void BuildSheetGrid()
+    {
+        SheetGrid.ItemsSource = null;
+        SheetGrid.Columns.Clear();
+        if (_viewModel?.SelectedSheet is not { } sheet)
+            return;
+
+        for (var c = 0; c < sheet.ColumnCount; c++)
+        {
+            var index = c;
+            var alignment = sheet.RightAligned[c] ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left;
+            SheetGrid.Columns.Add(new DataGridTemplateColumn
+            {
+                Header = ColumnLetters(c),
+                Width = new DataGridLength(sheet.ColumnWidths[c]),
+                IsVisible = !sheet.HiddenColumns[c],
+                CanUserSort = false,
+                CanUserReorder = false,
+                CellTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string[]>((row, _) => new TextBlock
+                {
+                    Text = row is not null && index < row.Length ? row[index] : string.Empty,
+                    Margin = new Thickness(8, 0),
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                    HorizontalAlignment = alignment,
+                    TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
+                    MaxLines = 1
+                })
+            });
+        }
+
+        SheetGrid.ItemsSource = sheet.Rows.ToList();
+    }
+
+    /// <summary>A, B, … Z, AA, AB, … for a column counted from 0.</summary>
+    private static string ColumnLetters(int index)
+    {
+        var letters = string.Empty;
+        for (var n = index + 1; n > 0; n = (n - 1) / 26)
+            letters = (char)('A' + (n - 1) % 26) + letters;
+
+        return letters;
+    }
+
+    private void OnSheetRowLoading(object? sender, DataGridRowEventArgs e)
+    {
+        if (_viewModel?.SelectedSheet is { } sheet && e.Row.Index >= 0 && e.Row.Index < sheet.RowNumbers.Count)
+            e.Row.Header = sheet.RowNumbers[e.Row.Index];
+    }
+
+    #endregion
 
     /// <summary>Copies the open picture or PDF into the Downloads folder.</summary>
     private async void OnDownloadClick(object? sender, RoutedEventArgs e)
@@ -387,7 +442,21 @@ public partial class ProjectView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         FocusOpenDialog();
+
+        // Coming back from editing a workbook in Excel: show what it saved.
+        if (TopLevel.GetTopLevel(this) is Window window)
+            window.Activated += OnWindowActivated;
     }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is Window window)
+            window.Activated -= OnWindowActivated;
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnWindowActivated(object? sender, EventArgs e) => _viewModel?.ReloadIfChangedOnDisk();
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -406,6 +475,9 @@ public partial class ProjectView : UserControl
 
         else if (e.PropertyName == nameof(ProjectViewModel.IsMarkdownDocument))
             UpdateGrammar();
+
+        else if (e.PropertyName == nameof(ProjectViewModel.SelectedSheet))
+            BuildSheetGrid();
     }
 
     // Posted, because the box only becomes focusable once it has been shown.

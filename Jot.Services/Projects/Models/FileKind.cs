@@ -13,7 +13,10 @@ public enum FileKind
     Image,
 
     /// <summary>A PDF document.</summary>
-    Pdf
+    Pdf,
+
+    /// <summary>An Excel workbook (.xlsx or .xlsm): shown as a grid, edited in Excel.</summary>
+    Spreadsheet
 }
 
 public static class FileKinds
@@ -24,6 +27,7 @@ public static class FileKinds
         ".md" => FileKind.Note,
         ".png" or ".jpg" or ".jpeg" => FileKind.Image,
         ".pdf" => FileKind.Pdf,
+        ".xlsx" or ".xlsm" => FileKind.Spreadsheet,
         _ => FileKind.Text
     };
 }

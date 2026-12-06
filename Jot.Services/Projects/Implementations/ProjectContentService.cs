@@ -145,7 +145,11 @@ public class ProjectContentService : IProjectContentService
             if (file.Length > MaxMediaBytes)
                 return new FileBytes(null, $"This file is too large to show ({file.Length / 1024 / 1024:N0} MB). Jot shows pictures and PDFs up to {MaxMediaBytes / 1024 / 1024} MB.");
 
-            return new FileBytes(File.ReadAllBytes(path));
+            // Share with writers: Excel keeps a workbook open while it is being edited, and a plain read would be refused.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return new FileBytes(memory.ToArray());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -184,7 +188,7 @@ public class ProjectContentService : IProjectContentService
             return new FileCopyResult(false, $"\"{name}\" couldn't be found.");
 
         if (!IsImportable(name))
-            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs and PNG or JPG pictures.");
+            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs, Excel workbooks (.xlsx) and PNG or JPG pictures.");
 
         try
         {
@@ -239,7 +243,7 @@ public class ProjectContentService : IProjectContentService
                 try
                 {
                     using (copy)
-                    using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                         source.CopyTo(copy);
 
                     finished = true;

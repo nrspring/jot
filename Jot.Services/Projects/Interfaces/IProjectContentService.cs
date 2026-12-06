@@ -33,7 +33,7 @@ public interface IProjectContentService
     FileContent ReadFile(string projectPath, string relativePath);
 
     /// <summary>
-    /// Reads a file of the project as it is, for pictures and PDFs. Files over <see cref="Implementations.ProjectContentService.MaxMediaBytes"/>
+    /// Reads a file of the project as it is, for pictures, PDFs and workbooks. A file another program has open can still be read. Files over <see cref="Implementations.ProjectContentService.MaxMediaBytes"/>
     /// are refused rather than read.
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
@@ -51,7 +51,7 @@ public interface IProjectContentService
 
     /// <summary>
     /// Adds a file from outside the project to one of its folders, as a copy: the original is left where it is. Only notes
-    /// (.md), PDFs and PNG or JPG pictures are taken, up to a size limit. Nothing is replaced: if the name is taken the copy
+    /// (.md), PDFs, Excel workbooks and PNG or JPG pictures are taken, up to a size limit. Nothing is replaced: if the name is taken the copy
     /// gets a number, "report (1).pdf".
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
