@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NRS.Mvvm.Interfaces;
@@ -21,7 +22,9 @@ public partial class AdministrationViewModel(
     IAppConfig appConfig,
     IPluginCatalog pluginCatalog,
     IPluginLog pluginLog,
-    IAppLog log) : PageViewModel(mainWindow)
+    IAppLog log,
+    IPluginRemovals pluginRemovals,
+    IAppRestarter restarter) : PageViewModel(mainWindow), IPluginRowHost
 {
     private const string DefaultExportFileName = "jot-settings.json";
 
@@ -33,12 +36,94 @@ public partial class AdministrationViewModel(
     /// <summary>Where plugin problems are written.</summary>
     public string PluginLogPath => pluginLog.FilePath;
 
-    /// <summary>One row for each plugin folder found when Jot started.</summary>
-    public IReadOnlyList<PluginRow> Plugins { get; } = BuildRows(pluginCatalog, pluginLog);
+    private ObservableCollection<PluginRow>? _plugins;
+
+    /// <summary>One row for each plugin folder found when Jot started. A row goes when its plugin is removed.</summary>
+    public ObservableCollection<PluginRow> Plugins
+    {
+        get
+        {
+            if (_plugins is null)
+            {
+                _plugins = new ObservableCollection<PluginRow>(BuildRows(pluginCatalog, pluginLog, pluginRemovals.UsesRecycleBin, this));
+                _plugins.CollectionChanged += (_, _) =>
+                {
+                    OnPropertyChanged(nameof(HasPlugins));
+                    OnPropertyChanged(nameof(HasNoPlugins));
+                };
+            }
+
+            return _plugins;
+        }
+    }
 
     public bool HasPlugins => Plugins.Count > 0;
 
     public bool HasNoPlugins => Plugins.Count == 0;
+
+    #region Removing a plugin
+
+    void IPluginRowHost.BeginRemove(PluginRow row)
+    {
+        // One question at a time.
+        foreach (var other in Plugins)
+            other.IsConfirmingRemove = false;
+
+        row.RemoveProblem = null;
+        row.IsConfirmingRemove = true;
+    }
+
+    void IPluginRowHost.CancelRemove(PluginRow row) => row.IsConfirmingRemove = false;
+
+    async Task IPluginRowHost.ConfirmRemoveAsync(PluginRow row)
+    {
+        row.IsConfirmingRemove = false;
+        row.RemoveProblem = null;
+        row.IsBusy = true;
+        var restarting = false;
+        try
+        {
+            if (row.NeedsRestartToRemove)
+            {
+                // A running plugin's files are locked until Jot closes: the folder is written to a list, and the copy of
+                // Jot that starts after this one closes removes it before it loads anything.
+                if (!pluginRemovals.AddPending(row.FolderPath))
+                {
+                    row.RemoveProblem = "Jot couldn't save the list of plugins to remove, so it can't remove this one by restarting. Nothing was changed.";
+                    return;
+                }
+
+                if (!restarter.Request())
+                {
+                    pluginRemovals.DropPending();
+                    row.RemoveProblem = "Jot couldn't restart itself. Nothing was changed.";
+                    return;
+                }
+
+                // The window is closing; the row says so until Jot is gone.
+                restarting = true;
+                return;
+            }
+
+            var problem = await pluginRemovals.RemoveNowAsync(row.FolderPath);
+            if (problem is null)
+            {
+                Plugins.Remove(row);
+                Report(true, $"Removed {row.Title}. Jot no longer counts it as allowed.");
+            }
+            else
+            {
+                row.RemoveProblem = $"Couldn't remove it: {problem}";
+            }
+        }
+        finally
+        {
+            if (!restarting)
+                row.IsBusy = false;
+        }
+    }
+
+    #endregion
 
     /// <summary>
     /// True once the notes folder has been changed since Jot started. Plugins are only found at startup, so the new
@@ -46,15 +131,24 @@ public partial class AdministrationViewModel(
     /// </summary>
     public bool NeedsPluginRestart => pluginCatalog.NotesFolderChanged;
 
-    private static List<PluginRow> BuildRows(IPluginCatalog catalog, IPluginLog log)
+    private static List<PluginRow> BuildRows(IPluginCatalog catalog, IPluginLog log, bool usesRecycleBin, IPluginRowHost host)
     {
         var problems = log.LastProblems;
+        var repeated = catalog.Plugins
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         return catalog.Plugins
             .Select(info => new PluginRow(
                 info,
                 // A DLL can hold several plugins, which share its folder, so the name tells them apart.
                 problems.FirstOrDefault(p => string.Equals(p.FolderPath, info.FolderPath, StringComparison.OrdinalIgnoreCase) && p.PluginName == info.Name),
-                catalog.NotesFolderAtLoad))
+                catalog.NotesFolderAtLoad,
+                repeated.Contains(info.Name),
+                usesRecycleBin,
+                host))
             .ToList();
     }
 

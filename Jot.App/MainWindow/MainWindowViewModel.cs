@@ -7,10 +7,13 @@ using NRS.Mvvm.Interfaces;
 using NRS.Mvvm.Models;
 using NRS.Mvvm.Support.Constants;
 using NRS.Mvvm.ViewModels;
+using Jot.App.Sections.Administration;
+using Jot.App.Sections.PluginApproval;
 using Jot.App.Support.Constants;
 using Jot.App.Support.Services;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;
+using Jot.Services.Plugins.Models;
 using Jot.Services.Interfaces;
 using Jot.Services.Logging;
 using Jot.Services.Projects.Models;
@@ -28,6 +31,11 @@ public partial class MainWindowViewModel(
     IAppConfig appConfig,
     IPluginCatalog pluginCatalog,
     IPluginDispatcher plugins,
+    IPluginApprovals approvals,
+    IPluginApprovalPrompt approvalPrompt,
+    IPluginRemovals pluginRemovals,
+    IAppRestarter restarter,
+    IUserNotices notices,
     IAppLog log) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
@@ -131,15 +139,97 @@ public partial class MainWindowViewModel(
 
     private async Task StartPluginsCoreAsync()
     {
-        await Task.Run(pluginCatalog.Load);
+        // Before anything is looked at: a restart was asked for so folders could be removed, and nothing has them open yet.
+        await RemoveWaitingPluginsAsync();
+
+        // Looking only reads: no plugin's code runs until the user has said yes to it.
+        var candidates = await Task.Run(pluginCatalog.Discover);
+        var allowed = candidates.Where(x => !x.NeedsAnswer).Select(x => x.FolderPath).ToList();
+
+        var pending = candidates.Where(x => x.NeedsAnswer).ToList();
+        if (pending.Count > 0)
+            allowed.AddRange(await AskAboutAsync(pending));
+
+        await Task.Run(() => pluginCatalog.Load(allowed));
         await pluginCatalog.InitializeAsync();
         _pluginsReady = true;
 
-        var failed = pluginCatalog.Plugins.Count(x => x.Status != Jot.Services.Plugins.Models.PluginStatus.Loaded);
+        var notAllowed = pluginCatalog.Plugins.Count(x => x.Status == Jot.Services.Plugins.Models.PluginStatus.NotAllowed);
+        var failed = pluginCatalog.Plugins.Count(x => x.Status is Jot.Services.Plugins.Models.PluginStatus.Failed or Jot.Services.Plugins.Models.PluginStatus.Refused);
         log.Info(pluginCatalog.Plugins.Count == 0
             ? "No plugins found."
-            : $"Plugins: {pluginCatalog.Plugins.Count - failed} loaded{(failed > 0 ? $", {failed} failed or refused (see plugins.log)" : string.Empty)}.");
+            : $"Plugins: {pluginCatalog.Plugins.Count - failed - notAllowed} loaded{(failed > 0 ? $", {failed} failed or refused (see plugins.log)" : string.Empty)}{(notAllowed > 0 ? $", {notAllowed} not allowed" : string.Empty)}.");
     }
+
+    /// <summary>
+    /// If Jot was restarted to remove plugin folders, waits for the old copy to be gone and removes them now, forgetting
+    /// that they were allowed. What couldn't be removed is told to the user once.
+    /// </summary>
+    private async Task RemoveWaitingPluginsAsync()
+    {
+        await restarter.WaitForPreviousCopyAsync();
+        if (pluginRemovals.Pending.Count == 0)
+            return;
+
+        var outcomes = await pluginRemovals.ProcessPendingAsync();
+        var failed = outcomes.Where(x => x.Problem is not null).ToList();
+        log.Info($"Plugins removed at start-up: {outcomes.Count - failed.Count} of {outcomes.Count}.");
+        if (failed.Count > 0)
+            notices.Warn(
+                failed.Count == 1 ? "Couldn't remove a plugin" : $"Couldn't remove {failed.Count} plugins",
+                string.Join("\n", failed.Select(x => $"{x.FolderPath}: {x.Problem}")));
+    }
+
+    /// <summary>The window couldn't close (a page couldn't save), so a restart to remove plugins is off and nothing is removed.</summary>
+    public void CancelRestart() => restarter.Cancel();
+
+    /// <summary>The window is going to close. If it was closed to restart, the new copy is started now.</summary>
+    public void StartRestartIfRequested() => restarter.StartNewCopyIfRequested();
+
+    /// <summary>
+    /// Asks the user about the plugins nobody has said yes to, remembers what they allowed, and gives the folders to
+    /// load. If asking goes wrong none of them is allowed.
+    /// </summary>
+    private async Task<List<string>> AskAboutAsync(IReadOnlyList<PluginCandidate> pending)
+    {
+        var notes = pluginCatalog.NotesFolderAtLoad;
+        log.Info($"Asking about {pending.Count} plugin(s) that need an answer: {string.Join(", ", pending.Select(x => Describe(x, notes)))}.");
+
+        PluginApprovalResult result;
+        try
+        {
+            result = await approvalPrompt.AskAsync(pending, notes);
+        }
+        catch (Exception ex)
+        {
+            // A popup that can't be shown is not a yes.
+            log.Error("The plugin approval popup failed. None of these plugins is loaded this time.", ex);
+            return [];
+        }
+
+        foreach (var candidate in result.Allowed)
+            log.Info($"Plugin {Describe(candidate, notes)} allowed.");
+        foreach (var candidate in result.NotNow)
+            log.Info($"Plugin {Describe(candidate, notes)} not allowed this time.");
+        foreach (var candidate in result.Removed)
+            log.Info($"Plugin {Describe(candidate, notes)} removed.");
+
+        if (result.Allowed.Count == 0)
+            return [];
+
+        var saved = approvals.Approve(result.Allowed.Select(x => new PluginApproval(x.FolderPath, x.Fingerprint!, x.FolderName, DateTime.UtcNow)));
+        if (!saved)
+        {
+            log.Warning($"The plugins allowed could not be remembered ({approvals.FilePath}). They are loaded this time; Jot will ask again next launch.");
+            approvalPrompt.TellNotSaved();
+        }
+
+        return result.Allowed.Select(x => x.FolderPath).ToList();
+    }
+
+    /// <summary>A plugin as the log names it: its folder name and where it is, never what is in it.</summary>
+    private static string Describe(PluginCandidate candidate, string? notesFolder) =>
+        $"{candidate.FolderName} ({PluginRow.DescribePlace(candidate.Place, notesFolder)})";
 
     /// <summary>Tells the plugins Jot is up, once, when the first page is showing.</summary>
     private void AnnounceStarted()

@@ -13,28 +13,46 @@ public interface IPluginCatalog
     /// </summary>
     string PluginsFolder { get; }
 
-    /// <summary>The notes folder the plugins were looked for under, as a full path. Null before <see cref="Load"/>, or if none was set.</summary>
+    /// <summary>The notes folder the plugins were looked for under, as a full path. Null before <see cref="Discover"/>, or if none was set.</summary>
     string? NotesFolderAtLoad { get; }
 
     /// <summary>
-    /// True once the notes folder has been changed since <see cref="Load"/>. The plugins of the new folder aren't
+    /// True once the notes folder has been changed since <see cref="Discover"/>. The plugins of the new folder aren't
     /// loaded until Jot is restarted, and the ones loaded hear nothing about it.
     /// </summary>
     bool NotesFolderChanged { get; }
 
     /// <summary>
     /// What was found, one entry per plugin, in the order they are called: the notes folder's, then each project's
-    /// with the folders inside it. Empty until <see cref="Load"/> has run.
+    /// with the folders inside it, including ones that weren't loaded and why. Empty until <see cref="Load()"/> has run.
     /// </summary>
     IReadOnlyList<PluginInfo> Plugins { get; }
 
     /// <summary>
     /// Looks for <c>plugins</c> folders in the notes folder, each project, and the folders inside the projects (to a
-    /// fixed depth), and loads what it finds. Nothing is created. Runs once: later calls do nothing, because a plugin
-    /// can't be unloaded and a changed one, or a new place, is picked up at the next start. A plugin that fails is
-    /// recorded with its reason and skipped; this never throws.
+    /// fixed depth), and says which plugins there are, in the order they are called, without running any of them: DLLs
+    /// are read as data and each folder's contents are fingerprinted. Folders Jot turns away on its own (no DLL, not a
+    /// .NET assembly, a contract it doesn't support) are left out, as nobody has anything to decide about them; they are
+    /// listed in <see cref="Plugins"/> after loading. Runs once: later calls give the same answer. Nothing is created;
+    /// this never throws.
+    /// </summary>
+    IReadOnlyList<PluginCandidate> Discover();
+
+    /// <summary>
+    /// Loads the plugins the user has already allowed, as they are now, and no others. It is the safe default: a caller
+    /// that hasn't asked anybody gets what was allowed before. Calls <see cref="Discover"/> if it hasn't run.
+    /// Otherwise as <see cref="Load(IReadOnlyCollection{string})"/>.
     /// </summary>
     void Load();
+
+    /// <summary>
+    /// Loads the plugins in <paramref name="allowedFolders"/> (full paths from <see cref="PluginCandidate.FolderPath"/>), and
+    /// no others; the rest are listed in <see cref="Plugins"/> as <see cref="PluginStatus.NotAllowed"/> with nothing of
+    /// theirs run. A plugin whose files are no longer what <see cref="Discover"/> saw is not loaded either. Runs once:
+    /// later calls do nothing, because a plugin can't be unloaded and a changed one, or a new place, is picked up at the
+    /// next start. A plugin that fails is recorded with its reason and skipped; this never throws.
+    /// </summary>
+    void Load(IReadOnlyCollection<string> allowedFolders);
 
     /// <summary>
     /// The kinds of file plugins offer in a folder, in the order the plugins are called: those of file type plugins
@@ -82,7 +100,7 @@ public interface IPluginCatalog
     /// <summary>
     /// Hands each loaded plugin its <c>IJotHost</c> and calls its <c>InitializeAsync</c>, all at once, giving each 5
     /// seconds. A plugin that throws or runs out of time is switched off for this run and shown as failed in
-    /// <see cref="Plugins"/>. Call after <see cref="Load"/>, once the notes folder is known, and before raising
+    /// <see cref="Plugins"/>. Call after <see cref="Load()"/>, once the notes folder is known, and before raising
     /// any event. Runs once: later calls do nothing. Never throws.
     /// </summary>
     Task InitializeAsync();

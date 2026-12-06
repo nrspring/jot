@@ -4,6 +4,12 @@ namespace Jot.Plugins;
 /// A plugin. Jot finds every public, non-abstract class with a public parameterless constructor that implements
 /// this, in the DLL <c>plugins\Name\Name.dll</c>, and makes one of each at startup.
 /// <para>
+/// <b>Plugins are not sandboxed.</b> A plugin is ordinary code running inside Jot with full access to the user's files
+/// and computer. Jot loads one from a notes, project or folder <c>plugins</c> folder only after the user has allowed
+/// it when Jot starts, and asks again if its files change, but an allowed plugin is trusted completely. Only write
+/// plugins for people who will trust them, and only install ones you trust.
+/// </para>
+/// <para>
 /// Every hook has an empty default body, so a plugin overrides only the ones it cares about. Hooks are always
 /// called on a background thread, never the UI thread: don't touch Avalonia types. The <see cref="CancellationToken"/>
 /// is cancelled when Jot stops waiting; honour it, because a plugin that ignores it keeps running but is no longer

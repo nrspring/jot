@@ -1,5 +1,13 @@
 # Jot plugins: design spec
 
+> **Security: plugins are not sandboxed.** A plugin is ordinary program code. It runs inside Jot with the same access
+> to your files and your computer that you have, and it can read, change or delete anything you can and use the
+> network. A plugin can arrive with a project you copied, cloned or were sent. **When Jot starts it asks you about every
+> plugin it hasn't been told about, and again about any that has changed since you allowed it, before any of that
+> plugin's code runs**; once you allow one, nothing limits it. Only use plugins you really, really trust, and only put
+> code you wrote or have read in a `plugins` folder. Jot says this in the popup, in Administration (always) and in
+> `plugins.log` (each time plugins are loaded); it cannot make a plugin safe.
+
 Status: built, all twelve steps of the build order. Plugins are found in the notes folder, in projects, and in
 folders inside them, and each hears only what is at or below its place. The `plugins` folder is reserved and hidden,
 Administration shows where each plugin is, and the sample plugin has been run at all three levels. Decisions here
@@ -51,9 +59,13 @@ way to tell Jot to refresh what it shows, and a way to show a toast.
   moves on. It never stops Jot starting.
 - Plugins run with full trust inside the Jot process. There is no sandbox. The isolation above prevents
   dependency clashes and contains exceptions; it is not a security boundary. Only put DLLs you trust in a plugins
-  folder. **Jot loads plugins from notes and project folders without asking.** Anyone who can put a DLL in a notes
-  folder, for instance through a sync service, a shared drive or a copied or cloned project, can run code inside
-  Jot. Administration lists where each plugin was found so it can be seen, and the open points mention a prompt.
+  folder. **Jot asks at launch before it loads a plugin it hasn't been told about (see "Approving plugins").** Anyone who
+  can put a DLL in a notes folder, for instance through a sync service, a shared drive or a copied or cloned project,
+  can get a question shown, and can run code inside Jot if the user says yes. Administration lists where each plugin
+  was found so it can be seen.
+  Jot says so too: a warning banner at the top of the Plugins section of Administration, always shown whether or not
+  any plugin is installed, and a warning line in `plugins.log` each time plugins were loaded (the text is
+  `PluginCatalog.UntrustedNotice`). The contract's `IJotPlugin` documentation says the same to people writing plugins.
 
 ### Contract versioning
 
@@ -607,14 +619,147 @@ A viewer that edits, a viewer that shows more than one file at once, a script-ru
 beside the page (a plugin inlines what it needs, as `data:` URLs if it must), a viewer for files Jot already shows
 itself, and any viewer other than Excel.
 
+## Approving plugins
+
+Status: **built** (steps 25 to 29). **Jot asks, at launch, about every plugin it hasn't been told about, before any of
+that plugin's code runs.** An earlier version of Jot loaded every plugin in a notes, project or folder `plugins` folder
+without asking; the warnings no longer say so.
+
+### What counts as "been told about"
+
+A plugin is the folder `<place>\plugins\Name`. It is **approved** when the user has said yes to this folder with these
+contents. Jot keeps the list in `<data folder>\approved-plugins.json`: per user, on this computer, never in the notes
+folder, which gets synced, shared and cloned. An entry is the folder's full path (compared as places are), a
+fingerprint, the name, and when it was allowed. Nothing in a project or folder can mark a plugin approved.
+
+- **The fingerprint** is a SHA-256 over every file in the plugin folder and its subfolders except `.pdb` files, taken in
+  path order and covering each file's relative path and bytes. A changed DLL, a swapped or added dependency, a changed
+  `deps.json` or a native library gives a new fingerprint and the user is asked again, shown as **Changed since you
+  last allowed it**. A moved folder (a different path), a copy on another computer, or a notes folder that was changed
+  all count as new. A rebuilt `.pdb` alone doesn't.
+- Folders that Jot already turns away without running anything are not asked about, and are listed as before: no
+  `Name.dll`, not a .NET assembly, or built for a contract version that isn't supported (Failed or Refused).
+
+### The popup
+
+Shown over the main window while Jot starts, before the first page and before any plugin is made, only when at least
+one plugin needs an answer. It cannot be skipped by clicking outside it.
+
+- Heading "New plugins found", the not-sandboxed warning in full ("Plugins are not sandboxed. … Only use plugins you
+  really, really trust.") and one line saying that a plugin which arrived inside a project or folder someone sent
+  runs with your access as soon as you allow it.
+- One card for each plugin that needs an answer, in call order: its folder name, where it is (Notes folder, Project:
+  work, Folder: work\meetings), its version, its full path, how many files and how big, and either **New** or **Changed
+  since you last allowed it**. The plugin's own name and what it does are not known until it runs, so they aren't shown.
+- A choice on each card, **one choice for each plugin** (decided): **Allow** (load it now, and remember), **Not now**
+  (the default: don't load it this time; ask again next launch), **Remove** (delete its folder). Remove is never the
+  default and isn't carried out until the user confirms on a second step that lists the folders, with Delete and Back
+  buttons. The folder goes to the Recycle Bin on Windows (and, elsewhere where the system can't, is deleted outright,
+  which the confirmation says). If it can't be removed the user is told and the plugin is treated as Not now.
+- One button, **Continue**, carries out all the choices. Closing the window, Escape and the title bar's close button
+  all mean Not now for every plugin.
+- Allowed fingerprints are written when Continue is pressed. If the file can't be written, the plugins still load this
+  time, the user is told once that Jot couldn't remember the choice, and it asks again next launch.
+- Not now for a plugin leaves it out of this run only: it hears nothing and offers nothing. It shows in Administration
+  as **Not allowed**, "You didn't allow this plugin at start-up. Jot asks again next time it starts." A removed plugin
+  isn't listed.
+
+### How it fits the loader
+
+- Finding stays as it is. The loader's work is split into **Discover** (find folders, read their metadata without
+  running anything, take fingerprints) and **Load** (make the approved plugins). `IPluginCatalog` gets
+  `Discover()`, which gives each candidate's folder, place, version and state (`Approved`, `New`, `Changed`), and
+  `Load(allowed)`, which makes only the folders it is given. `PluginStatus` gains `NotAllowed`.
+- The default is safe: with no answer given, nothing unapproved loads. A call to `InitializeAsync()` or the old `Load()`
+  without an answer only loads what is already approved. Tests that want every plugin say so by replacing the approvals
+  service.
+- `IPluginApprovals` (in `Jot.Services`) holds the list: `IsApproved(folder, fingerprint)`, `Approve(...)`, saving to
+  the data folder. A damaged or unreadable file means nothing is approved.
+- The main window's start-up does the asking: `Discover()`, then the popup for what is pending, then `Load(allowed)`,
+  then plugins start as now. A first run with no notes folder yet finds nothing to ask about.
+
+### Logging
+
+`jot.log` records each decision by folder name and place, never contents: "Plugin Jot.Plugins.Excel (Project: work)
+allowed", "… not allowed this time", "… removed". The `plugins.log` warning keeps saying plugins aren't sandboxed; its
+wording stops saying they were "loaded without asking".
+
+### Not in this step
+
+Allowing or blocking from Administration (a plugin can only be answered at launch), remembering a No, an environment
+variable or setting that skips the popup, trusting a publisher or a signature, and anything that would let a plugin
+change its own approval. Plugin authors rebuilding a plugin change its DLL and so are asked at each launch; that is
+the price of the design (see "Open points").
+
+## Removing a plugin
+
+Status: **designed, not built.** Administration gets a **Remove** button on every plugin row. It deletes the folder
+that holds the plugin (`<place>\plugins\Name`) and **resets its approval**, so a plugin installed there again is a new
+plugin and Jot asks about it again at launch. It is the Administration counterpart of Remove in the launch popup, and
+uses the same remover.
+
+### What Remove does
+
+- The row's **Remove** button opens a confirmation card on that row (as the notes folder change does), never deletes
+  at once. It names the plugin, shows its place and full folder path, and says what will happen:
+  the folder goes to the Recycle Bin (deleted for good where Jot has no Recycle Bin, and it says so), Jot forgets that it
+  was allowed, and a plugin put back in the same place is asked about again. **Cancel** leaves everything as it was.
+- **A plugin that is running can't be deleted while Jot has it open** (a loaded DLL is locked until Jot closes). So for
+  a plugin whose status is Loaded or Failed, the confirmation says **Jot will restart to remove it**, with the buttons
+  **Restart and remove** and **Cancel** (decided). Cancel does nothing at all.
+- A plugin that was never loaded (status **Not allowed** or **Refused**) has no lock on it: it is removed straight away,
+  with no restart, and its row disappears. (If the folder still can't be removed, the user is told why and the row stays.)
+  This split is my reading of "tell them the app will be restarted"; say so if every Remove should restart.
+- **Forgetting the approval** deletes that folder's entry in `approved-plugins.json` (`IPluginApprovals.Forget`). It is
+  done whether or not the folder could be deleted, since a plugin that is still there and no longer allowed is the safe
+  side to err on.
+
+### The restart
+
+- **Restart and remove** writes the folder to a list of pending removals, `<data folder>\pending-plugin-removals.json`
+  (per user, in the data folder, never in the notes folder), then closes Jot **the way closing Jot always works**: the
+  open page gets its chance to save, and the plugins are told Jot is closing. If closing is held back because a page
+  couldn't save, the restart is cancelled, the pending removal is dropped and nothing is deleted.
+- Once the close is going ahead, Jot starts a new copy of itself with `--wait-for-exit <process id>` and exits. The new
+  copy waits (up to 15 seconds) for the old one to be gone, so no DLL is locked, and **before it looks for plugins** it
+  works through the pending list: deletes each folder (Recycle Bin), forgets its approval, logs it, clears the list.
+  Anything it can't remove is logged and shown to the user once as a notification; the plugin then comes up in the
+  normal way (and, no longer approved, in the popup).
+- If the new copy can't be started, Jot still closes, and the removal happens at the next launch, because the list is
+  already written. There is no single-instance lock in Jot today, so nothing else needs to change for a second copy.
+- Only a folder directly inside a folder called `plugins` can be removed this way; the pending list is read as data and
+  checked again, because the file is in a place a program could write to.
+
+### Telling installations apart
+
+The same plugin can be installed in several places (the notes folder, projects, folders inside them), and each is its
+own plugin with its own approval (see "Approving plugins"). Each Administration row shows enough to tell them apart:
+
+- the **place**, as now (Notes folder, Project: work, Folder: work\meetings), on the detail line;
+- a new line with the **full folder path**, in the monospace path style;
+- the version, as now;
+- when the same plugin name appears on more than one row, the **name is followed by its place**, "Excel workbook
+  (Project: work)", so the headings differ too.
+
+The Remove confirmation repeats the place and the full path, so what is about to be deleted is never ambiguous.
+
+### Not in this step
+
+Allowing a plugin from Administration, removing several at once, an undo other than the Recycle Bin, removing a plugin
+folder that sits outside a `plugins` folder, and restarting Jot for any other reason.
+
 ## Administration
 
-A read-only "Plugins" list in the Administration section. One row per plugin folder found, at any level:
+A "Plugins" list in the Administration section (read-only apart from **Remove**, see "Removing a plugin"), under a warning that plugins are not sandboxed (see
+"Discovery and loading"), which is always shown. One row per plugin folder found, at any level:
 
 - name (the plugin's `Name`, or the folder name if it failed to load), version (from the DLL), folder
 - **where it is**: its scope and place, as "Notes folder", "Project: Work" or "Folder: Work\Meetings" (the folder
   relative to the notes folder), so a plugin that came with a copied project can be seen and found
-- status: Loaded, Failed or Refused
+- the **full folder path**, and, if the same plugin name is on several rows, the name followed by its place (see
+  "Removing a plugin")
+- status: Loaded, Failed, Refused or Not allowed
+- a **Remove** button
 - the last error, if any (load failure, or the latest hook exception or timeout), with when it happened
 - hooks it overrides, the file types it offers (see "File type plugins"), and the extensions it shows (see "File viewer plugins")
 
@@ -626,7 +771,7 @@ also shows the notes folder's `plugins` path, the plugin log path (the Storage c
 listed hear nothing about the new folder. The list itself is read when the page is built, so it keeps showing what
 was loaded at startup.
 
-No switches in v1. To disable a plugin, remove its folder and restart.
+No on/off switches in v1. To disable a plugin, use **Remove** (or remove its folder yourself and restart).
 
 ## Logging
 
@@ -695,7 +840,6 @@ that project.
 - Delete hooks. Jot has no delete today; the hooks can be added later without breaking existing plugin DLLs
 - Per-plugin enable/disable, or fail-closed behaviour for a plugin that wants it
 - Any sandbox. Plugins are fully trusted code
-- Asking before loading a plugin that came with a project or folder (decided: load without asking)
 - Loading plugins found after startup, such as a new project's, or the new notes folder's after it is changed
 - Plugins that see across places, for example a folder plugin that also wants a sibling folder. Use a higher level
 - A host API for creating or reading notes; plugins do their own file I/O
@@ -707,9 +851,12 @@ that project.
 - Whether `RefreshProject` should also reload the open note when its file changed on disk, or leave that to the
   existing conflict check, which already notices a note changed outside Jot when the user next saves. This spec
   reloads it only when it has no unsaved edits, the same as the window being brought back to the front.
-- Whether to ask before loading plugins that arrive with a project or folder, or only ones that changed since last
-  time. Today they load without asking, which is as much trust as the data-folder plugins had but is a bigger
-  exposure, since notes folders get synced, shared and cloned.
+- Plugin authors are asked again at every launch while they rebuild a plugin, because its DLL changes. A way for a
+  developer to skip that (a setting, an environment variable) is a hole as well as a help, so it is left out of
+  "Approving plugins" until someone needs it.
+- Whether the fingerprint should also cover the plugin's `.pdb` files (it doesn't: a symbols file can't run), and
+  whether a plugin's place being approved (rather than each plugin in it) would be wanted for a folder someone fills
+  with many plugins.
 - Whether a depth of 8 is the right limit for finding folder plugins, and whether the walk should skip hidden folders
   and the folders Jot makes for pictures. It is not measured on a large tree.
 - Whether a folder a plugin makes should be adopted (given a settings file) on refresh, as the user's Refresh button
@@ -934,3 +1081,171 @@ File viewer plugins (see "File viewer plugins") come next, in this order. None i
     compile (they predate the step 16 constructor change).
 
 All of the viewer steps (20 to 24) are done.
+
+Approving plugins (see "Approving plugins") comes next, in this order. All of steps 25 to 29 are done:
+
+25. **Done.** `IPluginApprovals` in `Jot.Services` and the fingerprint: SHA-256 over the plugin folder's files in
+    path order, `.pdb` files left out; `approved-plugins.json` in the data folder (read, written to a temporary file and
+    moved into place; unreadable or damaged means nothing approved). Tested: the same folder gives the same
+    fingerprint, a changed byte, a swapped dependency, an added file, a changed `deps.json` or a renamed file gives
+    another, a changed `.pdb` doesn't, a moved copy is a different entry, and a corrupt file, a missing one and an
+    unwritable one behave as described.
+
+    Built as `PluginFingerprint` (public, static; null when the folder is missing or a file can't be read, and above
+    2000 files), `IPluginApprovals` with `ApprovalState` (`Approved`, `New`, `Changed`) and `PluginApproval`, and
+    `PluginApprovals`, registered as a singleton. Paths are compared as `EventReach` does them (ignoring case on
+    Windows only) and an entry for a folder that is Approved again replaces the old one. A list that can't be saved
+    still counts for the rest of the run, and the failure goes to `jot.log`. A harness of 48 checks passes.
+26. **Done.** The catalog split: `Discover()` (folders, place, version, fingerprint, state `Approved`, `New` or
+    `Changed`, with nothing run) and `Load(allowed)`; `PluginStatus.NotAllowed` with its Administration wording; the old
+    `Load()` and `InitializeAsync()` loading only the approved. Earlier harnesses replace the approvals service with one
+    that approves everything. Tested: nothing unapproved is made (a plugin whose constructor writes a file leaves no
+    file), approved ones load as before, a changed one is `Changed`, folders without a DLL or with a bad contract aren't
+    asked about, scope and order are unchanged.
+
+    Built as `IPluginCatalog.Discover()` (gives `PluginCandidate`s: folder, place, version, fingerprint, state, file
+    count and size; runs once; reads DLLs as data only), `Load()` (the safe default: loads the approved) and
+    `Load(allowedFolders)` (runs once; paths are compared as places are). `PluginLoader` is split into `ListFolders`,
+    `Discover` and `LoadAll`, which lists a folder `NotAllowed` only after it has passed the checks that turn a folder
+    away, and before any of it is loaded. `Load` hashes an allowed folder again and doesn't load it if its files are no
+    longer what `Discover` saw (a plugin can't be swapped between the popup and the load), nor one whose files couldn't
+    all be read. `PluginCandidate.CanBeAllowed` is false for that case, so the popup offers no Allow for it. Not-allowed
+    plugins are written to `plugins.log` as information, not warnings. Administration shows the status "Not allowed" in
+    the accent colour with the reason as a plain note, not red; the full row check is in step 29. (The `plugins.log`
+    notice and the banner were reworded in step 28.) Harnesses (a 34-check
+    `Gate` run and the earlier ones, which replace the approvals service with an approve-all one) pass.
+27. **Done.** The popup: a window and view model with the cards, the three choices (Not now by default), Continue,
+    close meaning Not now, and the confirmation step for Remove (Recycle Bin where the system has one). Tested headless:
+    what each card shows, each choice's result, Escape and close, the confirmation's Back and Delete, a folder that can't
+    be removed.
+
+    Built in `Jot.App/Sections/PluginApproval`: `PluginApprovalWindow` (`AskAsync(viewModel, owner)` shows it over the
+    main window and waits), `PluginApprovalViewModel` (steps Choose, Confirm and Report; `Result` gives the plugins
+    to allow, those left for now and those removed) and `PluginApprovalCard`. `IPluginFolderRemover` does the removing,
+    only inside a folder called `plugins`, never a link, to the Recycle Bin on Windows and for good elsewhere (the
+    confirmation says which). Enter is Continue, so with nothing changed it means Not now; it never deletes. Closing the
+    window in the middle of a removal is held off until the removal is over. Unreadable plugins have no Allow. A
+    headless run of 60 checks passes, with a real mouse and keyboard, the owner-window case, the real remover (and a
+    junction), and pictures of the first two steps looked at. Nothing calls the popup yet: step 28 does.
+28. **Done.** Start-up: the main window runs Discover, the popup for what is pending, then Load with the answer,
+    writes the approvals and logs each decision. A write that fails tells the user once. The warnings are reworded (the
+    Administration banner, the `plugins.log` line, `UntrustedNotice`, the `IJotPlugin` documentation and this spec's
+    callout stop saying plugins load without asking). Tested through the main window's start-up with plugins at the
+    notes folder, in a project and in a folder: first launch asks, an allowed plugin loads and isn't asked again, a
+    declined one is left out and asked again, a changed one is asked again, a removed one is gone.
+
+    Built: `MainWindowViewModel.StartPluginsCoreAsync` runs `Discover()`, asks through `IPluginApprovalPrompt` (the real
+    one opens `PluginApprovalWindow` over the main window, waiting for it to be on screen) for the plugins that need an
+    answer, saves the allowed ones, and calls `Load(allowed)`. A popup that throws allows nothing and Jot starts anyway.
+    A save that fails logs a warning and shows one toast; the plugins still load this time. `jot.log` has a line for each
+    decision by folder name and place, and none of a plugin's contents. `PluginLoader` leaves out a folder that is gone
+    by loading time, so a removed plugin isn't listed. Reworded: the Administration banner, `UntrustedNotice`, the
+    `IJotPlugin` documentation and this spec's callouts. A headless run of 31 checks passes, through the real `MainWindowViewModel`
+    with a scripted popup and the real approvals file. The real application is started in step 29.
+29. **Done.** Administration shows Not allowed rows; the whole set is run together; the real app is started with
+    a new plugin (the popup appears and the app waits for it) and with approved ones (no popup). The Excel and Sample
+    plugins already installed are asked about once on the next launch.
+
+    Checked: a headless Administration run with a not-allowed plugin, a changed one and a loaded one (status "Not allowed"
+    in the accent colour, the reason as a plain note, no hooks or types lines, the banner's new wording; 11 checks). The
+    whole set of harnesses was run together and passes (approvals 48, gate 34, file types 32, scope 10, viewers 39, logs 30,
+    Administration 9 and 11, new-file 30, the 36-check view-model run, popup 60, main-window start-up 31). The real
+    application was started four times against a scratch data folder and notes folder, driven through Windows UI
+    Automation, with the real Excel plugin and two test plugins that leave a file behind when made:
+
+    1. Three new plugins: the popup appeared over the main window, with the app waiting behind it; no plugin had run
+       while it was up (no marker files, no `plugins.log`); Allow on two and Continue loaded those two, left the third out,
+       wrote the list, and `jot.log` and `plugins.log` said what happened. The app closed with exit code 0.
+    2. Next launch: only the plugin that had been left out was asked about; closing the popup with its close button
+       loaded the allowed two and left that one out again.
+    3. With the left-out one removed: no popup at all, the allowed ones loaded, the app was running and responding.
+    4. A file added to an allowed plugin: the popup came back for it, shown as "Changed since you last allowed it",
+       and declining kept it from running.
+
+    Not tried in the real window: Remove (covered headless, with the real remover in a separate run), and the Excel
+    plugin's viewer after allowing it. The Excel plugin in the user's own notes folder will be asked about once at their next
+    launch; no other plugin was looked for.
+
+Removing a plugin from Administration (see "Removing a plugin") comes next, in this order. All of these steps are done:
+
+30. **Done.** `IPluginApprovals.Forget(folder)` (saves the same way as `Approve`), the list of pending removals in the
+    data folder (read as data, damaged or missing means none, written to a temporary file and moved into place), and a
+    service that removes a folder and forgets its approval, using `IPluginFolderRemover`. Tested: Forget leaves the others
+    and survives a new run; Forget of an unknown folder does nothing; the pending list round-trips, and a corrupt, missing,
+    unwritable or hostile one (paths outside a `plugins` folder, links, `..`, a drive root) removes nothing.
+
+    Built: `IPluginApprovals.Forget(folder)` (false if the list couldn't be saved, though the folder is forgotten for
+    the run). `IPluginRemovals` / `PluginRemovals` in `Jot.App/Support/Services`, registered as a singleton:
+    `AddPending` (refuses anything but a full path to a folder directly inside a `plugins` folder, and says false if
+    the list can't be saved, so no restart is ever relied on without a list), `Pending`, `DropPending`,
+    `RemoveNowAsync` (removes with `IPluginFolderRemover`, forgets the approval whether or not the folder went, logs
+    it to `jot.log` by full path) and `ProcessPendingAsync` (does each, gives an outcome for each, then empties the
+    list even for a failure, so a folder that can't be removed isn't tried at every start). The list is checked
+    entry by entry when it is read: a bad entry is ignored with a warning; a file that can't be parsed, holds numbers or
+    is empty means nothing is pending. A run of 47 checks passes (with the real remover for the end-to-end case), and
+    the approvals, gate, start-up, file-type and view-model runs still pass. Nothing calls any of this yet.
+31. **Done.** Restart: `--wait-for-exit <pid>` in the new copy, the pending removals worked through before
+    `Discover()` in `MainWindowViewModel.StartPluginsCoreAsync`, a restart request that goes through the main window's
+    normal close and starts the new copy only once the close is going ahead, is cancelled if the close is held back, and
+    still closes if the new copy can't start. Tested headless: the close path (a page that can't save holds it back),
+    the order of events, and the start-up processing with a pending list.
+
+    Built: `IAppRestarter` / `AppRestarter` (`Request()` closes the main window as the user would; `Cancel()` and
+    `StartNewCopyIfRequested()` are called by `MainWindow`'s close path, the first when a page holds the close back, the
+    second after the plugins have been told Jot is closing; `WaitForPreviousCopyAsync()` reads `--wait-for-exit <pid>` and
+    waits up to 15 seconds, ignoring a missing, non-numeric or impossible id), `ISelfLauncher` / `SelfLauncher` (starts the
+    same executable, or `dotnet` with the DLL, with the flag), and `IUserNotices` for a warning toast. At start-up
+    `MainWindowViewModel` waits for the old copy and works through the pending removals first of all, before looking for
+    plugins, so a removed plugin is never listed or asked about; a folder that can't be removed is told to the user once, logged, and
+    the plugin then comes up like any new one. A pending list is also worked through at a start without the flag, which is
+    what happens when the new copy couldn't be started. A run of 44 checks through the real `MainWindow` and
+    `MainWindowViewModel` passes (a stand-in launcher, a real second process for the waiting), as do the earlier runs.
+    The real launcher is first used in step 33.
+32. **Done.** Administration: the Remove button and its confirmation card (restart wording for Loaded and Failed,
+    immediate for Not allowed and Refused), Cancel, a row removed after an immediate removal, the full path line, and the
+    place after the name when a name repeats. Tested headless: what each row shows with the same plugin installed in three
+    places, each confirmation, Cancel, an immediate removal that works and one that can't, and a restart request.
+
+    Built: every row has a Remove button, which opens a confirmation card on that row (never deletes at once). The card
+    names the plugin and its place and full path, says the folder goes to the Recycle Bin (or is deleted for good where
+    there is none), says Jot forgets that it was allowed, and, for a Loaded or Failed plugin, that Jot has to restart
+    ("Restart and remove" / "Cancel"). Only one row asks at a time. For Not allowed and Refused the button says "Remove",
+    the folder goes straight away, the approval is forgotten even if the folder can't be removed, and the row disappears
+    with a message; if it can't be removed the row stays and says why. "Restart and remove" writes the folder to the
+    pending list first, then asks Jot to close the normal way; if the list can't be saved or there is no window to close,
+    nothing changes and the row says so. The full folder path is a line on every row, and when a plugin name appears on
+    more than one row each heading gets its place after it ("Marker (Project: work)"). `PluginRow` gained the confirmation
+    texts and commands, `IPluginRowHost` is what the page implements, and `AdministrationViewModel` takes
+    `IPluginRemovals` and `IAppRestarter`. A run of 41 checks (the same plugin in three places plus a not allowed, a changed,
+    a refused and a failed one, real mouse clicks, a stand-in launcher) passes, as do the approvals, gate, start-up,
+    restart, popup, removals, file-type and view-model runs. The restart itself is only seen in the real application in step 33.
+33. **Done.** The real application, started with the same plugin in two places and the Excel plugin: remove the
+    never-loaded one (no restart, folder gone, asked about again when put back), remove a running one (the confirmation,
+    Cancel, then Restart and remove: Jot closes, comes back, the folder is gone, the approval is gone, `jot.log` says so),
+    and put it back to see the popup ask again; the whole set of harnesses is run together.
+
+    Built: nothing new; this step is the check. Run with the real `Jot.App.exe`, its own data and notes folders, and
+    the real Excel plugin copied from the installed one, driven through Windows UI Automation:
+    - First start: one popup for the three plugins (the same plugin in the notes folder and in a project, and Excel),
+      each told apart by place and full path. Two were allowed and one left as Not now: "2 loaded, 1 not allowed".
+    - The not-allowed one, removed from Administration: the card gave its place and full path, said the folder goes to the Recycle Bin and
+      that approval is forgotten, with a plain "Remove" button and no restart wording. Pressing it: same process still
+      running, folder gone (to the Recycle Bin), row gone, "Removed Alpha. Jot no longer counts it as allowed.", its entry
+      gone from `approved-plugins.json`, and a `jot.log` line.
+    - The running one: the card said Jot has to restart, with "Restart and remove". Cancel changed nothing (still
+      running, folder there, no pending list). "Restart and remove": the old copy exited in about a quarter of a second, the
+      real launcher started a new copy, no popup, the folder gone, the pending list gone, only Excel left in
+      `approved-plugins.json`, and `jot.log` reads "Restarting Jot to remove plugin folders that are in use", "Plugin
+      folder removed, and its approval forgotten", "Plugins removed at start-up: 1 of 1", "Plugins: 1 loaded". Excel stayed
+      allowed and loaded without being asked about again.
+    - Put back in the same place and in the project: the popup asked about both again (Excel not), both were allowed,
+      and Administration told them apart as "Marker (Notes folder)" and "Marker (Project: work)".
+
+    Seen in the real app: a plugin that has never loaded is listed by its folder name (the popup and the Not allowed row
+    say "Alpha") because nothing has read its name from a running copy; once it loads its own name ("Marker") is used. So
+    the place and the path are what tell two not-yet-allowed copies apart.
+
+    The whole set of harnesses was run together and passes (approvals 48, gate 34, removals 47, popup 60, start-up 31,
+    restart 44, administration types 9, not allowed 11, remove 41, render, viewers, file types, scope, log levels, new file,
+    Excel). The two oldest harnesses (the first loader and dispatcher runs) no longer build, since they were written before
+    several constructors changed; what they covered is covered by the later runs.

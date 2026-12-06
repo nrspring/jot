@@ -38,11 +38,17 @@ public partial class MainWindow : Window
         if (!allowed && !_closeHeldBack)
         {
             _closeHeldBack = true;
+
+            // A restart that was asked for is off, and so are the removals waiting for it.
+            viewModel.CancelRestart();
             return;
         }
 
         // Plugins are told last, so what they hear is what happened. They are waited for, but only briefly.
         await viewModel.AnnounceClosingAsync();
+
+        // Closing for a restart: the new copy waits for this one, so it starts only now that the close is going ahead.
+        viewModel.StartRestartIfRequested();
 
         _closeApproved = true;
         Close();

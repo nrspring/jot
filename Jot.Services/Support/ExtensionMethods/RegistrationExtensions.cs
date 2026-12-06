@@ -29,6 +29,7 @@ public static class RegistrationExtensions
         // The same instance under both: the interface is for Administration, the class for what calls the plugins.
         services.AddSingleton<PluginLog>();
         services.AddSingleton<IPluginLog>(x => x.GetRequiredService<PluginLog>());
+        services.AddSingleton<IPluginApprovals, PluginApprovals>();
         services.AddSingleton<PluginCatalog>();
         services.AddSingleton<IPluginCatalog>(x => x.GetRequiredService<PluginCatalog>());
         services.AddSingleton<PluginDispatcher>();

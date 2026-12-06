@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using Jot.Plugins;
+using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Plugins.Models;
 
 namespace Jot.Services.Plugins.Implementations;
@@ -24,41 +25,83 @@ internal static class PluginLoader
     /// <summary>Members of <see cref="IJotPlugin"/> that aren't hooks, so aren't listed as overridden.</summary>
     private static readonly string[] NotHooks = [nameof(IJotPlugin.InitializeAsync)];
 
-    /// <summary>Loads the plugins of every place, in the order given. A place with no plugins folder has none.</summary>
-    public static PluginLoadResult LoadAll(IEnumerable<PluginPlace> places)
+    /// <summary>
+    /// Every plugin folder of every place, in the order they are called: the places in the order given, and within a
+    /// place the folders in alphabetical order. A place with no plugins folder has none. Nothing is opened but folders.
+    /// </summary>
+    public static List<(string Folder, PluginPlace Place)> ListFolders(IEnumerable<PluginPlace> places)
+    {
+        var found = new List<(string, PluginPlace)>();
+        foreach (var place in places)
+        {
+            try
+            {
+                if (!Directory.Exists(place.PluginsFolder))
+                    continue;
+
+                foreach (var folder in Directory.EnumerateDirectories(place.PluginsFolder).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!Path.GetFileName(folder).StartsWith('.'))
+                        found.Add((folder, place));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A place that can't be read has no plugins this time.
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Looks at a plugin folder without running any of it: reads the DLL's metadata and takes the fingerprint of the
+    /// folder. Null for a folder Jot turns away on its own (no DLL, not a .NET assembly, a contract version it doesn't
+    /// support, or a DLL it can't read), which <see cref="LoadAll"/> lists as failed or refused and nobody is asked about.
+    /// </summary>
+    public static PluginCandidate? Discover(string folder, PluginPlace place, IPluginApprovals approvals)
+    {
+        try
+        {
+            var dllPath = Path.Combine(folder, Path.GetFileName(folder) + ".dll");
+            if (!File.Exists(dllPath))
+                return null;
+
+            var inspected = Inspect(dllPath);
+            if (inspected.Problem is not null)
+                return null;
+
+            var contents = PluginFingerprint.Measure(folder);
+            return new PluginCandidate(
+                folder, place, inspected.Version, contents?.Fingerprint,
+                approvals.StateOf(folder, contents?.Fingerprint), contents?.FileCount ?? 0, contents?.TotalBytes ?? 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Loads the plugins in the folders given, in that order. A folder <paramref name="whyNot"/> has a reason for is listed
+    /// as <see cref="PluginStatus.NotAllowed"/> with that reason and none of it is run, but only once it has passed the
+    /// checks that turn a folder away without running anything.
+    /// </summary>
+    /// <param name="whyNot">Null for a folder that may be loaded; otherwise why it may not, worded for the user.</param>
+    public static PluginLoadResult LoadAll(IEnumerable<(string Folder, PluginPlace Place)> folders, Func<string, string?> whyNot)
     {
         var all = new List<PluginInfo>();
         var active = new List<LoadedPlugin>();
 
-        foreach (var place in places)
-            LoadPlace(place, all, active);
-
-        return new PluginLoadResult(all, active);
-    }
-
-    /// <summary>Loads the plugins in one place's <c>plugins</c> folder. Its subfolders are taken in alphabetical order.</summary>
-    private static void LoadPlace(PluginPlace place, List<PluginInfo> all, List<LoadedPlugin> active)
-    {
-        List<string> folders;
-        try
+        foreach (var (folder, place) in folders)
         {
-            folders = Directory.Exists(place.PluginsFolder)
-                ? Directory.EnumerateDirectories(place.PluginsFolder).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToList()
-                : [];
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        foreach (var folder in folders)
-        {
-            if (Path.GetFileName(folder).StartsWith('.'))
+            // Gone since it was found, because the user removed it when asked: nothing to list.
+            if (!Directory.Exists(folder))
                 continue;
 
             try
             {
-                LoadFolder(folder, place, all, active);
+                LoadFolder(folder, place, whyNot, all, active);
             }
             catch (Exception ex)
             {
@@ -66,9 +109,11 @@ internal static class PluginLoader
                 all.Add(Failed(folder, place, null, Describe(ex)));
             }
         }
+
+        return new PluginLoadResult(all, active);
     }
 
-    private static void LoadFolder(string folder, PluginPlace place, List<PluginInfo> all, List<LoadedPlugin> active)
+    private static void LoadFolder(string folder, PluginPlace place, Func<string, string?> whyNot, List<PluginInfo> all, List<LoadedPlugin> active)
     {
         var folderName = Path.GetFileName(folder);
         var dllPath = Path.Combine(folder, folderName + ".dll");
@@ -82,6 +127,13 @@ internal static class PluginLoader
         if (inspected.Problem is { } problem)
         {
             all.Add(new PluginInfo(folder, folderName, inspected.Version, problem.Status, problem.Reason, [], [], place));
+            return;
+        }
+
+        // Past this point code runs: the load context reads the DLL and the constructor is called.
+        if (whyNot(folder) is { } reason)
+        {
+            all.Add(new PluginInfo(folder, folderName, inspected.Version, PluginStatus.NotAllowed, reason, [], [], place));
             return;
         }
 

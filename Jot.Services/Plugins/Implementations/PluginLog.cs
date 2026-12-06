@@ -43,6 +43,8 @@ internal sealed class PluginLog : IPluginLog
     public void Info(string message) => Write(LogLevel.Info, null, message, null);
 
     /// <summary>Notes a plugin that couldn't be loaded. It is in <see cref="PluginInfo"/> already, so it only goes in the file.</summary>
+    public void Warning(string message) => Write(LogLevel.Warning, null, message, null);
+
     public void LoadFailure(PluginInfo plugin) => Write(LogLevel.Warning, Label(plugin), $"{plugin.Status}: {plugin.Error}", null);
 
     /// <summary>A line a plugin wrote itself, through the logger on its host.</summary>

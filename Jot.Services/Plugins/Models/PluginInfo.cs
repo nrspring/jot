@@ -13,6 +13,9 @@ public enum PluginStatus
 
     /// <summary>Loadable, but built for a version of the plugin contract that this Jot doesn't support.</summary>
     Refused,
+
+    /// <summary>Looked loadable, but the user hasn't allowed it (this time), so none of its code was run.</summary>
+    NotAllowed,
 }
 
 /// <summary>What Jot found for a plugin, as shown in Administration.</summary>

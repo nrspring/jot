@@ -15,6 +15,12 @@ public static class RegistrationExtensions
         services.AddSingleton<IAppConfig, AppConfig>();
         services.AddSingleton<IFolderPickerService, FolderPickerService>();
         services.AddSingleton<IFileDialogService, FileDialogService>();
+        services.AddSingleton<IPluginFolderRemover, PluginFolderRemover>();
+        services.AddSingleton<IPluginRemovals, PluginRemovals>();
+        services.AddSingleton<ISelfLauncher, SelfLauncher>();
+        services.AddSingleton<IAppRestarter, AppRestarter>();
+        services.AddSingleton<IUserNotices, UserNotices>();
+        services.AddSingleton<IPluginApprovalPrompt, PluginApprovalPrompt>();
 
         // The same instance under both: the interface is for the plugin host, the class for the page factory.
         services.AddSingleton<PluginUi>();

@@ -25,7 +25,9 @@ public class JotPageFactory(
     IPluginCatalog pluginCatalog,
     IPluginLog pluginLog,
     IAppLog log,
-    IAppConfig appConfig) : PageFactory
+    IAppConfig appConfig,
+    IPluginRemovals pluginRemovals,
+    IAppRestarter appRestarter) : PageFactory
 {
     public override Task PopulatePageViewModelFactories(ISendMessage mainWindow)
     {
@@ -68,7 +70,7 @@ public class JotPageFactory(
             FactoryFunction = () => new PageFactoryItem
             {
                 Name = SectionConstants.ADMINISTRATION,
-                PageViewModel = new AdministrationViewModel(mainWindow, settingsService, projectService, fileDialogService, folderPickerService, appConfig, pluginCatalog, pluginLog, log),
+                PageViewModel = new AdministrationViewModel(mainWindow, settingsService, projectService, fileDialogService, folderPickerService, appConfig, pluginCatalog, pluginLog, log, pluginRemovals, appRestarter),
                 Control = new AdministrationView()
             }
         });

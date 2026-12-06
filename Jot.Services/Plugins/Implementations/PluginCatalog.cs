@@ -7,16 +7,22 @@ using Jot.Services.Settings.Interfaces;
 
 namespace Jot.Services.Plugins.Implementations;
 
-internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings, IPluginUi ui, PluginLog log) : IPluginCatalog
+internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings, IPluginUi ui, PluginLog log, IPluginApprovals approvals) : IPluginCatalog
 {
+    /// <summary>Written to the plugin log whenever plugins were loaded, and said in Administration.</summary>
+    internal const string UntrustedNotice = "Plugins are not sandboxed: they run inside Jot with full access to your files and your computer. Only use plugins you really, really trust, including any that arrived inside a project or folder you copied, cloned or were sent. Jot asks before it loads a plugin it hasn't been told about, but a plugin that is allowed is trusted completely.";
+
     /// <summary>How long a plugin gets to finish <c>InitializeAsync</c>.</summary>
     public static readonly TimeSpan InitializeTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>How long a viewer plugin gets to make the page for a file.</summary>
     public static readonly TimeSpan ViewTimeout = TimeSpan.FromSeconds(10);
 
+    private bool _discovered;
     private bool _loaded;
     private bool _initialized;
+    private List<(string Folder, PluginPlace Place)> _folders = [];
+    private IReadOnlyList<PluginCandidate> _candidates = [];
 
     public string PluginsFolder => PluginFolders.NormalizeNotesRoot(settings.NotesRoot) is { } notes
         ? new PluginPlace(PluginScope.Root, notes).PluginsFolder
@@ -28,33 +34,82 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     public string? NotesFolderAtLoad { get; private set; }
 
     public bool NotesFolderChanged =>
-        _loaded && !string.Equals(NotesFolderAtLoad, NotesRoot, StringComparison.OrdinalIgnoreCase);
+        _discovered && !string.Equals(NotesFolderAtLoad, NotesRoot, StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<PluginInfo> Plugins { get; private set; } = [];
 
     /// <summary>The plugins that can be called, in the order they are called.</summary>
     internal IReadOnlyList<LoadedPlugin> Active { get; private set; } = [];
 
-    public void Load()
+    public IReadOnlyList<PluginCandidate> Discover()
     {
-        if (_loaded)
-            return;
-        _loaded = true;
+        if (_discovered)
+            return _candidates;
+        _discovered = true;
 
         NotesFolderAtLoad = NotesRoot;
         EmptyPageCache();
 
         // Nothing is made in the notes folder: someone who wants a plugin there makes its plugins folder themselves.
+        // Nothing is run here either: DLLs are only read as data and the folders' contents are hashed.
         var places = PluginDiscovery.Find(settings.NotesRoot, skipped => log.Info("Couldn't look for plugins in " + skipped));
-        var result = PluginLoader.LoadAll(places);
+        _folders = PluginLoader.ListFolders(places);
+        _candidates = _folders
+            .Select(x => PluginLoader.Discover(x.Folder, x.Place, approvals))
+            .OfType<PluginCandidate>()
+            .ToList();
+        return _candidates;
+    }
+
+    public void Load() => Load(Discover().Where(x => !x.NeedsAnswer).Select(x => x.FolderPath).ToList());
+
+    public void Load(IReadOnlyCollection<string> allowedFolders)
+    {
+        if (_loaded)
+            return;
+        _loaded = true;
+
+        var candidates = Discover();
+        var allowed = new HashSet<string>(allowedFolders.Select(Normalize), PathComparer);
+
+        string? WhyNot(string folder)
+        {
+            var key = Normalize(folder);
+            var candidate = candidates.FirstOrDefault(x => PathComparer.Equals(Normalize(x.FolderPath), key));
+            if (candidate is null || !allowed.Contains(key))
+                return candidate?.State == ApprovalState.Changed
+                    ? "This plugin has changed since you last allowed it, and you didn't allow it at start-up. Jot asks again next time it starts."
+                    : "You didn't allow this plugin at start-up. Jot asks again next time it starts.";
+
+            // Allowed means allowed as it was when it was looked at. If its files are not what was shown, it isn't loaded.
+            if (candidate.Fingerprint is null)
+                return "Jot couldn't read all of this plugin's files, so it can't say what the plugin would run. It was not loaded.";
+            return PluginFingerprint.Of(folder) == candidate.Fingerprint
+                ? null
+                : "This plugin's files changed while Jot was starting, so it was not loaded. Jot asks again next time it starts.";
+        }
+
+        var result = PluginLoader.LoadAll(_folders, WhyNot);
         Plugins = result.All;
         Active = result.Active;
 
-        foreach (var plugin in result.All.Where(x => x.Status != PluginStatus.Loaded))
+        foreach (var plugin in result.All.Where(x => x.Status is PluginStatus.Failed or PluginStatus.Refused))
             log.LoadFailure(plugin);
+        foreach (var plugin in result.All.Where(x => x.Status == PluginStatus.NotAllowed))
+            log.Info($"Not loaded: {plugin.FolderPath}. {plugin.Error}");
         if (result.All.Count > 0)
-            log.Info($"Loaded {result.Active.Count} of {result.All.Count} plugin(s) found in {places.Count(x => Directory.Exists(x.PluginsFolder))} place(s) under {NotesFolderAtLoad}.");
+            log.Info($"Loaded {result.Active.Count} of {result.All.Count} plugin(s) found in {_folders.Select(x => x.Place.Path).Distinct().Count()} place(s) under {NotesFolderAtLoad}.");
+
+        // Said every time, in the log where anyone who looks at what Jot did will see it.
+        if (result.Active.Count > 0)
+            log.Warning(UntrustedNotice);
     }
+
+    /// <summary>A folder in one form, so two spellings of it are the same.</summary>
+    private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     public async Task InitializeAsync()
     {

@@ -1,0 +1,128 @@
+<Window xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:styles="using:Jot.App.Support.Styles"
+		xmlns:approval="using:Jot.App.Sections.PluginApproval"
+		x:Class="Jot.App.Sections.PluginApproval.PluginApprovalWindow"
+		x:CompileBindings="False"
+		Title="Jot - New plugins"
+		Width="760" Height="720"
+		MinWidth="560" MinHeight="480"
+		WindowStartupLocation="CenterOwner"
+		ShowInTaskbar="False"
+		Background="{StaticResource WindowBrush}">
+
+	<Grid RowDefinitions="Auto,*,Auto" Margin="28,24">
+
+		<!-- What this is, and the warning that comes before any choice. -->
+		<StackPanel Grid.Row="0" Spacing="14">
+			<Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+				<Border Classes="IconBadge large" VerticalAlignment="Top">
+					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" />
+				</Border>
+				<StackPanel Grid.Column="1" Spacing="4">
+					<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding Heading}" IsVisible="{Binding !IsReporting}" />
+					<TextBlock Classes="PageTitle" FontSize="22" Text="Some plugins couldn't be removed" IsVisible="{Binding IsReporting}" />
+					<TextBlock Classes="Body" Text="{Binding Intro}" IsVisible="{Binding IsChoosing}" />
+				</StackPanel>
+			</Grid>
+
+			<Border Classes="Banner warning" IsVisible="{Binding !IsReporting}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+					<StackPanel Grid.Column="1" Spacing="6">
+						<TextBlock x:Name="WarningText" FontWeight="SemiBold" Text="{x:Static approval:PluginApprovalViewModel.Warning}" />
+						<TextBlock x:Name="SentWarningText" Text="{x:Static approval:PluginApprovalViewModel.SentWarning}" />
+					</StackPanel>
+				</Grid>
+			</Border>
+		</StackPanel>
+
+		<!-- The middle changes with the step. -->
+		<Grid Grid.Row="1" Margin="0,16">
+
+			<!-- Step one: a card for each plugin, one choice on each. -->
+			<ScrollViewer IsVisible="{Binding IsChoosing}" VerticalScrollBarVisibility="Auto">
+				<ItemsControl ItemsSource="{Binding Cards}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate>
+							<Border Classes="Card" Margin="0,0,0,12" Padding="20,16">
+								<StackPanel Spacing="6">
+									<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+										<TextBlock Classes="CardTitle" Text="{Binding Title}" />
+										<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding StateText}"
+												   Foreground="{StaticResource AccentBrush}" />
+									</Grid>
+									<TextBlock Classes="Caption" Text="{Binding Details}" TextWrapping="Wrap" />
+									<TextBlock Classes="Path" Text="{Binding FolderPath}" TextTrimming="None" TextWrapping="Wrap" />
+									<TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontSize="12"
+											   Foreground="{StaticResource NegativeBrush}"
+											   IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+									<StackPanel Orientation="Horizontal" Spacing="20" Margin="0,8,0,0">
+										<RadioButton Content="Allow" IsChecked="{Binding IsAllow, Mode=TwoWay}" IsEnabled="{Binding CanAllow}" />
+										<RadioButton Content="Not now" IsChecked="{Binding IsNotNow, Mode=TwoWay}" />
+										<RadioButton Content="Remove" IsChecked="{Binding IsRemove, Mode=TwoWay}" />
+									</StackPanel>
+								</StackPanel>
+							</Border>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</ScrollViewer>
+
+			<!-- Step two: nothing is deleted until the user agrees to these folders. -->
+			<ScrollViewer IsVisible="{Binding IsConfirming}" VerticalScrollBarVisibility="Auto">
+				<StackPanel Spacing="12">
+					<TextBlock Classes="CardTitle" Text="{Binding ConfirmHeading}" />
+					<ItemsControl ItemsSource="{Binding ToRemove}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<Border Classes="Card" Margin="0,0,0,8" Padding="16,12">
+									<StackPanel Spacing="2">
+										<TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+										<TextBlock Classes="Path" Text="{Binding FolderPath}" TextTrimming="None" TextWrapping="Wrap" />
+									</StackPanel>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+					<TextBlock Classes="Body" Text="{Binding ConfirmNote}" />
+					<TextBlock Classes="Body" Text="Plugins you didn't choose Remove for are not affected." />
+				</StackPanel>
+			</ScrollViewer>
+
+			<!-- Step three: only when something couldn't be removed. -->
+			<ScrollViewer IsVisible="{Binding IsReporting}" VerticalScrollBarVisibility="Auto">
+				<StackPanel Spacing="12">
+					<TextBlock Classes="Body" Text="These are still there. They are treated as Not now: not loaded this time, and Jot asks about them again next launch." />
+					<ItemsControl ItemsSource="{Binding CouldNotRemove}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<Border Classes="Card" Margin="0,0,0,8" Padding="16,12">
+									<StackPanel Spacing="2">
+										<TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+										<TextBlock Classes="Path" Text="{Binding FolderPath}" TextTrimming="None" TextWrapping="Wrap" />
+										<TextBlock Text="{Binding RemoveProblem}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource NegativeBrush}" />
+									</StackPanel>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</StackPanel>
+			</ScrollViewer>
+		</Grid>
+
+		<!-- The buttons for the step. -->
+		<Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+			<TextBlock Classes="Caption" Text="{Binding FileNote}" TextWrapping="Wrap" VerticalAlignment="Center"
+					   IsVisible="{Binding IsChoosing}" />
+			<Button x:Name="BackButton" Grid.Column="1" Classes="subtle" Content="Back" Command="{Binding BackCommand}"
+					IsVisible="{Binding IsConfirming}" IsEnabled="{Binding !IsBusy}" />
+			<Button x:Name="DeleteButton" Grid.Column="2" Classes="accent" Content="{Binding DeleteText}" Command="{Binding DeleteCommand}"
+					IsVisible="{Binding IsConfirming}" />
+			<Button x:Name="ContinueButton" Grid.Column="2" Classes="accent" Content="{Binding ContinueText}" Command="{Binding ContinueCommand}"
+					IsVisible="{Binding IsChoosing}" IsDefault="True" />
+			<Button x:Name="FinishButton" Grid.Column="2" Classes="accent" Content="Continue" Command="{Binding FinishCommand}"
+					IsVisible="{Binding IsReporting}" IsDefault="True" />
+		</Grid>
+	</Grid>
+</Window>

@@ -105,6 +105,17 @@
 			<StackPanel Spacing="12">
 				<TextBlock Classes="Eyebrow" Text="PLUGINS" />
 
+				<!-- Always shown: a plugin is code, and nothing here limits what it can do. -->
+				<Border Classes="Banner warning">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+						<StackPanel Grid.Column="1" Spacing="4">
+							<TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Plugins are not sandboxed. Only use plugins you really, really trust." />
+							<TextBlock TextWrapping="Wrap" Text="A plugin is program code that runs inside Jot with the same access to your files and your computer that you have. It can read, change or delete anything you can, and use the network. That includes a plugin that arrives inside a project or folder you copied, cloned or were sent. When Jot starts it asks you about every plugin it hasn't been told about, and again about any that has changed since you allowed it, before any of that plugin's code runs. Once you allow a plugin, nothing limits it. Look in the list below for anything you didn't put there yourself, and remove its folder if you don't know it." />
+						</StackPanel>
+					</Grid>
+				</Border>
+
 				<!-- The notes folder was changed after Jot started, and plugins are only found at startup. -->
 				<Border Classes="Banner warning" IsVisible="{Binding NeedsPluginRestart}">
 					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -121,7 +132,7 @@
 								<TextBlock Classes="CardTitle" Text="Notes folder's plugins folder" />
 								<TextBlock Classes="Path" Text="{Binding PluginsFolder}" ToolTip.Tip="{Binding PluginsFolder}" />
 								<TextBlock Classes="Caption" TextWrapping="Wrap"
-										   Text="Plugins here hear about every project. A project, or any folder in one, can have its own plugins folder; those plugins hear only about that project or folder. Each plugin goes in its own subfolder, as Name\Name.dll. Jot reads them all when it starts; to switch one off, remove its folder and restart." />
+										   Text="Plugins here hear about every project. A project, or any folder in one, can have its own plugins folder; those plugins hear only about that project or folder. Each plugin goes in its own subfolder, as Name\Name.dll. Jot reads them all when it starts. To switch one off, use Remove on its row." />
 								<TextBlock Classes="Caption" Text="{Binding PluginLogPath, StringFormat='Plugin problems and messages are logged to {0}'}"
 										   TextWrapping="Wrap" />
 							</StackPanel>
@@ -132,14 +143,20 @@
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
 									<StackPanel Margin="24,16" Spacing="4">
-										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-											<TextBlock Classes="CardTitle" Text="{Binding Name}" />
+										<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+											<TextBlock Classes="CardTitle" Text="{Binding Title}" TextWrapping="Wrap" />
 											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
 													   Foreground="{StaticResource PositiveBrush}" IsVisible="{Binding IsLoaded}" />
 											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
-													   Foreground="{StaticResource NegativeBrush}" IsVisible="{Binding !IsLoaded}" />
+													   Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsNotAllowed}" />
+											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
+													   Foreground="{StaticResource NegativeBrush}" IsVisible="{Binding ProblemIsErrorStatus}" />
+											<Button Grid.Column="2" x:Name="RemoveButton" Classes="ghost" Content="Remove" Padding="10,4"
+													Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
 										</Grid>
 										<TextBlock Classes="Caption" Text="{Binding Details}" TextWrapping="Wrap" />
+										<TextBlock Classes="Path" Text="{Binding FolderPath}" TextTrimming="None" TextWrapping="Wrap"
+												   ToolTip.Tip="{Binding FolderPath}" />
 										<TextBlock Classes="Caption" Text="{Binding Hooks}" TextWrapping="Wrap"
 												   IsVisible="{Binding Hooks, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 										<TextBlock Classes="Caption" Text="{Binding FileTypes}" TextWrapping="Wrap"
@@ -148,7 +165,30 @@
 												   IsVisible="{Binding Viewer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 										<TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="12"
 												   Foreground="{StaticResource NegativeBrush}"
-												   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+												   IsVisible="{Binding ProblemShownAsError}" />
+										<TextBlock Classes="Caption" Text="{Binding Problem}" TextWrapping="Wrap"
+												   IsVisible="{Binding ProblemShownAsNote}" />
+										<TextBlock Text="{Binding RemoveProblem}" TextWrapping="Wrap" FontSize="12"
+												   Foreground="{StaticResource NegativeBrush}"
+												   IsVisible="{Binding RemoveProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+										<TextBlock Classes="Caption" Text="{Binding BusyText}" TextWrapping="Wrap" IsVisible="{Binding IsBusy}" />
+
+										<!-- Asked on the row, never at once: deleting a folder is not something to do on one click. -->
+										<Border Classes="Banner warning" Margin="0,8,0,0" Padding="16,14" IsVisible="{Binding IsConfirmingRemove}">
+											<StackPanel Spacing="8">
+												<TextBlock FontWeight="SemiBold" Text="{Binding ConfirmQuestion}" />
+												<TextBlock Text="{Binding Where}" Foreground="{StaticResource MutedTextBrush}" />
+												<TextBlock Classes="Path" Text="{Binding FolderPath}" TextTrimming="None" TextWrapping="Wrap" />
+												<TextBlock Text="{Binding ConfirmFate}" Foreground="{StaticResource MutedTextBrush}" />
+												<TextBlock Text="{Binding ConfirmReset}" Foreground="{StaticResource MutedTextBrush}" />
+												<TextBlock Text="{Binding ConfirmRestart}" FontWeight="SemiBold"
+														   IsVisible="{Binding ConfirmRestart, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+												<StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+													<Button x:Name="ConfirmRemoveButton" Classes="accent" Content="{Binding ConfirmButton}" Command="{Binding ConfirmRemoveCommand}" />
+													<Button x:Name="CancelRemoveButton" Classes="subtle" Content="Cancel" Command="{Binding CancelRemoveCommand}" />
+												</StackPanel>
+											</StackPanel>
+										</Border>
 									</StackPanel>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
