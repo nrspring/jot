@@ -1,0 +1,636 @@
+# Jot
+
+Jot is a desktop notes app. Your notes are plain Markdown files in ordinary folders on your own disk, so you can
+back them up, sync them or open them in any other program. Next to notes, Jot shows pictures, PDFs and web pages, and
+**plugins** can add more: new kinds of file, viewers for other formats, and code that reacts to what you do.
+
+![Jot showing the Home Renovation project with a note open](docs/images/note.png)
+
+- **Notes are files.** One Markdown file per note, in folders you can see. Nothing is locked in a database.
+- **Projects** are folders of notes. Make as many as you like.
+- **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
+- **Tables, pictures, stars** and drag and drop.
+- **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
+
+Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Plugins](#plugins) ·
+[Installing a plugin](#installing-a-plugin) · [Writing a plugin](#writing-a-plugin) · [The repository](#the-repository)
+
+---
+
+## Getting started
+
+Jot is built with [Avalonia](https://avaloniaui.net/) on .NET. It has been built and run on Windows 11. Avalonia runs
+on macOS and Linux too, but Jot has not been tried there. It has no installer or release yet, so you build it from
+source.
+
+You need the **.NET 11 SDK** (the projects target `net11.0`). Then:
+
+```powershell
+git clone https://github.com/nrspring/jot.git
+cd jot
+dotnet run --project Jot.App
+```
+
+To make a copy you can keep and start without a terminal:
+
+```powershell
+dotnet publish Jot.App -c Release -o publish
+```
+
+then run `publish\Jot.App.exe`.
+
+The first time Jot starts it asks where to keep your notes. It suggests `Documents\Jot`, which is easy to find and is
+backed up or synced on many PCs. The folder is created if it doesn't exist, and you can change it later in
+[Administration](#administration).
+
+---
+
+## User guide
+
+Jot has three screens, listed down the left: **Projects**, **Project** (the one you have open) and **Administration**.
+**Collapse** at the bottom folds the list down to icons.
+
+### Projects
+
+![The Projects screen, with three projects](docs/images/projects.png)
+
+A project is a folder of notes. The Projects screen shows every folder in your notes folder as a card.
+
+- **New project** asks for a name, such as "Home Renovation", and makes a folder for it. Folder names are lowercase
+  letters, numbers and hyphens (`home-renovation`); Jot keeps what you typed as the project's title.
+- Click a card to open the project.
+- The circular arrow looks for projects added outside Jot. If you drop a folder into your notes folder, press it and
+  Jot asks about the folder it didn't create: rename it to a folder name Jot likes (the original name is kept as the
+  project's title), keep its current name, or decide later.
+
+### Working in a project
+
+![A note in a project](docs/images/note.png)
+
+The left panel is the project's files and folders. The right panel shows whatever you select.
+
+| To do this | Do this |
+|---|---|
+| Make a note, or another kind of file | The new-file button at the top of the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. |
+| Make a folder | The new-folder button, next to it. It is made inside the selected folder. |
+| Rename the project | The pencil beside its name. |
+| Rename a note | The pencil beside its title. This changes the note's title (its first heading); the file keeps its name. |
+| Star a note | The star beside its title. Starred notes are listed first in their folder. |
+| Move a note or folder | Drag it onto another folder in the list. |
+| Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
+| Copy a file's full path | Right-click it in the list. |
+| Pick up changes made by another program | The circular arrow at the top right of the project. |
+
+Jot has no delete command. To delete a note, delete the file in your file manager and press the circular arrow.
+
+### Notes
+
+A note is a Markdown file. Select it and you see it formatted. **Edit** switches to the Markdown source, and **Preview**
+switches back.
+
+![Editing a note's Markdown](docs/images/edit.png)
+
+- **Saving.** Jot saves as you pause typing. **Save** or `Ctrl+S` saves straight away, and closing the window saves
+  too.
+- **Tables.** **Table** inserts one, and `Tab` moves between its cells. Tables are ordinary Markdown pipe tables.
+- **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
+  with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading
+  (`[[Kitchen plan#Open questions]]`) or your own wording (`[[Kitchen plan|the plan]]`). If two notes have the same
+  title, the one nearest the current note wins, or start the link with folders (`[[quotes/Joinery quote]]`).
+- **Web addresses** in a note are clickable.
+- **Pictures.** Paste a picture (`Ctrl+V`) and Jot saves it beside the note, in a folder named after it
+  (`plan.md` keeps its pictures in `plan.assets`), and links it. Right-click a picture to copy it.
+- **Selecting text** in the preview works, and so does copying it.
+
+If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
+keep: **Keep my version** or **Use the file's version**.
+
+### Other kinds of file
+
+Jot shows what it can, and lets you open the rest in the program your computer uses for it.
+
+| File | What Jot does |
+|---|---|
+| Markdown (`.md`) | Shown formatted, edited as text. |
+| Pictures (`.png`, `.jpg`, `.jpeg`) | Shown. **Download** saves a copy in your Downloads folder, and right-click copies the picture. |
+| PDF (`.pdf`) | Shown a page at a time. **Download** and right-click work the same way. |
+| Web pages (`.html`, `.htm`) | Shown in a browser view with scripts switched off. **Open in browser** opens it with scripts and links working. |
+| Other text files | Shown as text. |
+| Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
+| Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. |
+
+![An image shown in Jot](docs/images/image.png)
+
+### Administration
+
+Application-wide settings:
+
+- **Notes folder**: where your projects live. **Change...** points Jot at another folder; your notes are not moved.
+  Plugins are looked for in the notes folder, so changing it takes effect after a restart.
+- **Settings file** and **Logs folder**: where Jot keeps its settings, and its logs. `jot.log` records what Jot does,
+  and `plugins.log` what plugins say. They don't hold the text of your notes.
+- **Plugins**: every plugin Jot found, where it is, and whether it is running. See [Plugins](#plugins).
+- **Export settings** and **Import settings**: copy your settings to a JSON file, or replace them with those in a file.
+
+### Where Jot keeps things
+
+| What | Where |
+|---|---|
+| Your notes | The notes folder you chose, one folder per project. |
+| Jot's settings | `%APPDATA%\Jot\settings.json`. Set the environment variable `JOT_DATA_DIR` to use another folder, for a test copy for instance. |
+| Which plugins you have allowed | `approved-plugins.json`, next to the settings. |
+| Logs | A `logs` folder inside the notes folder. |
+
+Two folder names are reserved and are not projects or folders you can make: `plugins` (see [Plugins](#plugins)) and,
+in the notes folder, `logs`.
+
+---
+
+## Plugins
+
+A plugin is a .NET assembly (a DLL) that Jot loads when it starts. There are three kinds, and one plugin can be more
+than one:
+
+| Kind | What it does | Example |
+|---|---|---|
+| **Event plugin** | Reacts to what happens in Jot (a note is created, saved, renamed, a project opens), and can refuse some actions before they happen. | `Jot.Plugins.Sample` keeps an Activity note. |
+| **File type plugin** | Adds kinds of file to the new-file menu. | Excel workbooks (`.xlsx`). |
+| **File viewer plugin** | Shows files that Jot can't show itself. | Excel workbooks and macro workbooks (`.xlsx`, `.xlsm`). |
+
+This repository has two plugins you can use as they are, and as examples to read:
+
+- [`Jot.Plugins.Sample`](Jot.Plugins.Sample), an event plugin. It writes an `Activity` note at the top of a project,
+  adding a line each time a note is created, saved or retitled.
+- [`Jot.Plugins.Excel`](Jot.Plugins.Excel), a file type plugin and a file viewer plugin. It adds **Excel workbook** to
+  the new-file menu, and shows `.xlsx` and `.xlsm` files as a table per sheet.
+
+| The new-file menu with the Excel plugin | A workbook, shown by the Excel plugin |
+|---|---|
+| ![The new-file menu: Note and Excel workbook](docs/images/new-file-menu.png) | ![A workbook shown in Jot](docs/images/excel-viewer.png) |
+
+![The Activity note, written by the sample plugin](docs/images/activity-plugin.png)
+
+### Plugins are not sandboxed
+
+A plugin is ordinary program code. It runs inside Jot with the same access to your files and your computer that you
+have: it can read, change or delete anything you can, and it can use the network. A plugin can also arrive inside a
+project or folder that you copied, cloned or were sent.
+
+So Jot never runs a plugin it hasn't asked you about. **Only use plugins you really, really trust, and only put code
+you wrote or have read in a `plugins` folder.** Jot cannot make a plugin safe once you have allowed it.
+
+### Where plugins live, and what they hear
+
+A plugin lives in a folder called `plugins`, in one of three places. Where it lives decides what it hears about.
+
+| Place | Folder | It hears about |
+|---|---|---|
+| The notes folder | `<notes folder>\plugins\Name\Name.dll` | Everything, in every project. |
+| A project | `<notes folder>\home-renovation\plugins\Name\Name.dll` | That project only. |
+| A folder inside a project | `<notes folder>\home-renovation\meetings\plugins\Name\Name.dll` | That folder and the folders inside it. |
+
+The same plugin put in two places is two plugins, each with its own place. Jot doesn't create `plugins` folders: make
+one where you want it. They are hidden in Jot's file list, and you can't name a project or folder `plugins`.
+
+### Allowing and removing plugins
+
+Jot looks for plugins once, when it starts. When it finds one it hasn't been told
+about, or one whose files have changed since you allowed it, it asks before any of that plugin's code runs:
+
+![The popup that asks about new plugins](docs/images/approval-popup.png)
+
+For each plugin you choose:
+
+- **Allow**: Jot loads it now, and doesn't ask again until its files change.
+- **Not now**: Jot doesn't load it this time and asks again next launch. This is the default.
+- **Remove**: Jot moves its folder to the Recycle Bin (on Windows; elsewhere the folder is deleted), after asking you
+  to confirm.
+
+Jot recognises a plugin by its folder and the contents of every file in it, so replacing a DLL with a new build makes
+it ask again.
+
+**Administration** lists every plugin with its place, its full folder path and its status:
+
+![The Plugins section of Administration](docs/images/administration-plugins.png)
+
+| Status | Meaning |
+|---|---|
+| **Loaded** | Running. The row says which hooks, file types or viewer extensions it has. |
+| **Not allowed** | You didn't allow it at start-up. Jot asks again next time. |
+| **Refused** | It was built for a newer Jot than this one. |
+| **Failed** | It couldn't be loaded, or it threw or took too long when Jot started it. The row says why. |
+
+Every row has **Remove**. It asks first, and also says whether Jot has to restart:
+
+![The confirmation for removing a running plugin](docs/images/administration-remove.png)
+
+A plugin that is running has its files in use, so removing it means Jot restarts, the way it does when you close the
+window, and removes the folder as the new copy starts. You can cancel. A plugin that never loaded is removed at once.
+Either way Jot forgets that you allowed it, so if you put a plugin back in the same place it asks again.
+
+Plugin problems go to `plugins.log`, in the logs folder, tagged with the plugin's name and place. There is no on/off
+switch: to switch a plugin off, remove it.
+
+---
+
+## Installing a plugin
+
+1. **Get the plugin as a folder.** A plugin is a folder named after its DLL, holding that DLL and anything it needs:
+   `Name\Name.dll`, plus other DLLs beside it. The DLL's file name has to match its folder's name, and Jot ignores
+   any other DLL for finding plugins.
+2. **Choose its place**: the notes folder to use it everywhere, a project, or a folder (see
+   [above](#where-plugins-live-and-what-they-hear)). Make a `plugins` folder there if there isn't one.
+3. **Copy the folder in**, so you have, for instance, `C:\Users\you\Documents\Jot\plugins\Jot.Plugins.Excel\Jot.Plugins.Excel.dll`.
+4. **Restart Jot.** It asks about the new plugin. Choose **Allow**.
+5. **Check Administration.** The plugin should be listed as **Loaded**.
+
+To install a plugin from this repository, build it straight into a `plugins` folder. Name the folder with
+`-p:JotPluginsFolder=`:
+
+```powershell
+# The Excel plugin, for every project:
+dotnet build Jot.Plugins.Excel -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
+
+# The sample plugin, for one project only:
+dotnet build Jot.Plugins.Sample -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\home-renovation\plugins"
+```
+
+Each build copies the plugin to `<that folder>\<plugin name>\`. You can set the environment variable `JOT_PLUGINS_DIR`
+instead of passing the property. With neither set, nothing is copied. If Jot is running and has the plugin open, the
+copy fails with a warning, so close Jot first.
+
+To **update** a plugin, close Jot, replace its folder's contents and start Jot. It asks again, since the files changed.
+To **remove** one, use **Remove** in Administration, or close Jot and delete its folder.
+
+If a plugin doesn't appear, check that the DLL's name matches its folder's name, that the folder is directly inside a
+folder called `plugins`, and read `plugins.log` and `jot.log` in the logs folder.
+
+---
+
+## Writing a plugin
+
+You write a plugin in C#. A plugin references `Jot.Plugins`, a small assembly that holds the contract and nothing else
+of Jot's: no packages, no UI library. Jot supplies that assembly itself when it loads your plugin.
+
+### Set up a project
+
+`Jot.Plugins` isn't on NuGet yet, so build it and point at the DLL:
+
+```powershell
+dotnet build Jot.Plugins -c Release
+```
+
+That makes `Jot.Plugins\bin\Release\net11.0\Jot.Plugins.dll`, with a `Jot.Plugins.xml` beside it that gives your editor
+the documentation. Then a class library, `MeetingRules.csproj`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The DLL's name has to match its folder's name: plugins\MeetingRules\MeetingRules.dll -->
+    <AssemblyName>MeetingRules</AssemblyName>
+    <!-- Where a build is copied for trying out: a "plugins" folder. Pass -p:JotPluginsFolder=... or set JOT_PLUGINS_DIR. -->
+    <JotPluginsFolder Condition="'$(JotPluginsFolder)' == ''">$(JOT_PLUGINS_DIR)</JotPluginsFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The contract. Jot supplies this assembly itself, so it is not copied next to your plugin. -->
+    <Reference Include="Jot.Plugins">
+      <HintPath>..\jot\Jot.Plugins\bin\Release\net11.0\Jot.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CopyToJotPlugins" AfterTargets="Build" Condition="'$(JotPluginsFolder)' != ''">
+    <ItemGroup>
+      <PluginFile Include="$(OutDir)$(AssemblyName).dll;$(OutDir)$(AssemblyName).pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(JotPluginsFolder)\$(AssemblyName)" ContinueOnError="WarnAndContinue" />
+  </Target>
+
+</Project>
+```
+
+If your plugin is in this repository's solution, use `<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" Private="false" ExcludeAssets="runtime" />`
+instead, as the sample does.
+
+The rules Jot follows to find a plugin:
+
+- The DLL is `<place>\plugins\Name\Name.dll`, and its name matches its folder's.
+- Jot creates one instance of every **public, non-abstract class** in it that implements `IJotPlugin`,
+  `IFileTypePlugin` or `IFileViewerPlugin` and has a **public parameterless constructor**. A DLL may hold several.
+- Every plugin has a `Name`, shown in Administration. Keep it stable between releases.
+- Each plugin DLL is loaded in its own context and finds its dependencies in its own folder, so two plugins can use
+  different versions of the same library.
+- A copy of `Jot.Plugins.dll` inside your plugin's folder is ignored. Jot's own is always used.
+- Anything that goes wrong while loading marks that plugin **Failed**, with the reason, and Jot carries on.
+
+Build with the folder named, restart Jot, allow the plugin, and check Administration. While you are working on a plugin
+Jot asks about it after each build, because the files changed.
+
+### Kind 1: an event plugin
+
+An event plugin implements `IJotPlugin`. Every hook has a default (do nothing), so you override only the ones you
+want. All hooks are `async` and take a `CancellationToken`.
+
+This plugin goes in a **folder's** `plugins` folder. It holds the notes made in that folder to a rule, that the title
+starts with a date, and tells the user when a note is added:
+
+```csharp
+using System.Text.RegularExpressions;
+using Jot.Plugins;
+
+namespace MeetingRules;
+
+public sealed class RulesPlugin : IJotPlugin
+{
+    private IJotHost? _host;
+
+    public string Name => "Meeting rules";
+
+    public ValueTask InitializeAsync(IJotHost host, CancellationToken ct)
+    {
+        _host = host;
+        return ValueTask.CompletedTask;
+    }
+
+    // A "before" hook: return null to let it happen, or a Veto with a reason the user will read.
+    public ValueTask<Veto?> NoteCreatingAsync(NoteCreatingArgs e, CancellationToken ct)
+    {
+        // Only notes made with New note are held to the rule, not imported files or other kinds of file.
+        var allowed = e.Source != NoteSource.Created || Regex.IsMatch(e.Title, @"^\d{4}-\d{2}-\d{2}\b");
+
+        return ValueTask.FromResult<Veto?>(allowed
+            ? null
+            : new Veto("Start the title with the date, like \"2026-03-14 Budget review\"."));
+    }
+
+    // An "after" hook: the note exists. Tell the log, and show the user a short message.
+    public ValueTask NoteCreatedAsync(NoteArgs e, CancellationToken ct)
+    {
+        _host?.Log.Info($"New meeting note: {e.RelativePath}");
+        _host?.Notify($"Meeting note added: {e.RelativePath}");
+        return ValueTask.CompletedTask;
+    }
+}
+```
+
+Build it into `<notes folder>\home-renovation\meetings\plugins`. A note made in the `meetings` folder with a title that
+doesn't start with a date is refused, and the user sees "Meeting rules: Start the title with the date, like
+"2026-03-14 Budget review"." A dated title goes through, with a message when the note is added. Notes made anywhere
+else aren't seen by the plugin at all.
+
+**The hooks**
+
+| Kind | Hooks |
+|---|---|
+| Start-up | `InitializeAsync(host, ct)`, once, right after the plugin is made. Keep it short: it has 5 seconds. |
+| Notifications | `JotStartedAsync`, `JotClosingAsync`, `ProjectOpenedAsync`, `ProjectClosedAsync`, `FolderOpenedAsync`, `NoteOpenedAsync`, `NoteClosedAsync` |
+| "Before" hooks, which can veto | `NoteCreatingAsync`, `NoteSavingAsync`, `NoteRenamingAsync`, `NoteMovingAsync`, `FolderCreatingAsync`, `ProjectCreatingAsync`, `ProjectRenamingAsync`. Return `null` to allow, or `new Veto("reason")`. |
+| "After" hooks | `NoteCreatedAsync`, `NoteUpdatedAsync`, `NoteRenamedAsync`, `NoteMovedAsync`, `FolderCreatedAsync`, `ProjectCreatedAsync`, `ProjectRenamedAsync` |
+
+A "note" here is any file of the project that you work with in Jot: a Markdown note, but also a picture, a PDF or a
+workbook. The arguments carry names and paths, never file content. Read the file yourself if you need the text.
+`NoteSavingAsync` is also raised for autosaves, so check `e.IsAutosave` if you only care about saves the user asked for.
+
+**What a hook hears depends on where the plugin is.** A hook is called only for events at or below the plugin's own
+place, so a folder plugin never hears about other folders, and a project plugin never hears about other projects. The
+exceptions are `JotStartedAsync` and `JotClosingAsync`, which every plugin hears.
+
+**The host.** `InitializeAsync` gives you an `IJotHost`:
+
+| Member | What it is |
+|---|---|
+| `NotesRoot`, `DataFolder`, `PluginFolder` | Your notes folder, Jot's settings folder, and your own plugin's folder (a good place for your configuration and state). |
+| `Scope`, `ScopePath` | Whether you are a root, project or folder plugin, and the folder you hear about. |
+| `JotVersion` | The version of Jot you are running in. |
+| `Log` | Writes to `plugins.log`, tagged with your name and place. `Info`, `Warning`, `Error`. Don't log the text of the user's notes. |
+| `Notify(message)` | Shows a short message in Jot. |
+| `RefreshProject()`, `RefreshFolder(path)` | Ask Jot to read the folder tree again after you changed files. |
+
+**Rules your plugin works under**
+
+- **You never run on the UI thread**, so file work in a hook can't freeze Jot's window. Don't use Avalonia types;
+  `IJotHost` members are safe to call from any thread.
+- **You do your own file work.** To make a file, write it. Jot raises nothing for what a plugin writes, so a plugin
+  isn't called back about its own changes. Call `RefreshFolder` so the change shows, as the sample plugin does when it
+  adds to its Activity note.
+- **A veto stops the action.** Plugins are asked one at a time, outermost first; the first veto wins, and the user sees
+  `Plugin name: your reason`, so write the reason for them. A "before" hook has 5 seconds. If it throws or times out
+  that counts as "no objection", so a broken plugin can't stop anyone working on their own notes.
+- **Notifications and "after" hooks are queued.** The user's action finishes first. Each plugin has its own queue, and
+  a slow plugin delays only itself. You see events in the order they happened, and each call's `CancellationToken`
+  is cancelled after 30 seconds.
+- **Exceptions are caught and logged**, and affect nobody else. A plugin whose `InitializeAsync` throws or runs out of
+  time is switched off until Jot restarts.
+
+The complete list of arguments and hooks is in [docs/plugins.md](docs/plugins.md#the-contract), and
+[`Jot.Plugins.Sample`](Jot.Plugins.Sample/ActivityPlugin.cs) is a longer example, including how it handles autosaves.
+
+### Kind 2: a file type plugin
+
+A file type plugin implements `IFileTypePlugin`. It adds one entry for each kind of file to the new-file menu. When the
+user picks one, Jot asks for a name, calls your plugin for **the bytes of a new, empty file**, then writes the file,
+puts it in the project and selects it. Your plugin never touches the user's folders.
+
+This plugin adds **CSV file** to the menu, in a file that starts with a header row:
+
+```csharp
+using System.Text;
+using Jot.Plugins;
+
+namespace CsvFiles;
+
+public sealed class CsvFilePlugin : IFileTypePlugin
+{
+    public string Name => "CSV files";
+
+    public IReadOnlyList<NewFileType> FileTypes { get; } = [new("csv", "CSV file", ".csv")];
+
+    // Return the bytes of a new file. Jot picks the name, writes the file and shows it.
+    public ValueTask<byte[]> CreateFileAsync(CreateFileArgs e, CancellationToken ct) =>
+        ValueTask.FromResult(Encoding.UTF8.GetBytes($"Item,Date,Notes{Environment.NewLine}"));
+}
+```
+
+Build it into the notes folder's `plugins` folder and the new-file button becomes a menu. The menu changes as you move
+around the project, since it lists the types offered in the open folder:
+
+![Choosing a file type from the new-file menu](docs/images/new-file-menu.png)
+
+Choosing a type opens a dialog headed "New CSV file" with the file name as it will be on disk. What the user typed is
+passed to you as `Title`:
+
+![Naming a new Excel workbook](docs/images/new-excel-workbook.png)
+
+- `NewFileType(Id, Name, Extension)`: `Id` tells your types apart and should stay stable. `Name` is shown in the menu and
+  the dialog. `Extension` has a dot and is added to the name.
+- `CreateFileArgs` says which type was chosen (`TypeId`), what the user typed (`Title`), and where the file is going
+  (`ProjectName`, `ProjectPath`, `FolderPath`, relative to the project).
+- `CreateFileAsync` has 5 seconds. If it throws or times out, no file is made and the user is told why. Your plugin
+  keeps offering its types.
+- Jot drops a type whose extension is blank, is `.md`, has more than one segment (`.tar.gz`), or has anything but
+  letters and digits after the dot, and logs it.
+- Making a file raises `NoteCreatingAsync` (with `Source` set to `NoteSource.FileType`) and `NoteCreatedAsync` for event
+  plugins, as any new file does.
+- A type is offered in the plugin's place and below. Two plugins offering the same extension are both listed, labelled
+  by plugin name.
+- A file type plugin makes files; it doesn't show them. Pair it with a viewer plugin, below, or Jot shows the file as
+  text if it is text.
+
+[`Jot.Plugins.Excel`](Jot.Plugins.Excel/ExcelFilePlugin.cs) is a real one: it builds the smallest valid empty workbook in
+memory.
+
+### Kind 3: a file viewer plugin
+
+A file viewer plugin implements `IFileViewerPlugin`. It shows files that Jot has no built-in way to show. Jot reads the
+file and hands your plugin its bytes, and your plugin returns **a web page** showing it.
+
+This plugin shows `.csv` files as a table:
+
+```csharp
+using System.Net;
+using System.Text;
+using Jot.Plugins;
+
+namespace CsvViewer;
+
+public sealed class CsvViewerPlugin : IFileViewerPlugin
+{
+    public string Name => "CSV viewer";
+
+    public IReadOnlyList<string> Extensions { get; } = [".csv"];
+
+    // Jot hands over the file's bytes and shows the HTML that comes back, with scripts off.
+    public ValueTask<string> ViewAsync(ViewFileArgs e, CancellationToken ct)
+    {
+        var rows = Encoding.UTF8.GetString(e.Content)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var html = new StringBuilder();
+        html.Append("""
+            <!DOCTYPE html><html><head><meta charset="utf-8"><style>
+            body { font-family: Segoe UI, sans-serif; margin: 24px; color: #222; }
+            table { border-collapse: collapse; }
+            th, td { border: 1px solid #ccc; padding: 6px 12px; text-align: left; }
+            th { background: #f2f2f2; }
+            </style></head><body>
+            """);
+        html.Append("<h2>").Append(WebUtility.HtmlEncode(e.FileName)).Append("</h2><table>");
+
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var tag = i == 0 ? "th" : "td";
+            html.Append("<tr>");
+            foreach (var cell in rows[i].Split(','))
+                html.Append('<').Append(tag).Append('>').Append(WebUtility.HtmlEncode(cell)).Append("</").Append(tag).Append('>');
+            html.Append("</tr>");
+        }
+
+        html.Append("</table></body></html>");
+        return ValueTask.FromResult(html.ToString());
+    }
+}
+```
+
+This reads plain comma-separated values with no quoted fields. Use a CSV library for real data. Put it in a `plugins`
+folder, and selecting a `.csv` file in that place shows the table. The Excel plugin does the same for workbooks:
+
+![A workbook, shown by a viewer plugin](docs/images/excel-viewer.png)
+
+- `Extensions` are the extensions you show, each with its dot (`".csv"`).
+- `ViewFileArgs` carries the file's `Extension` (lowercase), `FileName`, `Content` (its bytes), and the `ProjectName`,
+  `ProjectPath` and `FolderPath` it is in.
+- `ViewAsync` has 10 seconds and returns the HTML of a whole page, up to 16 MB. If it throws or times out the user sees
+  an error naming your plugin, in place of the file, and the failure goes to `plugins.log`.
+- **The page runs with scripts off.** Links go to the real browser, and a page that sends itself elsewhere is stopped.
+  So a viewer is plain HTML and CSS, with nothing it depends on fetching from elsewhere. Put what you need in the page
+  (a small picture can be a `data:` URL). For several views of one file, a row of `#section` links over sections with
+  the CSS `:target` rule works with scripts off, and that is how the Excel plugin shows a workbook's sheets.
+- **The page is shown on a white background**, as `.html` files are, so style it for that.
+- **Always HTML-encode what came from the file.** The page is shown with scripts off to keep a file's contents from
+  running, and you are the one who decides what goes in it.
+- A viewer can claim any extension except the ones Jot shows itself (`.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`, `.html`,
+  `.htm`). Anything else, including `.txt` and `.csv`, is shown by the viewer in its place instead of as text.
+- Two viewers for one extension in one place: the one nearest the file wins (a folder's over a project's over the notes
+  folder's).
+- Viewers are read-only. Jot still offers **Open** (in the program your computer uses for the file) and **Download**, which don't need your plugin.
+
+### One class, several kinds
+
+A class can implement more than one interface. Jot makes one instance and gives it one host. `Jot.Plugins.Excel` is
+both:
+
+```csharp
+public sealed class ExcelFilePlugin : IFileTypePlugin, IFileViewerPlugin
+{
+    private IJotHost? _host;
+
+    public string Name => "Excel";
+
+    // Called once, though the class is two kinds of plugin.
+    public ValueTask InitializeAsync(IJotHost host, CancellationToken ct) { _host = host; return ValueTask.CompletedTask; }
+
+    public IReadOnlyList<NewFileType> FileTypes { get; } = [new("workbook", "Excel workbook", ".xlsx")];
+    public ValueTask<byte[]> CreateFileAsync(CreateFileArgs e, CancellationToken ct) { /* ... */ }
+
+    public IReadOnlyList<string> Extensions { get; } = [".xlsx", ".xlsm"];
+    public ValueTask<string> ViewAsync(ViewFileArgs e, CancellationToken ct) { /* ... */ }
+}
+```
+
+Administration shows what a class does under its name: its hooks, its file types and its viewer extensions.
+
+### Dependencies
+
+Your plugin can use NuGet packages. Jot loads your DLL in its own context and looks for what it needs in your plugin's
+folder, so the libraries have to be in the folder, next to your DLL. Set `<EnableDynamicLoading>true</EnableDynamicLoading>`
+in the project so the build puts them in the output, then copy the whole output rather than just the DLL, but not
+`Jot.Plugins.dll`. [`Jot.Plugins.Excel.csproj`](Jot.Plugins.Excel/Jot.Plugins.Excel.csproj) does this for ClosedXML:
+
+```xml
+<Target Name="CopyToJotPlugins" AfterTargets="Build" Condition="'$(JotPluginsFolder)' != ''">
+  <ItemGroup>
+    <PluginFile Include="$(OutDir)**\*" Exclude="$(OutDir)Jot.Plugins.dll;$(OutDir)Jot.Plugins.pdb;$(OutDir)*.runtimeconfig*.json" />
+  </ItemGroup>
+  <Copy SourceFiles="@(PluginFile)" DestinationFiles="@(PluginFile->'$(JotPluginsFolder)\$(AssemblyName)\%(RecursiveDir)%(Filename)%(Extension)')" ContinueOnError="WarnAndContinue" />
+</Target>
+```
+
+### Versions
+
+`Jot.Plugins` has a version, and its **major** number is the contract version (it is 1 now). A plugin built against a
+newer major than your Jot is **Refused**. A plugin built against the same major always loads: within a major the
+contract only grows, and new hooks arrive as default methods, so an old plugin keeps working and just never overrides
+them.
+
+### Good plugin manners
+
+- Keep your own configuration and state in `host.PluginFolder`, not in the user's notes.
+- Don't read or write outside what your plugin needs. You have the user's full access, so the user is trusting you with
+  all of it.
+- Return quickly from "before" hooks, and respect the `CancellationToken`.
+- Use `host.Log` for anything worth knowing, and keep the text of the user's notes out of it. The log sits in the notes
+  folder.
+- Ship your plugin as a folder, with a note of which place it expects.
+
+The full design, with the reasons for each decision, is in [docs/plugins.md](docs/plugins.md).
+
+---
+
+## The repository
+
+| Folder | What it is |
+|---|---|
+| `Jot.App` | The Avalonia application: windows, screens and view models. |
+| `Jot.Services` | Everything that isn't screen: projects and files, settings, the plugin runtime, logging. |
+| `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
+| `Jot.Plugins.Sample` | An example event plugin. |
+| `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
+| `NRS.Mvvm`, `NRS.Validation` | Small shared libraries the app uses. |
+| `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
+
+Build everything with `dotnet build Jot.sln`.
