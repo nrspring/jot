@@ -4,9 +4,19 @@
         xmlns:ctxt="clr-namespace:ColorTextBlock.Avalonia;assembly=ColorTextBlock.Avalonia">
 	<!-- How a formatted note looks: Jot's colours over Markdown.Avalonia's own element classes. -->
 
+	<!-- Selected text. -->
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock">
+		<Setter Property="SelectionBrush" Value="#80F2B134" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer SelectableTextBlock">
+		<Setter Property="SelectionBrush" Value="#80F2B134" />
+	</Style>
+	<!-- The size is set on the viewer and inherited, not on each paragraph: a size set on the paragraph itself makes the viewer leave the first and last words of a paragraph out of a selection. -->
+	<Style Selector=":is(Control).Markdown_Avalonia_MarkdownViewer">
+		<Setter Property="TextElement.FontSize" Value="14" />
+	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock">
 		<!-- No LineHeight here: a picture sits in a line of text and would be squashed to the line's height. -->
-		<Setter Property="FontSize" Value="14" />
 		<Setter Property="Margin" Value="0,6" />
 		<Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
 	</Style>
@@ -51,6 +61,9 @@
 		<Setter Property="CornerRadius" Value="8" />
 		<Setter Property="Padding" Value="8" />
 		<Setter Property="Margin" Value="0,8" />
+	</Style>
+	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.CodeBlock.selected">
+		<Setter Property="Background" Value="#40F2B134" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer TextBlock.CodeBlock">
 		<Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />

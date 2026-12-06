@@ -54,6 +54,8 @@ public partial class ProjectView : UserControl
         }, RoutingStrategies.Tunnel);
 
         SetUpTreeDragging();
+        NoteViewer.ContextRequested += OnNoteContextRequested;
+        SetUpNoteSelection();
         DownloadButton.Click += OnDownloadClick;
         SheetGrid.LoadingRow += OnSheetRowLoading;
         SetUpHtmlView();
@@ -163,6 +165,22 @@ public partial class ProjectView : UserControl
         FileTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ClearDropHighlight());
         FileTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
         FileTree.ContextRequested += OnTreeContextRequested;
+    }
+
+    /// <summary>Right-clicking the formatted note offers to copy the text selected in it.</summary>
+    private void OnNoteContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        var copy = new MenuItem { Header = "Copy", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
+        copy.Click += async (_, _) => await CopyNoteSelectionAsync();
+
+        var all = new MenuItem { Header = "Select all", InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
+        all.Click += (_, _) => SelectAllInNote();
+
+        var menu = new ContextMenu();
+        menu.Items.Add(copy);
+        menu.Items.Add(all);
+        menu.Open(NoteViewer);
+        e.Handled = true;
     }
 
     /// <summary>Right-clicking a file or folder in the list offers to copy where it is on this PC.</summary>

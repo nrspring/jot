@@ -289,7 +289,8 @@
 							</Grid>
 						</Border>
 
-						<Grid Grid.Row="3">
+						<!-- The space around the note takes the mouse too, so a selection can start in the margin. -->
+						<Grid Grid.Row="3" Background="Transparent">
 							<!-- A Markdown note, formatted. -->
 							<md:MarkdownScrollViewer x:Name="NoteViewer" IsVisible="{Binding IsRenderedView}"
 													 Markdown="{Binding RenderedText}"
