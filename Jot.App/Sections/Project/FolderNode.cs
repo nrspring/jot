@@ -12,12 +12,16 @@ public partial class FolderNode : ObservableObject
 {
     private readonly IProjectContentService _content;
     private readonly string _projectPath;
+    private readonly Action<string>? _reportError;
     private bool _loaded;
 
-    public FolderNode(IProjectContentService content, string projectPath, string name, string fileName, string relativePath, bool isFolder, bool hasChildren, bool isPlaceholder = false)
+    /// <param name="reportError">Told why a folder couldn't be read, so the user isn't left looking at a folder that seems empty.</param>
+    public FolderNode(IProjectContentService content, string projectPath, string name, string fileName, string relativePath, bool isFolder, bool hasChildren,
+        bool isPlaceholder = false, Action<string>? reportError = null)
     {
         _content = content;
         _projectPath = projectPath;
+        _reportError = reportError;
         Name = name;
         FolderName = fileName;
         RelativePath = relativePath;
@@ -59,7 +63,7 @@ public partial class FolderNode : ObservableObject
     }
 
     private FolderNode Create(ProjectEntry entry) =>
-        new(_content, _projectPath, entry.DisplayName, entry.Name, entry.RelativePath, entry.IsFolder, entry.HasChildren);
+        new(_content, _projectPath, entry.DisplayName, entry.Name, entry.RelativePath, entry.IsFolder, entry.HasChildren, reportError: _reportError);
 
     /// <summary>
     /// Adds something that has just been made, in its place: folders first, then by name. If this folder's contents
@@ -92,7 +96,11 @@ public partial class FolderNode : ObservableObject
 
         _loaded = true;
         Children.Clear();
-        foreach (var entry in _content.List(_projectPath, RelativePath).Entries)
+        var listing = _content.List(_projectPath, RelativePath);
+        foreach (var entry in listing.Entries)
             Children.Add(Create(entry));
+
+        if (listing.Error is not null)
+            _reportError?.Invoke(listing.Error);
     }
 }

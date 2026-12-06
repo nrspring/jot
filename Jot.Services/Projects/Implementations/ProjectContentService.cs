@@ -202,7 +202,74 @@ public class ProjectContentService : IProjectContentService
             return new FileCopyResult(false, $"Jot couldn't read \"{name}\": {ex.Message}");
         }
 
+        // A note's pictures are in the folder beside it, named after it, and its links lead there: bring them along.
+        var assetsSource = Path.Combine(Path.GetDirectoryName(sourcePath) ?? string.Empty, Path.GetFileNameWithoutExtension(name) + AssetsFolderSuffix);
+        if (FileKinds.Of(name) == FileKind.Note && Directory.Exists(assetsSource) && !IsLink(new DirectoryInfo(assetsSource)))
+            return ImportNoteWithPictures(sourcePath, assetsSource, targetFolder);
+
         return CopyWithoutReplacing(sourcePath, targetFolder, makeFolder: false);
+    }
+
+    /// <summary>
+    /// Copies a note and its pictures folder. Both keep their names, since the note's links name the folder: if either name
+    /// is taken the note isn't added, rather than added with pictures it can't find. A copy that fails part-way is removed.
+    /// </summary>
+    private static FileCopyResult ImportNoteWithPictures(string notePath, string assetsSource, string targetFolder)
+    {
+        var name = Path.GetFileName(notePath);
+        var noteTarget = Path.Combine(targetFolder, name);
+        var assetsTarget = Path.Combine(targetFolder, Path.GetFileName(assetsSource));
+        if (File.Exists(noteTarget) || Directory.Exists(noteTarget) || File.Exists(assetsTarget) || Directory.Exists(assetsTarget))
+            return new FileCopyResult(false, $"There is already a note named \"{name}\" (or its pictures folder) in that folder. Under another name its pictures wouldn't show, so it wasn't added.");
+
+        var madeNote = false;
+        var madeAssets = false;
+        try
+        {
+            using (var source = new FileStream(notePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var copy = new FileStream(noteTarget, FileMode.CreateNew, FileAccess.Write))
+            {
+                madeNote = true;
+                source.CopyTo(copy);
+            }
+
+            Directory.CreateDirectory(assetsTarget);
+            madeAssets = true;
+            CopyFolder(new DirectoryInfo(assetsSource), assetsTarget);
+            return new FileCopyResult(true, null, noteTarget);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Only what was made here is removed: both names were free before the copy started.
+            if (madeNote)
+                TryDelete(noteTarget);
+            if (madeAssets)
+                TryRemoveFolder(assetsTarget);
+
+            return new FileCopyResult(false, $"Jot couldn't add \"{name}\" and its pictures: {ex.Message}");
+        }
+    }
+
+    /// <summary>Copies a folder's files and subfolders. Links are left out, as everywhere else.</summary>
+    private static void CopyFolder(DirectoryInfo source, string destination)
+    {
+        foreach (var item in source.EnumerateFileSystemInfos())
+        {
+            if (IsLink(item))
+                continue;
+
+            var target = Path.Combine(destination, item.Name);
+            if (item is DirectoryInfo folder)
+            {
+                Directory.CreateDirectory(target);
+                CopyFolder(folder, target);
+                continue;
+            }
+
+            using var input = new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write);
+            input.CopyTo(output);
+        }
     }
 
     /// <summary>
@@ -496,10 +563,28 @@ public class ProjectContentService : IProjectContentService
 
             return OperationResult.Success();
         }
+        catch (Exception ex) when (IsInUse(ex, isFolder))
+        {
+            return OperationResult.Refused(isFolder
+                ? $"Jot couldn't move \"{item.Name}\": something in it is open in another program. Close it there and try again."
+                : $"\"{item.Name}\" is open in another program, so it can't be moved. Close it there and try again.");
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return OperationResult.Refused($"Jot couldn't move \"{item.Name}\": {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// True when a file couldn't be moved because a program has it open: Windows reports a sharing or lock violation. For a
+    /// folder, a file open inside it shows up as access being denied.
+    /// </summary>
+    private static bool IsInUse(Exception ex, bool isFolder)
+    {
+        const int accessDenied = 5, sharingViolation = 32, lockViolation = 33;
+        var code = ex.HResult & 0xFFFF;
+        return ex is IOException && (code is sharingViolation or lockViolation || (isFolder && code == accessDenied))
+               || ex is UnauthorizedAccessException && isFolder;
     }
 
     public IReadOnlyList<ProjectEntry> FindUnregisteredFolders(string projectPath)

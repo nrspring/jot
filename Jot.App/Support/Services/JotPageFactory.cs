@@ -36,7 +36,7 @@ public class JotPageFactory(
             }
         });
 
-        // Reached only by choosing a project on the Projects page, so it can't be clicked in the menu.
+        // First reached by choosing a project on the Projects page; until then it can't be clicked in the menu.
         _pageViewModelFactories.Add(new PageFactoryItemGenerator
         {
             Title = "Project",

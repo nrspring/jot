@@ -121,9 +121,14 @@
 			</Button>
 		</Grid>
 		<Border Classes="Banner negative" IsVisible="{Binding PageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-			<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+			<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
 				<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
 				<TextBlock Grid.Column="1" Text="{Binding PageError}" TextWrapping="Wrap" />
+				<Button Grid.Column="2" Classes="ghost" Padding="4" VerticalAlignment="Top" Margin="0,-2,-6,0"
+						ToolTip.Tip="Dismiss"
+						Command="{Binding DismissPageErrorCommand}">
+					<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="12" Height="12" />
+				</Button>
 			</Grid>
 		</Border>
 		</StackPanel>
@@ -332,8 +337,9 @@
 									</Grid>
 								</Border>
 							</Grid>
-							<!-- A web page, in the system's browser engine with scripts off. Which file it shows is set from the code behind. -->
-								<web:NativeWebView x:Name="HtmlView" IsVisible="{Binding IsHtmlVisible}" />
+							<!-- A web page, in the system's browser engine with scripts off. Which file it shows is set from the code behind.
+								     White behind it, as in a browser: a page that sets no background of its own is written for one. -->
+								<web:NativeWebView x:Name="HtmlView" IsVisible="{Binding IsHtmlVisible}" Background="White" />
 								<TextBlock IsVisible="{Binding IsLoadingMedia}" Classes="Body" Text="Opening…"
 									   HorizontalAlignment="Center" VerticalAlignment="Center" />
 

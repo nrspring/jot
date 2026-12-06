@@ -124,7 +124,7 @@ public partial class MainWindowViewModel(
     [RelayCommand]
     public async Task HandleMenuItemClicked(string pageName)
     {
-        // The Project item only marks where the user is; projects are opened from the Projects page.
+        // The Project item can't be clicked until a project has been opened from the Projects page.
         if (PageCatalog.FirstOrDefault(x => x.Name == pageName) is { IsNavigable: false })
             return;
 
@@ -167,13 +167,19 @@ public partial class MainWindowViewModel(
         await LoadPage(SectionConstants.PROJECT);
     }
 
-    /// <summary>Remembers the open project and shows its name under the Project item in the menu.</summary>
+    /// <summary>
+    /// Remembers the open project and shows its name under the Project item in the menu. While there is one, the item
+    /// leads back to it as it was left: the page is kept until another project is opened.
+    /// </summary>
     private void ShowSelectedProject(ProjectInfo? project)
     {
         projectSelection.Current = project;
 
         if (PageCatalog.FirstOrDefault(x => x.Name == SectionConstants.PROJECT) is { } item)
+        {
             item.SubLabel = project?.Name;
+            item.IsNavigable = project is not null;
+        }
     }
 
     /// <summary>Opens a page for a page that asked to, then hands the page the message it wanted delivered once it is showing.</summary>

@@ -89,7 +89,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             }
             else
             {
-                PageError = result.Reason;
+                ShowToast(result.Reason ?? "Jot couldn't rename the project.");
                 CancelRename();
             }
 
@@ -177,11 +177,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var result = content.SaveImage(Project.Path, path, png);
         if (!result.Succeeded)
         {
-            PageError = result.Reason;
+            ShowToast(result.Reason ?? "Jot couldn't save the picture.");
             return null;
         }
 
-        PageError = null;
         return $"![image]({result.RelativeLink})";
     }
 
@@ -200,7 +199,29 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [RelayCommand]
     public void OpenLink(object? target)
     {
-        if (!Uri.TryCreate(target?.ToString(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
+        var text = target?.ToString();
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        // A link to another file beside the note ("other.md", "../plans/quote.pdf") opens that file here.
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
+        {
+            if (DocumentPath is not null && !text.StartsWith('#'))
+            {
+                var withoutPlace = text.Split('#', 2)[0].Split('?', 2)[0];
+                OpenProjectFile(Path.GetFullPath(Path.Combine(DocumentFolderPath, Uri.UnescapeDataString(withoutPlace))));
+            }
+
+            return;
+        }
+
+        if (uri.IsFile)
+        {
+            OpenProjectFile(uri.LocalPath);
+            return;
+        }
+
+        if (uri.Scheme is not ("http" or "https" or "mailto"))
             return;
 
         try
@@ -209,8 +230,35 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            PageError = $"Jot couldn't open that link: {ex.Message}";
+            ShowToast($"Jot couldn't open that link: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Opens a file of this project that a link in a note or page leads to, as if it had been chosen in the list. A link
+    /// that leads out of the project, or to nothing, is explained rather than followed.
+    /// </summary>
+    public void OpenProjectFile(string fullPath)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Project.Path));
+        var name = Path.GetFileName(fullPath);
+        if (!fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            ShowToast($"That link leads to \"{name}\", outside this project, so Jot doesn't open it.");
+            return;
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            ShowToast($"That link leads to \"{name}\", which isn't there.");
+            return;
+        }
+
+        var relative = Path.GetRelativePath(root, fullPath);
+        if (FindNode(relative) is { } node)
+            SelectedNode = node;
+        else
+            ShowToast($"\"{name}\" isn't one of the files Jot lists, so it can't be opened here.");
     }
 
     /// <summary>Why the document can't be shown, when it can't.</summary>
@@ -377,6 +425,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string? pageError;
 
+    [RelayCommand]
+    public void DismissPageError() => PageError = null;
+
     #region Toast
 
     /// <summary>How long a toast stays up before it goes by itself.</summary>
@@ -434,7 +485,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         CurrentPath = FolderOf(value);
         if (value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase))
+        {
+            // A message about something done earlier doesn't belong over the next document.
+            PageError = null;
             OpenDocument(value.RelativePath, value.Name);
+        }
     }
 
     /// <summary>The folder a node is, or the folder a file is in.</summary>
@@ -444,7 +499,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private void BuildTree()
     {
         var hasChildren = content.List(Project.Path, string.Empty).Entries.Count > 0;
-        _root = new FolderNode(content, Project.Path, Project.Name, Path.GetFileName(Project.Path), string.Empty, true, hasChildren) { IsExpanded = true };
+        _root = new FolderNode(content, Project.Path, Project.Name, Path.GetFileName(Project.Path), string.Empty, true, hasChildren, reportError: ShowToast) { IsExpanded = true };
         _selecting = true;
         // The page is already the project, so the tree starts at what is inside it. The root node stays as the hidden parent that holds them.
         _root.LoadChildren();
@@ -469,7 +524,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var file = content.ReadFile(Project.Path, relativePath);
 
         _savedText = file.Text ?? string.Empty;
-        _fileWriteUtc = file.LastWriteUtc;
+        _fileWriteUtc = file.Error is null ? file.LastWriteUtc : SafeLastWriteUtc(Path.Combine(Project.Path, relativePath));
         DocumentPath = relativePath;
         DocumentTitle = title;
         DocumentText = _savedText;
@@ -680,7 +735,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var full = Path.Combine(Project.Path, path);
         if (!File.Exists(full))
         {
-            PageError = "This file no longer exists. Refresh to see what is there now.";
+            ShowToast("This file no longer exists. Refresh to see what is there now.");
             return;
         }
 
@@ -689,12 +744,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             if (!TryStartExcel(full))
                 Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
 
-            PageError = null;
             DownloadNotice = "Opened for editing. Changes show here when you come back.";
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
-            PageError = $"Jot couldn't open the workbook: {ex.Message}";
+            ShowToast($"Jot couldn't open the workbook: {ex.Message}");
         }
     }
 
@@ -708,19 +762,18 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var full = Path.Combine(Project.Path, path);
         if (!File.Exists(full))
         {
-            PageError = "This file no longer exists. Refresh to see what is there now.";
+            ShowToast("This file no longer exists. Refresh to see what is there now.");
             return;
         }
 
         try
         {
             Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
-            PageError = null;
             DownloadNotice = "Opened in your browser.";
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
-            PageError = $"Jot couldn't open the page: {ex.Message}";
+            ShowToast($"Jot couldn't open the page: {ex.Message}");
         }
     }
 
@@ -755,20 +808,51 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
     /// <summary>
-    /// Reads the open picture, PDF or workbook again if something else has changed the file, as happens after editing it in
-    /// Excel. Called when the window is brought back to the front.
+    /// Reads the open document again if something else has changed the file: a workbook saved in Excel, or a note synced
+    /// from another computer. Called when the window is brought back to the front. Unsaved edits are never thrown away:
+    /// saving them reports the clash instead.
     /// </summary>
     public void ReloadIfChangedOnDisk()
     {
-        if (DocumentPath is not { } path || !(IsMedia || IsSpreadsheet || IsHtml) || IsLoadingMedia)
+        if (DocumentPath is not { } path || IsLoadingMedia || IsDirty)
             return;
 
         var full = Path.Combine(Project.Path, path);
-        if (!File.Exists(full) || File.GetLastWriteTimeUtc(full) == _mediaWriteUtc)
+        if (!File.Exists(full) || !HasChangedOnDisk(full))
             return;
 
         _preferredSheet = SelectedSheet?.Name;
         OpenDocument(path, DocumentTitle);
+
+        // A note is listed by its first heading, which the change may have altered.
+        if (IsMarkdownDocument)
+            UpdateTitleFromFile(path);
+    }
+
+    private static DateTime SafeLastWriteUtc(string fullPath)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(fullPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
+
+    /// <summary>True when the open document's file has been changed since Jot read or last saved it.</summary>
+    private bool HasChangedOnDisk(string fullPath)
+    {
+        var known = IsMedia || IsSpreadsheet || IsHtml ? _mediaWriteUtc : _fileWriteUtc;
+        try
+        {
+            return File.GetLastWriteTimeUtc(fullPath) != known;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Copies the open picture, PDF or workbook into a folder, such as Downloads, and says where it went.</summary>
@@ -781,11 +865,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (!result.Succeeded)
         {
             DownloadNotice = null;
-            PageError = result.Reason;
+            ShowToast(result.Reason ?? "Jot couldn't save a copy.");
             return;
         }
 
-        PageError = null;
         DownloadNotice = $"Saved to {folderName} as {Path.GetFileName(result.SavedPath)}";
     }
 
@@ -861,14 +944,29 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             _selecting = false;
         }
 
-        // The document is read again either way: it may have been changed, or removed, meanwhile.
         if (DocumentPath is null)
             return;
 
-        if (File.Exists(Path.Combine(Project.Path, DocumentPath)))
-            OpenDocument(DocumentPath, FindNode(DocumentPath, expand: false)?.Name ?? Path.GetFileName(DocumentPath));
-        else
+        var full = Path.Combine(Project.Path, DocumentPath);
+        if (!File.Exists(full))
+        {
             CloseDocument();
+            return;
+        }
+
+        // Read the document again only if it changed meanwhile, or is a page whose place on disk changed (the browser view
+        // reads it from there). Otherwise what is on screen stays as it is: the same sheet, the same pages, the same place.
+        var name = FindNode(DocumentPath, expand: false)?.Name ?? Path.GetFileName(DocumentPath);
+        if (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase)))
+        {
+            _preferredSheet = SelectedSheet?.Name;
+            OpenDocument(DocumentPath, name);
+            return;
+        }
+
+        DocumentTitle = name;
+        UpdateDocumentLocation();
+        RaiseViewState();
     }
 
     private void CloseDocument()
@@ -1113,7 +1211,12 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var targetFolder = target is null ? string.Empty : FolderOf(target);
         var added = new List<string>();
         var problems = new List<string>();
-        foreach (var path in paths)
+
+        // A note's pictures folder dragged in with the note comes along with it anyway, so it isn't refused as a folder.
+        var notes = paths.Where(x => x.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase))
+            .Select(x => Path.Combine(Path.GetDirectoryName(x) ?? string.Empty, Path.GetFileNameWithoutExtension(x) + ProjectContentService.AssetsFolderSuffix))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths.Where(x => !notes.Contains(Path.TrimEndingDirectorySeparator(x))))
         {
             var result = content.Import(Project.Path, targetFolder, path);
             if (result.Succeeded && result.SavedPath is not null)
