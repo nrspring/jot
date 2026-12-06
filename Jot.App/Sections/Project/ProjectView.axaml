@@ -5,6 +5,7 @@
              xmlns:styles="using:Jot.App.Support.Styles"
              xmlns:project="using:Jot.App.Sections.Project"
              xmlns:ae="using:AvaloniaEdit"
+             xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView"
              xmlns:md="clr-namespace:Markdown.Avalonia;assembly=Markdown.Avalonia"
              mc:Ignorable="d"
              d:DesignWidth="1400"
@@ -202,7 +203,7 @@
 								</Button>
 							</StackPanel>
 
-								<!-- A picture, PDF or workbook can't be edited here. It can be copied to Downloads, and a workbook opened in Excel. -->
+								<!-- A picture, PDF, workbook or page can't be edited here. It can be copied to Downloads; a workbook opened in Excel, a page in the browser. -->
 								<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
 											IsVisible="{Binding CanDownload}">
 									<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding DownloadNotice}" />
@@ -214,8 +215,16 @@
 												<TextBlock Text="Open in Excel" />
 											</StackPanel>
 										</Button>
-										<Button x:Name="DownloadButton" Padding="12,7"
-												Classes.accent="{Binding !IsSpreadsheet}" Classes.subtle="{Binding IsSpreadsheet}"
+										<Button Classes="accent" Padding="12,7" IsVisible="{Binding IsHtml}"
+													ToolTip.Tip="Open this page in your browser, with its scripts and links working"
+													Command="{Binding OpenInBrowserCommand}">
+												<StackPanel Orientation="Horizontal" Spacing="8">
+													<PathIcon Data="{x:Static styles:JotIcons.Globe}" />
+													<TextBlock Text="Open in browser" />
+												</StackPanel>
+											</Button>
+											<Button x:Name="DownloadButton" Padding="12,7"
+												Classes.accent="{Binding IsMedia}" Classes.subtle="{Binding !IsMedia}"
 											ToolTip.Tip="Save a copy in your Downloads folder">
 										<StackPanel Orientation="Horizontal" Spacing="8">
 											<PathIcon Data="{x:Static styles:JotIcons.Download}" />
@@ -323,7 +332,9 @@
 									</Grid>
 								</Border>
 							</Grid>
-							<TextBlock IsVisible="{Binding IsLoadingMedia}" Classes="Body" Text="Opening…"
+							<!-- A web page, in the system's browser engine with scripts off. Which file it shows is set from the code behind. -->
+								<web:NativeWebView x:Name="HtmlView" IsVisible="{Binding IsHtmlVisible}" />
+								<TextBlock IsVisible="{Binding IsLoadingMedia}" Classes="Body" Text="Opening…"
 									   HorizontalAlignment="Center" VerticalAlignment="Center" />
 
 							<!-- Editing. -->
@@ -467,16 +478,25 @@
 		</Border>
 	</Border>
 		<!-- A toast: something that went wrong in passing, over the bottom corner for a few seconds. -->
-		<Border x:Name="Toast"
+		<Border x:Name="Toast" Classes.beside-page="{Binding IsHtmlVisible}"
 				IsVisible="{Binding ToastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
 				ZIndex="8"
 				Background="#17181B"
 				CornerRadius="10"
 				BoxShadow="0 12 32 0 #80000000"
-				MaxWidth="460"
 				Margin="32"
-				HorizontalAlignment="Right"
 				VerticalAlignment="Bottom">
+			<!-- A web page is a window of its own that covers anything drawn over it, so with one open the toast goes under the file list instead. -->
+			<Border.Styles>
+				<Style Selector="Border#Toast">
+					<Setter Property="HorizontalAlignment" Value="Right" />
+					<Setter Property="MaxWidth" Value="460" />
+				</Style>
+				<Style Selector="Border#Toast.beside-page">
+					<Setter Property="HorizontalAlignment" Value="Left" />
+					<Setter Property="MaxWidth" Value="276" />
+				</Style>
+			</Border.Styles>
 			<Border Classes="Banner negative">
 				<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
 					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />

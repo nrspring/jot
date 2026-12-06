@@ -16,7 +16,10 @@ public enum FileKind
     Pdf,
 
     /// <summary>An Excel workbook (.xlsx or .xlsm): shown as a grid, edited in Excel.</summary>
-    Spreadsheet
+    Spreadsheet,
+
+    /// <summary>A web page (.html or .htm): shown in a browser view with scripts switched off, opened in the browser to use.</summary>
+    Html
 }
 
 public static class FileKinds
@@ -28,6 +31,7 @@ public static class FileKinds
         ".png" or ".jpg" or ".jpeg" => FileKind.Image,
         ".pdf" => FileKind.Pdf,
         ".xlsx" or ".xlsm" => FileKind.Spreadsheet,
+        ".html" or ".htm" => FileKind.Html,
         _ => FileKind.Text
     };
 }

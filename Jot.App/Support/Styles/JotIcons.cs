@@ -42,6 +42,10 @@ public static class JotIcons
     public static readonly Geometry Table = Geometry.Parse(
         "M5,4H19A2,2 0 0,1 21,6V18A2,2 0 0,1 19,20H5A2,2 0 0,1 3,18V6A2,2 0 0,1 5,4M5,8V12H11V8H5M13,8V12H19V8H13M5,14V18H11V14H5M13,14V18H19V14H13Z");
 
+    /// <summary>A ring with a cross through it.</summary>
+    public static readonly Geometry Globe = Geometry.Parse(
+        "M12,2A10,10 0 1,0 12,22A10,10 0 1,0 12,2M12,4A8,8 0 1,1 12,20A8,8 0 1,1 12,4Z M4,11H20V13H4Z M11,4H13V20H11Z");
+
     public static readonly Geometry Save = Geometry.Parse(
         "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z");
 

@@ -261,10 +261,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
-    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet;
+    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml;
 
     /// <summary>The Download button. A file that couldn't be drawn can still be copied out and tried elsewhere.</summary>
-    public bool CanDownload => IsMedia || IsSpreadsheet;
+    public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml;
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
@@ -281,7 +281,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(CanDownload) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload) })
             OnPropertyChanged(property);
     }
 
@@ -460,7 +460,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         _autosave?.Stop();
         ClearMedia();
 
-        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet)
+        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
         {
             OpenMedia(relativePath, title);
             return;
@@ -510,6 +510,26 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>The workbook is ready to be drawn.</summary>
     public bool IsSheetView => IsSpreadsheet && DocumentError is null && !IsLoadingMedia;
 
+    /// <summary>A web page: shown in a browser view, never edited here.</summary>
+    public bool IsHtml => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Html;
+
+    /// <summary>The page is ready to be shown.</summary>
+    public bool IsHtmlView => IsHtml && DocumentError is null;
+
+    /// <summary>
+    /// The page is on screen. The browser view is a window of its own that sits on top of anything Jot draws over it, so
+    /// while a dialog is open the page steps out of the way.
+    /// </summary>
+    public bool IsHtmlVisible => IsHtmlView && !IsNewItemVisible && !IsReviewVisible;
+
+    /// <summary>The full path of the page to show, or null when none is open. The browser view reads the file from here, so the pictures and styles beside it load.</summary>
+    [ObservableProperty]
+    private string? htmlFilePath;
+
+    /// <summary>Counted up each time a page is opened, so the same page opened again is shown again.</summary>
+    [ObservableProperty]
+    private int htmlVersion;
+
     /// <summary>The sheets of the open workbook, as tabs.</summary>
     [ObservableProperty]
     private IReadOnlyList<SheetData> sheets = [];
@@ -535,6 +555,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         _mediaVersion++;
         Sheets = [];
         SelectedSheet = null;
+        HtmlFilePath = null;
         IsLoadingMedia = false;
         DownloadNotice = null;
         foreach (var page in MediaPages)
@@ -557,7 +578,25 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         DocumentError = null;
         UpdateDocumentLocation();
 
-        _mediaWriteUtc = File.GetLastWriteTimeUtc(Path.Combine(Project.Path, relativePath));
+        var fullPath = Path.Combine(Project.Path, relativePath);
+        _mediaWriteUtc = File.GetLastWriteTimeUtc(fullPath);
+
+        // A page is read by the browser view itself, from where it is, so it isn't loaded here.
+        if (FileKinds.Of(relativePath) == FileKind.Html)
+        {
+            if (!File.Exists(fullPath))
+                DocumentError = "This file no longer exists. Refresh to see what is there now.";
+
+            RaiseViewState();
+            if (DocumentError is null)
+            {
+                HtmlFilePath = fullPath;
+                HtmlVersion++;
+            }
+
+            return;
+        }
+
         var bytes = content.ReadBytes(Project.Path, relativePath);
         if (bytes.Data is null)
         {
@@ -659,6 +698,32 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
     }
 
+    /// <summary>Opens the page in the system's browser, to use it as a page: with its scripts, and links that can be followed.</summary>
+    [RelayCommand]
+    public void OpenInBrowser()
+    {
+        if (DocumentPath is not { } path || !IsHtml)
+            return;
+
+        var full = Path.Combine(Project.Path, path);
+        if (!File.Exists(full))
+        {
+            PageError = "This file no longer exists. Refresh to see what is there now.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+            PageError = null;
+            DownloadNotice = "Opened in your browser.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            PageError = $"Jot couldn't open the page: {ex.Message}";
+        }
+    }
+
     /// <summary>Starts Excel itself, if it is installed, so it is Excel that opens the file and not some other program. False if it isn't.</summary>
     private static bool TryStartExcel(string file)
     {
@@ -695,7 +760,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// </summary>
     public void ReloadIfChangedOnDisk()
     {
-        if (DocumentPath is not { } path || !(IsMedia || IsSpreadsheet) || IsLoadingMedia)
+        if (DocumentPath is not { } path || !(IsMedia || IsSpreadsheet || IsHtml) || IsLoadingMedia)
             return;
 
         var full = Path.Combine(Project.Path, path);
@@ -836,6 +901,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private int _reviewDone;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
     private bool isReviewVisible;
 
     /// <summary>The folder's current name.</summary>
@@ -1080,6 +1146,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private NewItemKind _newItemKind;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
     private bool isNewItemVisible;
 
     [ObservableProperty]

@@ -188,7 +188,7 @@ public class ProjectContentService : IProjectContentService
             return new FileCopyResult(false, $"\"{name}\" couldn't be found.");
 
         if (!IsImportable(name))
-            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs, Excel workbooks (.xlsx) and PNG or JPG pictures.");
+            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs, Excel workbooks (.xlsx), web pages (.html) and PNG or JPG pictures.");
 
         try
         {

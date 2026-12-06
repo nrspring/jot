@@ -44,6 +44,7 @@ public partial class ProjectView : UserControl
         SetUpTreeDragging();
         DownloadButton.Click += OnDownloadClick;
         SheetGrid.LoadingRow += OnSheetRowLoading;
+        SetUpHtmlView();
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -478,6 +479,9 @@ public partial class ProjectView : UserControl
 
         else if (e.PropertyName == nameof(ProjectViewModel.SelectedSheet))
             BuildSheetGrid();
+
+        else if (e.PropertyName is nameof(ProjectViewModel.HtmlFilePath) or nameof(ProjectViewModel.HtmlVersion))
+            ShowHtml();
     }
 
     // Posted, because the box only becomes focusable once it has been shown.

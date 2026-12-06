@@ -21,6 +21,8 @@
 		<!-- Avalonia already draws through Skia; this is an explicit reference to the version it resolves, used to turn
 		     photos the way their camera flagged them (Avalonia ignores that flag). -->
 		<PackageReference Include="SkiaSharp" Version="3.119.4" />
+		<!-- A browser engine for HTML files: WebView2 on Windows, WebKit on macOS and Linux. -->
+		<PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
 	</ItemGroup>
 
 	<ItemGroup>
