@@ -52,7 +52,8 @@ public partial class AdministrationViewModel(
         return catalog.Plugins
             .Select(info => new PluginRow(
                 info,
-                problems.FirstOrDefault(p => string.Equals(p.FolderPath, info.FolderPath, StringComparison.OrdinalIgnoreCase)),
+                // A DLL can hold several plugins, which share its folder, so the name tells them apart.
+                problems.FirstOrDefault(p => string.Equals(p.FolderPath, info.FolderPath, StringComparison.OrdinalIgnoreCase) && p.PluginName == info.Name),
                 catalog.NotesFolderAtLoad))
             .ToList();
     }

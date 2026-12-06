@@ -192,6 +192,33 @@ public partial class ProjectView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>
+    /// The new-file button. With plugins offering kinds of file in the open folder it opens a menu: a note, then each
+    /// kind. With none it makes a note straight away.
+    /// </summary>
+    private void OnNewFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not { } vm)
+            return;
+
+        var choices = vm.NewFileChoices();
+        if (choices.Count == 0 || sender is not Control button)
+        {
+            vm.ShowNewNote();
+            return;
+        }
+
+        var flyout = new MenuFlyout();
+        foreach (var choice in choices)
+        {
+            var item = new MenuItem { Header = choice.Label };
+            item.Click += (_, _) => vm.ShowNewFile(choice);
+            flyout.Items.Add(item);
+        }
+
+        flyout.ShowAt(button);
+    }
+
     /// <summary>Right-clicking an open picture, or a page of a PDF, offers to copy it.</summary>
     private void OnMediaContextRequested(object? sender, ContextRequestedEventArgs e)
     {

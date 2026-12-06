@@ -3,15 +3,43 @@ using Jot.Services.Plugins.Models;
 
 namespace Jot.Services.Plugins.Implementations;
 
-/// <summary>A plugin that was made, with the hooks it overrides worked out once so calling it can skip the rest.</summary>
-internal sealed class LoadedPlugin(IJotPlugin instance, PluginInfo info)
+/// <summary>
+/// A plugin that was made, with the hooks it overrides worked out once so calling it can skip the rest. It is an
+/// <see cref="IJotPlugin"/>, an <see cref="IFileTypePlugin"/>, or both.
+/// </summary>
+internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo info)
 {
     private readonly HashSet<string> _hooks = new(info.Hooks, StringComparer.Ordinal);
+    private readonly IJotPlugin? _events = instance as IJotPlugin;
 
-    public IJotPlugin Instance { get; } = instance;
+    /// <summary>The plugin as an event plugin. Only valid when <see cref="Overrides"/> says it overrides something.</summary>
+    public IJotPlugin Instance => _events ?? throw new InvalidOperationException($"{TypeName} doesn't implement IJotPlugin.");
 
-    public PluginInfo Info { get; } = info;
+    /// <summary>The plugin as a file type plugin, or null if it isn't one.</summary>
+    public IFileTypePlugin? Files { get; } = instance as IFileTypePlugin;
+
+    /// <summary>The plugin's class. Together with its folder it tells apart two plugins in one DLL.</summary>
+    public string TypeName { get; } = typeName;
+
+    /// <summary>Names this plugin: its folder and its class.</summary>
+    public string Key => PluginKey.Of(Info.FolderPath, TypeName);
+
+    /// <summary>What Jot knows about it. Replaced once it has started, with the file types it offers.</summary>
+    public PluginInfo Info { get; set; } = info;
+
+    /// <summary>The file types it offers that passed the checks, in the order it listed them. Set after it starts.</summary>
+    public IReadOnlyList<NewFileType> FileTypes { get; set; } = [];
 
     /// <summary>True if the plugin overrides the hook, given as <c>nameof(IJotPlugin.NoteSavingAsync)</c>.</summary>
     public bool Overrides(string hook) => _hooks.Contains(hook);
+
+    /// <summary>Calls <c>InitializeAsync</c>, once even for a class that is both kinds of plugin.</summary>
+    public ValueTask InitializeAsync(IJotHost host, CancellationToken ct) =>
+        _events is not null ? _events.InitializeAsync(host, ct) : Files!.InitializeAsync(host, ct);
+}
+
+/// <summary>How a plugin class is named in a list of file types.</summary>
+internal static class PluginKey
+{
+    public static string Of(string folderPath, string typeName) => folderPath + "|" + typeName;
 }

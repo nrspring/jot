@@ -142,6 +142,8 @@
 										<TextBlock Classes="Caption" Text="{Binding Details}" TextWrapping="Wrap" />
 										<TextBlock Classes="Caption" Text="{Binding Hooks}" TextWrapping="Wrap"
 												   IsVisible="{Binding Hooks, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+										<TextBlock Classes="Caption" Text="{Binding FileTypes}" TextWrapping="Wrap"
+												   IsVisible="{Binding FileTypes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 										<TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="12"
 												   Foreground="{StaticResource NegativeBrush}"
 												   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

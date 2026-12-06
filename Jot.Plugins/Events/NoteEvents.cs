@@ -19,6 +19,9 @@ public enum NoteSource
 
     /// <summary>A file brought into the project, by dragging it in or importing it.</summary>
     Imported,
+
+    /// <summary>A new, empty file of a kind a file type plugin offers, such as a workbook. <c>Title</c> is what the user typed.</summary>
+    FileType,
 }
 
 /// <summary>A note about to be made.</summary>
@@ -26,7 +29,7 @@ public enum NoteSource
 /// <param name="ProjectPath">The project folder's full path.</param>
 /// <param name="ParentRelativePath">The folder it will go in, relative to the project folder. Empty for the project folder itself.</param>
 /// <param name="Title">What the user typed. For an import, the file's name.</param>
-/// <param name="Source">Whether it is a new note or an imported file.</param>
+/// <param name="Source">Whether it is a new note, an imported file, or a new file of a plugin's kind.</param>
 public sealed record NoteCreatingArgs(string ProjectName, string ProjectPath, string ParentRelativePath, string Title, NoteSource Source)
     : ProjectArgs(ProjectName, ProjectPath);
 

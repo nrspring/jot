@@ -145,8 +145,8 @@
 							<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
 						</Button>
 						<Button Grid.Column="2" Classes="ghost" Padding="8,6"
-								ToolTip.Tip="Write a new note in the selected folder"
-								Command="{Binding ShowNewNoteCommand}">
+								ToolTip.Tip="Make a new note, or another kind of file, in the selected folder"
+								Click="OnNewFileClick">
 							<PathIcon Data="{x:Static styles:JotIcons.FilePlus}" />
 						</Button>
 					</Grid>
@@ -467,8 +467,8 @@
 					</TextBox>
 					<StackPanel Orientation="Horizontal" Spacing="8">
 						<Panel Width="13" Height="13" VerticalAlignment="Center">
-							<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding !IsNewNote}" />
-							<PathIcon Data="{x:Static styles:JotIcons.File}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding IsNewNote}" />
+							<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding IsNewFolder}" />
+							<PathIcon Data="{x:Static styles:JotIcons.File}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" IsVisible="{Binding !IsNewFolder}" />
 						</Panel>
 						<TextBlock Classes="Path" Text="{Binding NewItemPreview}" />
 					</StackPanel>

@@ -53,7 +53,7 @@ public class JotPageFactory(
             FactoryFunction = () =>
             {
                 var page = new ProjectViewModel(mainWindow, projectSelection.Current
-                    ?? throw new InvalidOperationException("No project has been chosen."), projectContentService, projectService, plugins);
+                    ?? throw new InvalidOperationException("No project has been chosen."), projectContentService, projectService, plugins, pluginCatalog);
                 pluginUi.Attach(page);
                 return new PageFactoryItem { Name = SectionConstants.PROJECT, PageViewModel = page, Control = new ProjectView() };
             }

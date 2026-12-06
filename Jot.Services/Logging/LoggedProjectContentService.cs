@@ -78,6 +78,10 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         Operation(projectPath, $"create note \"{title}\" in {Place(parentRelativePath)}",
             $"Created note \"{title}\" in {Place(parentRelativePath)}", () => inner.CreateNote(projectPath, parentRelativePath, title));
 
+    public OperationResult CreateFile(string projectPath, string parentRelativePath, string title, string extension, byte[] content) =>
+        Operation(projectPath, $"create file \"{title}\"{extension} in {Place(parentRelativePath)}",
+            $"Created file \"{title}\"{extension} in {Place(parentRelativePath)}", () => inner.CreateFile(projectPath, parentRelativePath, title, extension, content));
+
     public OperationResult RenameNote(string projectPath, string relativePath, string newTitle) =>
         Operation(projectPath, $"rename {relativePath} to \"{newTitle}\"",
             $"Renamed {relativePath} to \"{newTitle}\"", () => inner.RenameNote(projectPath, relativePath, newTitle));

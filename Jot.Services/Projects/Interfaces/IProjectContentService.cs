@@ -92,6 +92,19 @@ public interface IProjectContentService
     OperationResult CreateNote(string projectPath, string parentRelativePath, string title);
 
     /// <summary>
+    /// Makes a new file that isn't a note, such as a workbook a plugin supplied the empty form of. The name is made from the
+    /// title the same way a note's is (lowercase letters, digits and hyphens), with <paramref name="extension"/> added, or
+    /// taken off the title first if the user typed it. Nothing is replaced: a name already in use is refused. The content is
+    /// written to a temporary file beside it and moved into place, so a half-written file is never left.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="parentRelativePath">The folder to make it in, relative to the project folder. Empty for the project folder itself.</param>
+    /// <param name="title">The name the user typed.</param>
+    /// <param name="extension">With the dot, such as ".xlsx". A dot and one to ten letters or digits, and not ".md".</param>
+    /// <param name="content">What the file holds.</param>
+    OperationResult CreateFile(string projectPath, string parentRelativePath, string title, string extension, byte[] content);
+
+    /// <summary>
     /// Gives a note a new title: its first line becomes <c>#</c> and the title (added if the note has no such line). The file
     /// keeps its name. Links to the note by its old title (<c>[[Old title]]</c>) in the project's other notes are changed to
     /// the new one, unless another note has the old title too, since then they could mean either.

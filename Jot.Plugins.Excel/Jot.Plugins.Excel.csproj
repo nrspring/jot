@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>A Jot plugin that adds Excel workbooks (.xlsx) to the new-file menu.</Description>
+		<Version>1.0.0</Version>
+		<!-- Where a build is copied for trying out: a "plugins" folder, which Jot looks in at startup. Name it with
+		     -p:JotPluginsFolder=D:\Notes\plugins (the notes folder's, a project's, or a folder's) or the environment
+		     variable JOT_PLUGINS_DIR. With neither, nothing is copied. -->
+		<JotPluginsFolder Condition="'$(JotPluginsFolder)' == ''">$(JOT_PLUGINS_DIR)</JotPluginsFolder>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Jot supplies this assembly itself, so it isn't copied next to the plugin. -->
+		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
+	</ItemGroup>
+
+	<Target Name="CopyToJotPlugins" AfterTargets="Build" Condition="'$(JotPluginsFolder)' != ''">
+		<ItemGroup>
+			<PluginFile Include="$(OutDir)$(AssemblyName).dll;$(OutDir)$(AssemblyName).pdb" />
+		</ItemGroup>
+		<!-- A copy can fail while Jot is running and has the DLL open; that warns and the build carries on. -->
+		<Copy SourceFiles="@(PluginFile)" DestinationFolder="$(JotPluginsFolder)\$(AssemblyName)" ContinueOnError="WarnAndContinue" />
+	</Target>
+
+</Project>

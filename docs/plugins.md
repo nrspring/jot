@@ -393,6 +393,99 @@ synchronous and plugin-free, and the user-facing reason and busy state belong to
 - **Import:** each dropped file is offered to plugins as `NoteCreating` (`Source = Imported`), but only files Jot would
   take. A file type Jot refuses is refused as before, without asking.
 
+## File type plugins
+
+A second kind of plugin. Where an event plugin reacts to what happens in Jot, a **file type plugin** adds something to
+the Files panel: new kinds of file the user can make, besides notes. The first is Excel workbooks (`.xlsx`), in its
+own assembly, `Jot.Plugins.Excel`.
+
+It lives and is scoped the same way as every other plugin: `<place>\plugins\Name\Name.dll`, found at startup, in the notes
+folder, a project, or a folder inside a project, and offered only in its place and below (see "Places and scope").
+A file type in the notes folder's `plugins` folder is offered in every project; one in a project's, only in that
+project; one in a folder's, in that folder and the folders inside it.
+
+### The contract
+
+A new interface in `Jot.Plugins`, separate from `IJotPlugin` (decided). A class can implement either or both; Jot
+makes one of it either way, gives it its `IJotHost`, and lists it in Administration.
+
+```csharp
+public interface IFileTypePlugin
+{
+    /// <summary>Shown in Administration.</summary>
+    string Name { get; }
+
+    /// <summary>Same as IJotPlugin's: called once, right after the plugin is made.</summary>
+    ValueTask InitializeAsync(IJotHost host, CancellationToken ct) => ValueTask.CompletedTask;
+
+    /// <summary>The kinds of file this plugin can make. Read once, after InitializeAsync.</summary>
+    IReadOnlyList<NewFileType> FileTypes { get; }
+
+    /// <summary>
+    /// The bytes of a new, empty file of the type. Jot writes them, so the plugin never touches the user's folders.
+    /// Gets 5 seconds. A throw or a timeout means no file is made, and the user is told why.
+    /// </summary>
+    ValueTask<byte[]> CreateFileAsync(CreateFileArgs e, CancellationToken ct);
+}
+
+/// <summary>One kind of file: "Excel workbook", ".xlsx".</summary>
+/// <param name="Id">Tells the plugin's types apart. Stable between releases.</param>
+/// <param name="Name">Shown in the menu, the dialog's title and its button.</param>
+/// <param name="Extension">With the dot. Jot adds it to the name, and takes it off a name that already ends in it.</param>
+public sealed record NewFileType(string Id, string Name, string Extension);
+
+/// <param name="TypeId">The <see cref="NewFileType.Id"/> chosen.</param>
+/// <param name="Title">What the user typed, before it was made into a file name. A plugin may use it (a document's title).</param>
+/// <param name="ProjectName">The open project's name, and <paramref name="ProjectPath"/> its folder.</param>
+/// <param name="FolderPath">The folder the file will go in, relative to the project folder. Empty for the top.</param>
+public sealed record CreateFileArgs(string TypeId, string Title, string ProjectName, string ProjectPath, string FolderPath);
+```
+
+Jot owns everything else about making the file: the name, the check that nothing of that name is there, the write
+(to a temporary file and then moved into place, so a half-written file is never left), logging, putting it in the
+tree and selecting it. A plugin that wants the file opened in its program does that from its own code.
+
+### In the Files panel
+
+- The new-file button becomes a small menu: **Note**, then one entry per file type offered in the folder that is
+  open, in load order. With nothing offered the button makes a note straight away, as it does today.
+- Choosing a type opens the same dialog as "New note", headed "New Excel workbook", with the file name previewed
+  as it will be on disk (`budget-2026.xlsx`). The name follows the same rule as other names in Jot (lowercase
+  letters, digits and hyphens; see `ProjectNaming`): the name typed is also what the plugin is given as `Title`.
+- The new file appears in the tree and is selected, like any new file. An Excel workbook shows as the grid it already
+  shows; it is edited in Excel from the viewer, as now.
+- Which types are offered depends on the open folder, so the menu changes as the user moves around the tree.
+
+### Events and rules
+
+- Making a file raises `NoteCreatingAsync` (veto, with `Source = NoteSource.FileType`) before and `NoteCreatedAsync` after, as any note or imported file
+  does: they are about any file in the project, and event plugins hear it by their usual place rule.
+- A file type plugin that fails to load, or whose `FileTypes` throws, offers nothing and is shown as Failed in
+  Administration. One whose `CreateFileAsync` fails keeps offering its types, and the failure is logged in
+  `plugins.log` (throttled like a failing hook).
+- Two plugins offering the same extension, or one type twice: both are listed, labelled by plugin name when the
+  names would otherwise be the same.
+- Jot refuses a type whose extension is blank, is a note (`.md`), is more than one segment (`.tar.gz`), or has
+  anything but letters and digits after the dot; and one whose name is blank. That type is dropped and logged.
+
+### Administration
+
+A file type plugin has a row like any other, with "File types: Excel workbook (.xlsx)" where an event plugin shows
+its hooks. A class that does both shows both.
+
+### Excel (`Jot.Plugins.Excel`)
+
+- One class, `ExcelFilePlugin`, offering one type: id `workbook`, "Excel workbook", `.xlsx`.
+- `CreateFileAsync` builds the smallest valid empty workbook in memory with `System.IO.Compression`, no package
+  needed: the content-types part, the package and workbook relationships, a workbook with one sheet called "Sheet1",
+  and the empty sheet. Opened in Excel it is a blank workbook; in Jot it shows the empty grid.
+- Built like the sample: a project in the solution, `-p:JotPluginsFolder=...` copies it to a `plugins` folder.
+
+### Not in this step
+
+Any file type other than Excel, a plugin that opens or edits its own files inside Jot, templates (a type with
+content other than an empty file), and offering a type for the "Import" command.
+
 ## Administration
 
 A read-only "Plugins" list in the Administration section. One row per plugin folder found, at any level:
@@ -402,7 +495,7 @@ A read-only "Plugins" list in the Administration section. One row per plugin fol
   relative to the notes folder), so a plugin that came with a copied project can be seen and found
 - status: Loaded, Failed or Refused
 - the last error, if any (load failure, or the latest hook exception or timeout), with when it happened
-- hooks it overrides
+- hooks it overrides, and the file types it offers (see "File type plugins")
 
 Rows are in call order, which groups them: the notes folder's first, then each project in alphabetical order with the
 folders inside it. The place is the first thing on each row's detail line ("Notes folder", "Project: work", "Folder:
@@ -475,7 +568,7 @@ that project.
 ## Out of scope for v1
 
 - Hot reload and unloading
-- Plugins adding menus, buttons or panels
+- Plugins adding menus, buttons or panels (a file type plugin adds entries to the new-file menu, and nothing else)
 - Event arguments that carry file content
 - Reacting to changes made outside Jot (a file watcher)
 - Delete hooks. Jot has no delete today; the hooks can be added later without breaking existing plugin DLLs
@@ -558,3 +651,61 @@ Logging was added after the build order above:
     note text never appears, a plugin's lines tagged with its place, the flood and long-line limits, a failing hook;
     the earlier reserve, who-hears-what, Administration and 36-check view-model runs still pass; the real app writes
     its start, plugin count and closing lines.
+
+File type plugins (see "File type plugins") come next, in this order:
+
+14. **Done.** `IFileTypePlugin`, `NewFileType` and `CreateFileArgs` in `Jot.Plugins` (contract version 1.1.0, an
+    additive change), and the loader: a class implementing either interface, or both, is found and made like any
+    plugin. `LoadedPlugin` holds it as either or both; a class that is both has `InitializeAsync` called once. After
+    it starts, a file type plugin's `FileTypes` is read once (5 seconds), checked, and kept on `PluginInfo.FileTypes`:
+    a type is dropped, with a line in `plugins.log`, for a blank id or name, an extension that isn't a dot and one to
+    ten letters or digits, ".md", or an id the plugin already used. A plugin whose `FileTypes` throws or hangs is
+    switched off and shown as Failed. `IPluginCatalog.FileTypesFor(folderFullPath)` returns the types offered in a
+    folder (the plugin's place is the folder or above it), in call order, as `OfferedFileType` (plugin name, a key
+    naming the plugin class, and the type); it is empty until the plugins have started. Tested with file type
+    plugins at the notes folder, in two projects and in a folder (and a sibling and a look-alike name), a class that
+    is both kinds, one that throws, and one that lists bad entries; the earlier runs still pass.
+15. **Done.** `IProjectContentService.CreateFile(project, folder, title, extension, content)`: the name is made from the
+    title as a note's is, a typed ending is taken off, the extension is lowered, nothing is replaced (a file or folder of
+    that name refuses it), and the bytes are written to a hidden temporary file beside it and moved into place, so a
+    half-written file is never left. The decorator logs it to `jot.log` (names only, never content).
+    `IPluginCatalog.CreateFileAsync(offered, args)` asks the plugin for the bytes with a 5 second limit and gives a
+    `NewFileContent`: the bytes, or an error worded for the user ("Excel couldn't make the file. ..."). It refuses a
+    plugin that no longer offers the type, a folder outside the plugin's place, no content, and more than 16 MB, and
+    logs each failure to `plugins.log` (throttled like a failing hook). It writes nothing. Tested with the naming and
+    refusal rules, and with plugins that return bytes, return nothing, throw, hang and return too much.
+16. **Done.** The Files panel. The new-file button opens a menu (`ProjectViewModel.NewFileChoices()`): Note, then each
+    type offered in the open folder, with the plugin's name added when two types share a name; with none offered the
+    button makes a note straight away, as before. A type opens the new-item dialog headed "New Excel workbook"
+    (file name label, `Create Excel workbook` button, preview `quarterly-figures.xlsx`). Creating asks event plugins
+    `NoteCreating` with a new source, `NoteSource.FileType` (added to the contract, still 1.1.0), then the file type
+    plugin for the bytes, then writes the file, raises `NoteCreated`, and puts it in the tree, selected. It isn't
+    opened for editing. A veto, a plugin that throws or hangs, and a name in use all leave the dialog open with the reason.
+    `ProjectViewModel` takes the `IPluginCatalog`. Tested through the real view model and the real view (the button
+    with and without types offered, the menu's entries, a folder plugin's type appearing only in its folder); the
+    earlier runs pass, and the real app starts with a file type plugin in a project.
+17. **Done.** Administration: a file type plugin's row shows "File types: Excel workbook (.xlsx), Word document (.docx)"
+    where an event plugin shows its hooks. A plugin that is both shows both lines; one that only offers file types has
+    no "Doesn't override any hooks" line; one that kept no types (all dropped, or none listed) says "Offers no file
+    types."; a failed one shows its error and neither line. `PluginInfo.IsFileTypePlugin` tells the last two apart. This
+    also fixed a mix-up the render showed: a DLL can hold several plugins, which share its folder, and one plugin's
+    last problem was shown on all of them, so problems are now matched by folder and plugin name. Tested by rendering
+    the real page with file type plugins at the notes folder (listing, none kept, failed, both kinds) and an event plugin.
+18. **Done.** `Jot.Plugins.Excel`, in the solution beside the sample: one class, `ExcelFilePlugin`, offering one type (id
+    `workbook`, "Excel workbook", `.xlsx`). `CreateFileAsync` builds the blank workbook with `ZipArchive` (about 2 KB:
+    content types, package and workbook relationships, a workbook with one sheet called "Sheet1", the empty sheet, and a
+    minimal styles part) and has no dependency but the contract. The build copies only the plugin DLL and its `.pdb` to
+    `-p:JotPluginsFolder=...` (or `JOT_PLUGINS_DIR`), as the sample does, so the folder is
+    `plugins\Jot.Plugins.Excel\Jot.Plugins.Excel.dll`. Tested by loading it from a project's `plugins` folder and making
+    a workbook through the real view model: every part is well-formed XML, ClosedXML opens it, edits it and saves it
+    again, Jot's own grid reader shows the empty sheet, the viewer loads it, and Excel 16 opened it and re-saved it
+    (with Excel's alerts switched off to run unattended, so a silent repair would not have shown).
+19. **Done.** The whole set run together against the finished build: the reserved names (`plugins`, `logs`), who hears
+    what, the 36-check run through the real view models, Administration (events, and file types: listing, none kept,
+    failed, both kinds), the new-file menu and dialog through the real view (with and without types, a folder plugin's
+    type only in its folder, veto, throw, hang, name in use), file type loading and scope, `CreateFile` and the plugin
+    calls, logging, and the Excel plugin end to end. All pass. The real app, started with the Excel and Sample plugins in
+    the notes folder's `plugins` folder, loaded both and closed cleanly. Not done: opening the new-file menu by hand in
+    the running window (the headless clicks stood in), and running Excel with its alerts on. The older loader,
+    dispatcher and init harnesses put plugins in the data folder, which is no longer searched, and were replaced by the
+    scoped ones.

@@ -497,6 +497,56 @@ public class ProjectContentService : IProjectContentService
         }
     }
 
+    public OperationResult CreateFile(string projectPath, string parentRelativePath, string title, string extension, byte[] content)
+    {
+        if (!Plugins.Implementations.FileTypeCheck.IsUsableExtension(extension))
+            return OperationResult.Refused($"\"{extension}\" can't be used as a file's ending.");
+
+        if (!TryResolve(projectPath, parentRelativePath, out _, out var parent))
+            return OperationResult.Refused("That folder is not part of this project.");
+
+        if (!Directory.Exists(parent))
+            return OperationResult.Refused("The folder you are in no longer exists. Refresh and try again.");
+
+        // "Budget.xlsx" means the file called "Budget", not one whose name would be "budgetxlsx.xlsx".
+        title = (title ?? string.Empty).Trim();
+        if (title.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            title = title[..^extension.Length].TrimEnd();
+
+        if (title.Length > ProjectNaming.MaxDisplayNameLength)
+            return OperationResult.Refused($"Keep the name to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
+
+        var baseName = ProjectNaming.Normalize(title);
+        if (ProjectNaming.GetProblem(baseName) is { } problem)
+            return OperationResult.Refused(problem);
+
+        var fileName = baseName + extension.ToLowerInvariant();
+        var path = Path.Combine(parent, fileName);
+        if (Directory.Exists(path) || File.Exists(path))
+            return OperationResult.Refused($"There is already something named \"{fileName}\" here.");
+
+        // Written beside the file and moved, so a failure part-way never leaves a damaged file under the real name.
+        var temp = Path.Combine(parent, "." + fileName + ".jot-tmp");
+        try
+        {
+            File.WriteAllBytes(temp, content ?? []);
+            File.Move(temp, path);
+            return OperationResult.Success();
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            return OperationResult.Refused($"There is already something named \"{fileName}\" here.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return OperationResult.Refused($"Jot couldn't create the file: {ex.Message}");
+        }
+        finally
+        {
+            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     public OperationResult RenameNote(string projectPath, string relativePath, string newTitle)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var path)

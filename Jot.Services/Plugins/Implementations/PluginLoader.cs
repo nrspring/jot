@@ -81,7 +81,7 @@ internal static class PluginLoader
         var inspected = Inspect(dllPath);
         if (inspected.Problem is { } problem)
         {
-            all.Add(new PluginInfo(folder, folderName, inspected.Version, problem.Status, problem.Reason, [], place));
+            all.Add(new PluginInfo(folder, folderName, inspected.Version, problem.Status, problem.Reason, [], [], place));
             return;
         }
 
@@ -91,7 +91,7 @@ internal static class PluginLoader
         {
             assembly = new PluginLoadContext(dllPath).LoadFromAssemblyPath(dllPath);
             types = assembly.GetExportedTypes()
-                .Where(x => x is { IsClass: true, IsAbstract: false } && typeof(IJotPlugin).IsAssignableFrom(x))
+                .Where(x => x is { IsClass: true, IsAbstract: false } && IsPlugin(x))
                 .ToArray();
         }
         catch (Exception ex)
@@ -102,7 +102,7 @@ internal static class PluginLoader
 
         if (types.Length == 0)
         {
-            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin."));
+            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin or IFileTypePlugin."));
             return;
         }
 
@@ -115,12 +115,12 @@ internal static class PluginLoader
         if (type.GetConstructor(Type.EmptyTypes) is null)
             return Failed(folder, place, version, $"{type.Name} has no public constructor without parameters.", type.Name);
 
-        IJotPlugin instance;
+        object instance;
         string name;
         try
         {
-            instance = (IJotPlugin)Activator.CreateInstance(type)!;
-            name = instance.Name;
+            instance = Activator.CreateInstance(type)!;
+            name = (instance as IJotPlugin)?.Name ?? ((IFileTypePlugin)instance).Name;
         }
         catch (Exception ex)
         {
@@ -130,8 +130,11 @@ internal static class PluginLoader
         if (string.IsNullOrWhiteSpace(name))
             name = type.Name;
 
-        var info = new PluginInfo(folder, name.Trim(), version, PluginStatus.Loaded, null, FindOverriddenHooks(type), place);
-        active.Add(new LoadedPlugin(instance, info));
+        var info = new PluginInfo(folder, name.Trim(), version, PluginStatus.Loaded, null, FindOverriddenHooks(type), [], place)
+        {
+            IsFileTypePlugin = typeof(IFileTypePlugin).IsAssignableFrom(type),
+        };
+        active.Add(new LoadedPlugin(instance, type.FullName ?? type.Name, info));
         return info;
     }
 
@@ -141,6 +144,10 @@ internal static class PluginLoader
     /// </summary>
     internal static IReadOnlyList<string> FindOverriddenHooks(Type pluginType)
     {
+        // A class that only offers file types has no hooks.
+        if (!typeof(IJotPlugin).IsAssignableFrom(pluginType))
+            return [];
+
         var map = pluginType.GetInterfaceMap(typeof(IJotPlugin));
         var hooks = new List<string>();
 
@@ -157,6 +164,10 @@ internal static class PluginLoader
         hooks.Sort(StringComparer.Ordinal);
         return hooks;
     }
+
+    /// <summary>True for a class Jot should make: an event plugin, a file type plugin, or both.</summary>
+    private static bool IsPlugin(Type type) =>
+        typeof(IJotPlugin).IsAssignableFrom(type) || typeof(IFileTypePlugin).IsAssignableFrom(type);
 
     private readonly record struct Problem(PluginStatus Status, string Reason);
 
@@ -206,7 +217,7 @@ internal static class PluginLoader
     }
 
     private static PluginInfo Failed(string folder, PluginPlace place, Version? version, string reason, string? name = null) =>
-        new(folder, name ?? Path.GetFileName(folder), version, PluginStatus.Failed, reason, [], place);
+        new(folder, name ?? Path.GetFileName(folder), version, PluginStatus.Failed, reason, [], [], place);
 
     /// <summary>The reason an exception gives, without the wrappers that reflection and static constructors put round it.</summary>
     internal static string Describe(Exception ex)

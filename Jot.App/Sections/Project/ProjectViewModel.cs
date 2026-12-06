@@ -11,6 +11,7 @@ using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;
+using Jot.Services.Plugins.Models;
 using Jot.Services.Support;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Implementations;
@@ -23,7 +24,7 @@ namespace Jot.App.Sections.Project;
 /// The project the user chose on the Projects page: its folders and files as a tree on the left, and the open
 /// document on the right. A new one is built each time a project is opened.
 /// </summary>
-public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins) : PageViewModel(mainWindow)
+public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins, IPluginCatalog pluginCatalog) : PageViewModel(mainWindow)
 {
     private FolderNode _root = null!;
 
@@ -1558,12 +1559,48 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     #endregion
 
-    #region New folder or note
+    #region New folder, note or file
 
     /// <summary>What the open dialog is making.</summary>
-    private enum NewItemKind { Folder, Note }
+    private enum NewItemKind { Folder, Note, File }
 
     private NewItemKind _newItemKind;
+
+    /// <summary>The kind of file the dialog is making, when it is making one a plugin offers.</summary>
+    private OfferedFileType? _newFileType;
+
+    /// <summary>
+    /// What the new-file menu offers in the open folder: a note, then each kind of file plugins offer here. Empty when
+    /// no plugin offers any, and then the button just makes a note. It depends on the folder, so it is asked each time.
+    /// </summary>
+    public IReadOnlyList<NewFileChoice> NewFileChoices()
+    {
+        var offered = pluginCatalog.FileTypesFor(FullPathFor(CurrentPath));
+        if (offered.Count == 0)
+            return [];
+
+        var choices = new List<NewFileChoice> { new("Note", null) };
+        foreach (var type in offered)
+        {
+            var shared = offered.Count(x => string.Equals(x.Type.Name, type.Type.Name, StringComparison.OrdinalIgnoreCase)) > 1;
+            choices.Add(new NewFileChoice(shared ? $"{type.Type.Name} ({type.PluginName})" : type.Type.Name, type));
+        }
+
+        return choices;
+    }
+
+    /// <summary>Opens the dialog for what was picked in the new-file menu.</summary>
+    public void ShowNewFile(NewFileChoice choice)
+    {
+        if (choice.Type is null)
+        {
+            ShowNewNote();
+            return;
+        }
+
+        _newFileType = choice.Type;
+        ShowNewItem(NewItemKind.File);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
@@ -1577,18 +1614,28 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string? newItemError;
 
-    public bool IsNewNote => _newItemKind == NewItemKind.Note;
+    public bool IsNewFolder => _newItemKind == NewItemKind.Folder;
 
-    /// <summary>The dialog's heading: "New folder" or "New note".</summary>
-    public string NewItemTitle => _newItemKind == NewItemKind.Note ? "New note" : "New folder";
+    /// <summary>The dialog's heading: "New folder", "New note", or "New" and a plugin's kind of file.</summary>
+    public string NewItemTitle => _newItemKind switch
+    {
+        NewItemKind.Note => "New note",
+        NewItemKind.File => "New " + _newFileType!.Type.Name,
+        _ => "New folder",
+    };
 
     /// <summary>The label over the box.</summary>
-    public string NewItemLabel => _newItemKind == NewItemKind.Note ? "NOTE TITLE" : "FOLDER NAME";
+    public string NewItemLabel => _newItemKind switch { NewItemKind.Note => "NOTE TITLE", NewItemKind.File => "FILE NAME", _ => "FOLDER NAME" };
 
-    public string NewItemPlaceholder => _newItemKind == NewItemKind.Note ? "e.g. Cabinet layout" : "e.g. Quotes";
+    public string NewItemPlaceholder => _newItemKind switch { NewItemKind.Note => "e.g. Cabinet layout", NewItemKind.File => "e.g. Quarterly figures", _ => "e.g. Quotes" };
 
     /// <summary>The confirm button's text.</summary>
-    public string NewItemButtonText => _newItemKind == NewItemKind.Note ? "Create note" : "Create folder";
+    public string NewItemButtonText => _newItemKind switch
+    {
+        NewItemKind.Note => "Create note",
+        NewItemKind.File => "Create " + _newFileType!.Type.Name,
+        _ => "Create folder",
+    };
 
     /// <summary>What it will be called on disk, or why the name can't be used.</summary>
     public string NewItemPreview
@@ -1596,11 +1643,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         get
         {
             if (string.IsNullOrWhiteSpace(NewItemName))
-                return _newItemKind == NewItemKind.Note ? "The file name will appear here" : "The folder name will appear here";
+                return _newItemKind == NewItemKind.Folder ? "The folder name will appear here" : "The file name will appear here";
 
             var normalized = ProjectNaming.Normalize(NewItemBaseName());
             var problem = NewItemProblem(normalized);
-            return problem ?? (_newItemKind == NewItemKind.Note ? normalized + ProjectContentService.NoteExtension : normalized);
+            return problem ?? normalized + NewItemExtension();
         }
     }
 
@@ -1618,7 +1665,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         _newItemKind = kind;
         NewItemName = string.Empty;
         NewItemError = null;
-        foreach (var property in new[] { nameof(IsNewNote), nameof(NewItemTitle), nameof(NewItemLabel), nameof(NewItemPlaceholder), nameof(NewItemButtonText), nameof(NewItemPreview), nameof(NewItemLocation) })
+        foreach (var property in new[] { nameof(IsNewFolder), nameof(NewItemTitle), nameof(NewItemLabel), nameof(NewItemPlaceholder), nameof(NewItemButtonText), nameof(NewItemPreview), nameof(NewItemLocation) })
             OnPropertyChanged(property);
         IsNewItemVisible = true;
     }
@@ -1630,19 +1677,36 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public async Task CreateNewItem()
     {
         // The dialog stays open and can change while plugins are asked, so what was chosen is taken now.
-        var isNote = _newItemKind == NewItemKind.Note;
+        var kind = _newItemKind;
+        var isNote = kind == NewItemKind.Note;
+        var fileType = _newFileType;
         var parentPath = CurrentPath;
         var typed = NewItemName;
         var baseName = ProjectNaming.Normalize(NewItemBaseName());
+        var extension = NewItemExtension();
 
-        var veto = isNote
-            ? await plugins.NoteCreatingAsync(new NoteCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim(), NoteSource.Created))
-            : await plugins.FolderCreatingAsync(new FolderCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim()));
-        var result = veto is not null
-            ? OperationResult.Refused(veto.Message)
-            : isNote
-                ? content.CreateNote(Project.Path, parentPath, typed)
-                : content.CreateFolder(Project.Path, parentPath, typed);
+        // A file of a plugin's kind is asked about like a note, then the plugin gives the empty file's bytes and Jot writes them.
+        var veto = kind == NewItemKind.Folder
+            ? await plugins.FolderCreatingAsync(new FolderCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim()))
+            : await plugins.NoteCreatingAsync(new NoteCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim(), isNote ? NoteSource.Created : NoteSource.FileType));
+
+        OperationResult result;
+        if (veto is not null)
+        {
+            result = OperationResult.Refused(veto.Message);
+        }
+        else if (kind == NewItemKind.File)
+        {
+            var made = await pluginCatalog.CreateFileAsync(fileType!, new CreateFileArgs(fileType!.Type.Id, typed.Trim(), Project.Name, Project.Path, parentPath));
+            result = made.Succeeded
+                ? content.CreateFile(Project.Path, parentPath, typed, fileType.Type.Extension, made.Bytes!)
+                : OperationResult.Refused(made.Error ?? "The plugin gave no file.");
+        }
+        else
+        {
+            result = isNote ? content.CreateNote(Project.Path, parentPath, typed) : content.CreateFolder(Project.Path, parentPath, typed);
+        }
+
         if (!result.Succeeded)
         {
             NewItemError = result.Reason;
@@ -1651,8 +1715,8 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         IsNewItemVisible = false;
 
-        var newPath = Path.Combine(parentPath, isNote ? baseName + ProjectContentService.NoteExtension : baseName);
-        if (isNote)
+        var newPath = Path.Combine(parentPath, baseName + extension);
+        if (kind != NewItemKind.Folder)
             plugins.NoteCreated(NoteArgsFor(newPath));
         else
             plugins.FolderCreated(FolderArgsFor(newPath));
@@ -1680,17 +1744,24 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private bool CanCreateNewItem() => NewItemProblem(ProjectNaming.Normalize(NewItemBaseName())) is null;
 
-    /// <summary>Why the name can't be used. A folder can't be called "plugins"; a note can, as it is only a file.</summary>
+    /// <summary>Why the name can't be used. A folder can't be called "plugins"; a note or file can, as it is only a file.</summary>
     private string? NewItemProblem(string normalized) =>
-        _newItemKind == NewItemKind.Note ? ProjectNaming.GetProblem(normalized) : ProjectNaming.GetFolderProblem(normalized);
+        _newItemKind == NewItemKind.Folder ? ProjectNaming.GetFolderProblem(normalized) : ProjectNaming.GetProblem(normalized);
 
-    /// <summary>The name the file or folder is made from: what was typed, less a ".md" the user added to a note's name.</summary>
+    /// <summary>What the file's name ends in: ".md" for a note, the plugin's ending for its kind of file (in lowercase), nothing for a folder.</summary>
+    private string NewItemExtension() => _newItemKind switch
+    {
+        NewItemKind.Note => ProjectContentService.NoteExtension,
+        NewItemKind.File => _newFileType!.Type.Extension.ToLowerInvariant(),
+        _ => string.Empty,
+    };
+
+    /// <summary>The name the file or folder is made from: what was typed, less an ending the user added to it (".md", or ".xlsx").</summary>
     private string NewItemBaseName()
     {
         var name = NewItemName.Trim();
-        return _newItemKind == NewItemKind.Note && name.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase)
-            ? name[..^ProjectContentService.NoteExtension.Length]
-            : name;
+        var ending = _newItemKind switch { NewItemKind.Note => ProjectContentService.NoteExtension, NewItemKind.File => _newFileType!.Type.Extension, _ => string.Empty };
+        return ending.Length > 0 && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase) ? name[..^ending.Length] : name;
     }
 
     #endregion

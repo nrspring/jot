@@ -1,3 +1,5 @@
+using Jot.Plugins;
+
 namespace Jot.Services.Plugins.Models;
 
 /// <summary>How far a plugin got when Jot looked for it.</summary>
@@ -20,6 +22,7 @@ public enum PluginStatus
 /// <param name="Status">How far it got.</param>
 /// <param name="Error">Why it didn't load, or null if it did.</param>
 /// <param name="Hooks">The hooks the plugin overrides, by name, such as <c>NoteSavingAsync</c>. Empty if it didn't load.</param>
+/// <param name="FileTypes">The kinds of file a file type plugin offers, once it has started. Empty for any other plugin, or if it failed.</param>
 /// <param name="Place">Where it was found, which decides what it hears about.</param>
 public sealed record PluginInfo(
     string FolderPath,
@@ -28,8 +31,12 @@ public sealed record PluginInfo(
     PluginStatus Status,
     string? Error,
     IReadOnlyList<string> Hooks,
+    IReadOnlyList<NewFileType> FileTypes,
     PluginPlace Place)
 {
+    /// <summary>True if the plugin's class implements <c>IFileTypePlugin</c>, whether or not it kept any file types.</summary>
+    public bool IsFileTypePlugin { get; init; }
+
     /// <summary>The plugin's folder name, which is also the name of its DLL.</summary>
     public string FolderName => Path.GetFileName(FolderPath);
 }

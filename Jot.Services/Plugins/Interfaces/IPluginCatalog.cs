@@ -1,3 +1,4 @@
+using Jot.Plugins;
 using Jot.Services.Plugins.Models;
 
 namespace Jot.Services.Plugins.Interfaces;
@@ -34,6 +35,22 @@ public interface IPluginCatalog
     /// recorded with its reason and skipped; this never throws.
     /// </summary>
     void Load();
+
+    /// <summary>
+    /// The kinds of file plugins offer in a folder, in the order the plugins are called: those of file type plugins
+    /// whose place is the folder or above it, such as the notes folder's, the project's, or a folder it is inside.
+    /// Empty until <see cref="InitializeAsync"/> has run, and for a folder no file type plugin reaches.
+    /// </summary>
+    /// <param name="folderFullPath">The folder, as a full path.</param>
+    IReadOnlyList<OfferedFileType> FileTypesFor(string folderFullPath);
+
+    /// <summary>
+    /// Asks the plugin that offers <paramref name="offered"/> for the bytes of a new, empty file of that type. The plugin
+    /// has 5 seconds; one that throws, times out, gives nothing, gives more than 16 MB, no longer offers the type, or
+    /// whose place doesn't include the folder, gives an <see cref="NewFileContent.Error"/> worded for the user instead,
+    /// and the problem is written to <c>plugins.log</c>. Never throws. The file is not written here.
+    /// </summary>
+    Task<NewFileContent> CreateFileAsync(OfferedFileType offered, CreateFileArgs e);
 
     /// <summary>
     /// Hands each loaded plugin its <c>IJotHost</c> and calls its <c>InitializeAsync</c>, all at once, giving each 5
