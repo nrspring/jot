@@ -261,7 +261,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
-    public bool CanEdit => HasDocument && DocumentError is null;
+    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia;
+
+    /// <summary>The Download button. A picture or PDF that couldn't be drawn can still be copied out and tried elsewhere.</summary>
+    public bool CanDownload => IsMedia;
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
@@ -278,7 +281,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(CanDownload) })
             OnPropertyChanged(property);
     }
 
@@ -421,6 +424,14 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private void OpenDocument(string relativePath, string title)
     {
         _autosave?.Stop();
+        ClearMedia();
+
+        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf)
+        {
+            OpenMedia(relativePath, title);
+            return;
+        }
+
         var file = content.ReadFile(Project.Path, relativePath);
 
         _savedText = file.Text ?? string.Empty;
@@ -435,6 +446,126 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         UpdateDocumentLocation();
         RaiseViewState();
     }
+
+    #region Pictures and PDFs
+
+    /// <summary>What is drawn for an open picture (one bitmap) or PDF (one per page).</summary>
+    public ObservableCollection<Avalonia.Media.Imaging.Bitmap> MediaPages { get; } = [];
+
+    /// <summary>True while a PDF is being drawn, which takes a moment for a long one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMediaView))]
+    private bool isLoadingMedia;
+
+    /// <summary>Set after a copy goes to Downloads, to say so and where.</summary>
+    [ObservableProperty]
+    private string? downloadNotice;
+
+    /// <summary>Raised on each open, so a render that finishes late can tell it is no longer wanted.</summary>
+    private int _mediaVersion;
+
+    /// <summary>A picture or a PDF: shown as it is, never edited.</summary>
+    public bool IsMedia => DocumentPath is not null && FileKinds.Of(DocumentPath) is FileKind.Image or FileKind.Pdf;
+
+    /// <summary>The picture or PDF is ready to be drawn.</summary>
+    public bool IsMediaView => IsMedia && DocumentError is null && !IsLoadingMedia;
+
+    private void ClearMedia()
+    {
+        _mediaVersion++;
+        IsLoadingMedia = false;
+        DownloadNotice = null;
+        foreach (var page in MediaPages)
+            page.Dispose();
+
+        MediaPages.Clear();
+    }
+
+    /// <summary>Shows a picture or PDF in place of whatever was open. PDFs are drawn in the background.</summary>
+    private void OpenMedia(string relativePath, string title)
+    {
+        _savedText = string.Empty;
+        _fileWriteUtc = default;
+        DocumentPath = relativePath;
+        DocumentTitle = title;
+        DocumentText = string.Empty;
+        IsDirty = false;
+        SaveError = null;
+        IsConflict = false;
+        DocumentError = null;
+        UpdateDocumentLocation();
+
+        var bytes = content.ReadBytes(Project.Path, relativePath);
+        if (bytes.Data is null)
+        {
+            DocumentError = bytes.Error;
+            RaiseViewState();
+            return;
+        }
+
+        IsLoadingMedia = true;
+        RaiseViewState();
+        _ = DrawMediaAsync(relativePath, bytes.Data, _mediaVersion);
+    }
+
+    private async Task DrawMediaAsync(string relativePath, byte[] data, int version)
+    {
+        try
+        {
+            var pages = await DocumentPreview.RenderAsync(FileKinds.Of(relativePath), data);
+
+            // The user moved on while this was drawing.
+            if (version != _mediaVersion)
+            {
+                foreach (var page in pages)
+                    page.Dispose();
+
+                return;
+            }
+
+            foreach (var page in pages)
+                MediaPages.Add(page);
+
+            if (pages.Count == 0)
+                DocumentError = "Jot couldn't show this file.";
+        }
+        catch (Exception)
+        {
+            // A damaged or password-protected file; the drawing libraries throw all sorts.
+            if (version == _mediaVersion)
+                DocumentError = FileKinds.Of(relativePath) == FileKind.Pdf
+                    ? $"Jot couldn't open this PDF. It may be damaged or protected by a password."
+                    : $"Jot couldn't open this picture. It may be damaged.";
+        }
+        finally
+        {
+            if (version == _mediaVersion)
+            {
+                IsLoadingMedia = false;
+                RaiseViewState();
+            }
+        }
+    }
+
+    /// <summary>Copies the open picture or PDF into a folder, such as Downloads, and says where it went.</summary>
+    public void SaveCopyTo(string folder, string folderName)
+    {
+        if (DocumentPath is not { } path || !IsMedia)
+            return;
+
+        var result = content.CopyOut(Project.Path, path, folder);
+        if (!result.Succeeded)
+        {
+            DownloadNotice = null;
+            PageError = result.Reason;
+            return;
+        }
+
+        PageError = null;
+        DownloadNotice = $"Saved to {folderName} as {Path.GetFileName(result.SavedPath)}";
+    }
+
+    #endregion
 
     /// <summary>Words the path to the open document with the names the user gave the folders, which the tree knows.</summary>
     private void UpdateDocumentLocation()
@@ -519,6 +650,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private void CloseDocument()
     {
         _autosave?.Stop();
+        ClearMedia();
         _savedText = string.Empty;
         DocumentPath = null;
         DocumentTitle = string.Empty;
@@ -738,6 +870,42 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             CurrentPath = FolderOf(moved);
             _selecting = false;
         }
+    }
+
+    /// <summary>
+    /// Adds files dropped from outside Jot to the folder <paramref name="target"/> is (or, for a file, the folder it is in);
+    /// a null target is the project itself. Files that can't be added are named with the reason; the rest still go in.
+    /// </summary>
+    public void ImportFiles(IReadOnlyList<string> paths, FolderNode? target)
+    {
+        if (paths.Count == 0)
+            return;
+
+        // What is open is written first, because the tree is read again afterwards.
+        if (!TrySave(force: false))
+            return;
+
+        var targetFolder = target is null ? string.Empty : FolderOf(target);
+        var added = new List<string>();
+        var problems = new List<string>();
+        foreach (var path in paths)
+        {
+            var result = content.Import(Project.Path, targetFolder, path);
+            if (result.Succeeded && result.SavedPath is not null)
+                added.Add(Path.GetRelativePath(Project.Path, result.SavedPath));
+            else if (result.Reason is not null)
+                problems.Add(result.Reason);
+        }
+
+        PageError = problems.Count == 0 ? null : string.Join(" ", problems);
+        if (added.Count == 0)
+            return;
+
+        RebuildTree(alsoExpand: targetFolder);
+
+        // A single file is opened so it can be seen at once; several are just shown in the list.
+        if (added.Count == 1 && FindNode(added[0]) is { } node)
+            SelectedNode = node;
     }
 
     #endregion

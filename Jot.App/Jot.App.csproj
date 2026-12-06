@@ -16,6 +16,11 @@
 		<PackageReference Include="AvaloniaEdit.TextMate" Version="12.0.0" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Markdown.Avalonia" Version="12.0.2" />
+		<!-- PDFium wrapper, used only to draw PDFs. Avalonia reads PNG and JPEG itself; this is the one format it can't. -->
+		<PackageReference Include="Docnet.Core" Version="2.6.0" />
+		<!-- Avalonia already draws through Skia; this is an explicit reference to the version it resolves, used to turn
+		     photos the way their camera flagged them (Avalonia ignores that flag). -->
+		<PackageReference Include="SkiaSharp" Version="3.119.4" />
 	</ItemGroup>
 
 	<ItemGroup>

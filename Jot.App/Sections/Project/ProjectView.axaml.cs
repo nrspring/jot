@@ -5,8 +5,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Jot.Services.Projects.Implementations;
 using AvaloniaEdit.TextMate;
 using TextMateSharp.Grammars;
 
@@ -40,6 +42,7 @@ public partial class ProjectView : UserControl
         }, RoutingStrategies.Tunnel);
 
         SetUpTreeDragging();
+        DownloadButton.Click += OnDownloadClick;
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -52,6 +55,24 @@ public partial class ProjectView : UserControl
             if (!_syncing && DataContext is ProjectViewModel vm)
                 vm.DocumentText = EditorBox.Text ?? string.Empty;
         };
+    }
+
+    /// <summary>Copies the open picture or PDF into the Downloads folder.</summary>
+    private async void OnDownloadClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null)
+            return;
+
+        // The system's own idea of Downloads, which can be moved from the default; the profile's folder if it can't say.
+        string? folder = null;
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is { } storage)
+        {
+            var known = await storage.TryGetWellKnownFolderAsync(Avalonia.Platform.Storage.WellKnownFolder.Downloads);
+            folder = known?.TryGetLocalPath();
+        }
+
+        folder ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        _viewModel.SaveCopyTo(folder, "Downloads");
     }
 
     #region Dragging files and folders in the tree
@@ -120,27 +141,40 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>
-    /// Where the item being dragged would go: the folder under the pointer, the folder a file is in, or the project itself
-    /// over blank space. False when that is where it already is, or a folder would go inside itself.
+    /// The folder a drop would land in: the folder under the pointer, the folder a file is in, or the project itself over
+    /// blank space (the folder stays null). False when the pointer is over something that can't take a drop.
     /// </summary>
-    private bool TryGetDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
+    private static bool TryFindDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
     {
         folder = null;
         container = null;
-        if (_dragged is not { } dragged)
-            return false;
 
         var item = ItemAt(source);
         if (item?.DataContext is FolderNode { IsPlaceholder: false, IsFolder: false })
             item = item.FindAncestorOfType<TreeViewItem>();
 
-        if (item is not null)
-        {
-            if (item.DataContext is not FolderNode { IsFolder: true, IsPlaceholder: false } found)
-                return false;
+        if (item is null)
+            return true;
 
-            folder = found;
-            container = item;
+        if (item.DataContext is not FolderNode { IsFolder: true, IsPlaceholder: false } found)
+            return false;
+
+        folder = found;
+        container = item;
+        return true;
+    }
+
+    /// <summary>
+    /// Where the item being dragged within the tree would go. False when that is where it already is, or a folder would
+    /// go inside itself.
+    /// </summary>
+    private bool TryGetDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
+    {
+        if (_dragged is not { } dragged || !TryFindDropFolder(source, out folder, out container))
+        {
+            folder = null;
+            container = null;
+            return false;
         }
 
         var folderPath = folder?.RelativePath ?? string.Empty;
@@ -152,16 +186,42 @@ public partial class ProjectView : UserControl
                                       || folderPath.StartsWith(dragged.RelativePath + separator, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>The files being dragged in from outside Jot (from Explorer, say), as paths on this computer.</summary>
+    private static List<string> DraggedFilePaths(DragEventArgs e) =>
+        (e.DataTransfer.TryGetFiles() ?? [])
+            .Select(x => x.TryGetLocalPath())
+            .OfType<string>()
+            .ToList();
+
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
-        if (!TryGetDropFolder(e.Source, out _, out var container))
+        FolderNode? folder = null;
+        TreeViewItem? container = null;
+        bool allowed;
+        DragDropEffects effect;
+
+        if (_dragged is not null)
+        {
+            // Something from this tree being moved.
+            allowed = TryGetDropFolder(e.Source, out folder, out container);
+            effect = DragDropEffects.Move;
+        }
+        else
+        {
+            // Files from outside: worth a drop if at least one is a kind Jot takes. The rest are explained after the drop.
+            allowed = DraggedFilePaths(e).Any(ProjectContentService.IsImportable)
+                      && TryFindDropFolder(e.Source, out folder, out container);
+            effect = DragDropEffects.Copy;
+        }
+
+        if (!allowed)
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropHighlight();
             return;
         }
 
-        e.DragEffects = DragDropEffects.Move;
+        e.DragEffects = effect;
         if (!ReferenceEquals(container, _dropHighlight))
         {
             ClearDropHighlight();
@@ -175,18 +235,33 @@ public partial class ProjectView : UserControl
 
     private void OnTreeDrop(object? sender, DragEventArgs e)
     {
-        var dragged = _dragged;
-        var allowed = TryGetDropFolder(e.Source, out var folder, out _);
-        ClearDropHighlight();
         e.Handled = true;
-
-        if (!allowed || dragged is null || _viewModel is null)
+        if (_viewModel is null)
+        {
+            ClearDropHighlight();
             return;
+        }
 
-        // The move rebuilds the tree, so let the drag finish first.
-        Dispatcher.UIThread.Post(() => _viewModel.MoveNode(dragged, folder), DispatcherPriority.Input);
+        var viewModel = _viewModel;
+        if (_dragged is { } dragged)
+        {
+            var allowed = TryGetDropFolder(e.Source, out var folder, out _);
+            ClearDropHighlight();
+            if (allowed)
+            {
+                // The move rebuilds the tree, so let the drag finish first.
+                Dispatcher.UIThread.Post(() => viewModel.MoveNode(dragged, folder), DispatcherPriority.Input);
+            }
+
+            return;
+        }
+
+        var paths = DraggedFilePaths(e);
+        var found = TryFindDropFolder(e.Source, out var target, out _);
+        ClearDropHighlight();
+        if (found && paths.Count > 0)
+            Dispatcher.UIThread.Post(() => viewModel.ImportFiles(paths, target), DispatcherPriority.Input);
     }
-
     private void ClearDropHighlight()
     {
         _dropHighlight?.Classes.Set("drop-target", false);

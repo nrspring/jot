@@ -183,6 +183,19 @@
 									</StackPanel>
 								</Button>
 							</StackPanel>
+
+								<!-- A picture or PDF can't be edited, but it can be copied to the Downloads folder. -->
+								<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+											IsVisible="{Binding CanDownload}">
+									<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding DownloadNotice}" />
+									<Button x:Name="DownloadButton" Classes="accent" Padding="12,7"
+											ToolTip.Tip="Save a copy in your Downloads folder">
+										<StackPanel Orientation="Horizontal" Spacing="8">
+											<PathIcon Data="{x:Static styles:JotIcons.Download}" />
+											<TextBlock Text="Download" />
+										</StackPanel>
+									</Button>
+								</StackPanel>
 						</Grid>
 						<Border Grid.Row="1" Classes="Divider" />
 
@@ -224,6 +237,26 @@
 													 TextWrapping="Wrap"
 													 Foreground="{StaticResource StrongTextBrush}" />
 							</ScrollViewer>
+
+							<!-- A picture, or the pages of a PDF, one under the other. Wider than the panel shrinks to fit; smaller stays its size. -->
+							<ScrollViewer IsVisible="{Binding IsMediaView}" HorizontalScrollBarVisibility="Disabled">
+								<ItemsControl ItemsSource="{Binding MediaPages}" Margin="24">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="18" />
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate>
+											<Border HorizontalAlignment="Center" BoxShadow="0 4 18 0 #66000000">
+												<Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="1100" />
+											</Border>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</ScrollViewer>
+							<TextBlock IsVisible="{Binding IsLoadingMedia}" Classes="Body" Text="Opening…"
+									   HorizontalAlignment="Center" VerticalAlignment="Center" />
 
 							<!-- Editing. -->
 							<ae:TextEditor x:Name="EditorBox"

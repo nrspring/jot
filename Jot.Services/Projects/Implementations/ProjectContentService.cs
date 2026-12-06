@@ -128,6 +128,150 @@ public class ProjectContentService : IProjectContentService
         }
     }
 
+    /// <summary>The largest picture or PDF that is shown or copied.</summary>
+    public const long MaxMediaBytes = 50 * 1024 * 1024;
+
+    public FileBytes ReadBytes(string projectPath, string relativePath)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            return new FileBytes(null, "That file is not part of this project.");
+
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+                return new FileBytes(null, "This file no longer exists. Refresh to see what is there now.");
+
+            if (file.Length > MaxMediaBytes)
+                return new FileBytes(null, $"This file is too large to show ({file.Length / 1024 / 1024:N0} MB). Jot shows pictures and PDFs up to {MaxMediaBytes / 1024 / 1024} MB.");
+
+            return new FileBytes(File.ReadAllBytes(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new FileBytes(null, $"Jot couldn't read this file: {ex.Message}");
+        }
+    }
+
+    public FileCopyResult CopyOut(string projectPath, string relativePath, string destinationFolder)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            return new FileCopyResult(false, "That file is not part of this project.");
+
+        if (string.IsNullOrWhiteSpace(destinationFolder))
+            return new FileCopyResult(false, "There is no folder to copy it to.");
+
+        return CopyWithoutReplacing(path, destinationFolder, makeFolder: true);
+    }
+
+    /// <summary>The kinds of file that can be added to a project from outside: notes, pictures and PDFs.</summary>
+    public static bool IsImportable(string fileName) =>
+        !fileName.StartsWith('.') && FileKinds.Of(fileName) != FileKind.Text;
+
+    public FileCopyResult Import(string projectPath, string targetFolderRelativePath, string sourcePath)
+    {
+        if (!TryResolve(projectPath, targetFolderRelativePath, out _, out var targetFolder))
+            return new FileCopyResult(false, "That folder is not part of this project.");
+
+        if (!Directory.Exists(targetFolder))
+            return new FileCopyResult(false, "The folder you dropped it on no longer exists. Refresh and try again.");
+
+        var name = Path.GetFileName(sourcePath);
+        if (Directory.Exists(sourcePath))
+            return new FileCopyResult(false, $"\"{name}\" is a folder. Jot adds files, not folders.");
+
+        if (!File.Exists(sourcePath))
+            return new FileCopyResult(false, $"\"{name}\" couldn't be found.");
+
+        if (!IsImportable(name))
+            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs and PNG or JPG pictures.");
+
+        try
+        {
+            var size = new FileInfo(sourcePath).Length;
+            var limit = FileKinds.Of(name) == FileKind.Note ? MaxViewableBytes : MaxMediaBytes;
+            if (size > limit)
+                return new FileCopyResult(false, $"\"{name}\" is too large to add ({size / 1024 / 1024:N0} MB). The limit for this kind of file is {limit / 1024 / 1024:N0} MB.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new FileCopyResult(false, $"Jot couldn't read \"{name}\": {ex.Message}");
+        }
+
+        return CopyWithoutReplacing(sourcePath, targetFolder, makeFolder: false);
+    }
+
+    /// <summary>
+    /// Copies a file into a folder under its own name, or with a number added ("report (1).pdf") if that name is taken.
+    /// Nothing already there is replaced, and a copy that fails part-way is not left behind.
+    /// </summary>
+    private static FileCopyResult CopyWithoutReplacing(string sourcePath, string destinationFolder, bool makeFolder)
+    {
+        try
+        {
+            if (!File.Exists(sourcePath))
+                return new FileCopyResult(false, "This file no longer exists. Refresh to see what is there now.");
+
+            if (makeFolder)
+                Directory.CreateDirectory(destinationFolder);
+
+            var name = Path.GetFileNameWithoutExtension(sourcePath);
+            var extension = Path.GetExtension(sourcePath);
+
+            // CreateNew fails rather than replacing a file that appears between the check and the copy, so try the next number.
+            for (var attempt = 0; attempt < 1000; attempt++)
+            {
+                var target = Path.Combine(destinationFolder, attempt == 0 ? name + extension : $"{name} ({attempt}){extension}");
+                if (File.Exists(target) || Directory.Exists(target))
+                    continue;
+
+                FileStream copy;
+                try
+                {
+                    copy = new FileStream(target, FileMode.CreateNew, FileAccess.Write);
+                }
+                catch (IOException) when (File.Exists(target))
+                {
+                    continue;   // taken just now by something else
+                }
+
+                var finished = false;
+                try
+                {
+                    using (copy)
+                    using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                        source.CopyTo(copy);
+
+                    finished = true;
+                    return new FileCopyResult(true, null, target);
+                }
+                finally
+                {
+                    // Don't leave half a file behind. This one is ours: it was made just above.
+                    if (!finished)
+                        TryDelete(target);
+                }
+            }
+
+            return new FileCopyResult(false, "There are too many copies of this file in that folder already.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new FileCopyResult(false, $"Jot couldn't copy the file: {ex.Message}");
+        }
+    }
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Left as it is.
+        }
+    }
+
     public FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))

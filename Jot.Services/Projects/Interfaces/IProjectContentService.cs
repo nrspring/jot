@@ -33,6 +33,33 @@ public interface IProjectContentService
     FileContent ReadFile(string projectPath, string relativePath);
 
     /// <summary>
+    /// Reads a file of the project as it is, for pictures and PDFs. Files over <see cref="Implementations.ProjectContentService.MaxMediaBytes"/>
+    /// are refused rather than read.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder.</param>
+    FileBytes ReadBytes(string projectPath, string relativePath);
+
+    /// <summary>
+    /// Copies a file of the project into a folder outside it, such as Downloads. Nothing there is replaced: if the name
+    /// is taken the copy gets a number, "report (1).pdf".
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder.</param>
+    /// <param name="destinationFolder">The folder to put the copy in. It is made if it isn't there.</param>
+    FileCopyResult CopyOut(string projectPath, string relativePath, string destinationFolder);
+
+    /// <summary>
+    /// Adds a file from outside the project to one of its folders, as a copy: the original is left where it is. Only notes
+    /// (.md), PDFs and PNG or JPG pictures are taken, up to a size limit. Nothing is replaced: if the name is taken the copy
+    /// gets a number, "report (1).pdf".
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="targetFolderRelativePath">The folder to add it to, relative to the project folder. Empty for the project folder itself.</param>
+    /// <param name="sourcePath">The file to copy in.</param>
+    FileCopyResult Import(string projectPath, string targetFolderRelativePath, string sourcePath);
+
+    /// <summary>
     /// Saves text to a file that is already in the project, keeping its line endings and byte-order mark as they were.
     /// The file is replaced in one step, so a failure part-way leaves the old file as it was.
     /// </summary>

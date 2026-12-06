@@ -16,6 +16,14 @@ public record ProjectEntry(string Name, string DisplayName, string RelativePath,
 /// <param name="LastWriteUtc">When the file was last changed, to notice later if something else changed it.</param>
 public record FileContent(string? Text, string? Error = null, DateTime LastWriteUtc = default);
 
+/// <summary>A file's bytes, or why they can't be read.</summary>
+public record FileBytes(byte[]? Data, string? Error = null);
+
+/// <summary>The outcome of copying a file out of the project.</summary>
+/// <param name="Reason">Why it wasn't copied.</param>
+/// <param name="SavedPath">Where the copy is. It has the file's name, or the name with a number added if that was taken.</param>
+public record FileCopyResult(bool Succeeded, string? Reason = null, string? SavedPath = null);
+
 /// <summary>The outcome of saving a file.</summary>
 /// <param name="Reason">Why it wasn't saved.</param>
 /// <param name="Conflict">True when it wasn't saved because the file was changed by something else since it was read.</param>
