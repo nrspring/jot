@@ -1,0 +1,35 @@
+namespace Jot.Services.Plugins.Models;
+
+/// <summary>How far a plugin got when Jot looked for it.</summary>
+public enum PluginStatus
+{
+    /// <summary>Made, and being called.</summary>
+    Loaded,
+
+    /// <summary>Couldn't be loaded: not a .NET assembly, a missing dependency, a constructor that threw, and the like.</summary>
+    Failed,
+
+    /// <summary>Loadable, but built for a version of the plugin contract that this Jot doesn't support.</summary>
+    Refused,
+}
+
+/// <summary>What Jot found for a plugin, as shown in Administration.</summary>
+/// <param name="FolderPath">The plugin's own folder, <c>…\plugins\Name</c>. This is what tells two plugins apart: names can repeat.</param>
+/// <param name="Name">The plugin's own name, or the folder name if it never got far enough to ask.</param>
+/// <param name="Version">The version of the plugin's DLL, if it could be read.</param>
+/// <param name="Status">How far it got.</param>
+/// <param name="Error">Why it didn't load, or null if it did.</param>
+/// <param name="Hooks">The hooks the plugin overrides, by name, such as <c>NoteSavingAsync</c>. Empty if it didn't load.</param>
+/// <param name="Place">Where it was found, which decides what it hears about.</param>
+public sealed record PluginInfo(
+    string FolderPath,
+    string Name,
+    Version? Version,
+    PluginStatus Status,
+    string? Error,
+    IReadOnlyList<string> Hooks,
+    PluginPlace Place)
+{
+    /// <summary>The plugin's folder name, which is also the name of its DLL.</summary>
+    public string FolderName => Path.GetFileName(FolderPath);
+}

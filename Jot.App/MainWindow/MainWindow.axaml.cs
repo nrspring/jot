@@ -21,17 +21,17 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
 
-        if (_closeApproved || e.Cancel || DataContext is not MainWindowViewModel { CurrentViewModel: { } page })
+        if (_closeApproved || e.Cancel || DataContext is not MainWindowViewModel viewModel)
             return;
 
-        // The question is asked asynchronously, so hold the window open until it is answered.
+        // The questions are asked asynchronously, so hold the window open until they are answered.
         e.Cancel = true;
-        _ = CloseWhenPageAllowsAsync(page);
+        _ = CloseWhenReadyAsync(viewModel);
     }
 
-    private async Task CloseWhenPageAllowsAsync(NRS.Mvvm.ViewModels.PageViewModel page)
+    private async Task CloseWhenReadyAsync(MainWindowViewModel viewModel)
     {
-        var allowed = await page.CanNavigateAwayAsync();
+        var allowed = viewModel.CurrentViewModel is not { } page || await page.CanNavigateAwayAsync();
 
         // If the page couldn't save, stay open once so the reason on the page is seen. Closing again leaves anyway:
         // a file that can never be saved must not keep the window from closing.
@@ -40,6 +40,9 @@ public partial class MainWindow : Window
             _closeHeldBack = true;
             return;
         }
+
+        // Plugins are told last, so what they hear is what happened. They are waited for, but only briefly.
+        await viewModel.AnnounceClosingAsync();
 
         _closeApproved = true;
         Close();

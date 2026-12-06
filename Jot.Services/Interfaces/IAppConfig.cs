@@ -10,4 +10,7 @@ public interface IAppConfig
 
     /// <summary>Where to offer to keep the notes the first time Jot runs.</summary>
     string SuggestedNotesRoot { get; }
+
+    /// <summary>The version of Jot that is running.</summary>
+    Version Version { get; }
 }

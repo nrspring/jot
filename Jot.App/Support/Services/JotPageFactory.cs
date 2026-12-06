@@ -6,6 +6,8 @@ using Jot.App.Sections.Administration;
 using Jot.App.Sections.Project;
 using Jot.App.Support.Constants;
 using Jot.Services.Interfaces;
+using Jot.Services.Logging;
+using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Settings.Interfaces;
 
@@ -18,6 +20,11 @@ public class JotPageFactory(
     IFileDialogService fileDialogService,
     IFolderPickerService folderPickerService,
     IProjectSelection projectSelection,
+    PluginUi pluginUi,
+    IPluginDispatcher plugins,
+    IPluginCatalog pluginCatalog,
+    IPluginLog pluginLog,
+    IAppLog log,
     IAppConfig appConfig) : PageFactory
 {
     public override Task PopulatePageViewModelFactories(ISendMessage mainWindow)
@@ -31,7 +38,7 @@ public class JotPageFactory(
             FactoryFunction = () => new PageFactoryItem
             {
                 Name = SectionConstants.HOME,
-                PageViewModel = new HomeViewModel(mainWindow, settingsService, projectService),
+                PageViewModel = new HomeViewModel(mainWindow, settingsService, projectService, plugins),
                 Control = new HomeView()
             }
         });
@@ -43,12 +50,12 @@ public class JotPageFactory(
             ShortTitle = "PJ",
             Name = SectionConstants.PROJECT,
             IsNavigable = false,
-            FactoryFunction = () => new PageFactoryItem
+            FactoryFunction = () =>
             {
-                Name = SectionConstants.PROJECT,
-                PageViewModel = new ProjectViewModel(mainWindow, projectSelection.Current
-                    ?? throw new InvalidOperationException("No project has been chosen."), projectContentService, projectService),
-                Control = new ProjectView()
+                var page = new ProjectViewModel(mainWindow, projectSelection.Current
+                    ?? throw new InvalidOperationException("No project has been chosen."), projectContentService, projectService, plugins);
+                pluginUi.Attach(page);
+                return new PageFactoryItem { Name = SectionConstants.PROJECT, PageViewModel = page, Control = new ProjectView() };
             }
         });
 
@@ -61,7 +68,7 @@ public class JotPageFactory(
             FactoryFunction = () => new PageFactoryItem
             {
                 Name = SectionConstants.ADMINISTRATION,
-                PageViewModel = new AdministrationViewModel(mainWindow, settingsService, projectService, fileDialogService, folderPickerService, appConfig),
+                PageViewModel = new AdministrationViewModel(mainWindow, settingsService, projectService, fileDialogService, folderPickerService, appConfig, pluginCatalog, pluginLog, log),
                 Control = new AdministrationView()
             }
         });

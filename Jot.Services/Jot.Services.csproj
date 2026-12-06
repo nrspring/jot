@@ -6,4 +6,8 @@
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" />
+	</ItemGroup>
+
 </Project>

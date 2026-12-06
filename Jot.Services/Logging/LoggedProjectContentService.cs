@@ -1,0 +1,135 @@
+using Jot.Services.Projects.Interfaces;
+using Jot.Services.Projects.Models;
+using Jot.Services.Support;
+
+namespace Jot.Services.Logging;
+
+/// <summary>
+/// Wraps the project content service and writes what it does to the app log: notes and folders made, saved, renamed,
+/// moved and imported, and each thing that didn't work and why. Lines start with the project's folder name and give
+/// paths from the project, never what a note says. Reading is only logged when it fails.
+/// </summary>
+internal sealed class LoggedProjectContentService(IProjectContentService inner, IAppLog log) : IProjectContentService
+{
+    public FolderListing List(string projectPath, string relativePath)
+    {
+        var result = Guard(projectPath, $"list {Place(relativePath)}", () => inner.List(projectPath, relativePath));
+        if (result.Error is not null)
+            log.Warning($"{Tag(projectPath)} Couldn't list {Place(relativePath)}: {result.Error}");
+        return result;
+    }
+
+    public OperationResult CreateFolder(string projectPath, string parentRelativePath, string displayName) =>
+        Operation(projectPath, $"create folder \"{displayName}\" in {Place(parentRelativePath)}",
+            $"Created folder \"{displayName}\" in {Place(parentRelativePath)}", () => inner.CreateFolder(projectPath, parentRelativePath, displayName));
+
+    public FileContent ReadFile(string projectPath, string relativePath)
+    {
+        var result = Guard(projectPath, $"read {relativePath}", () => inner.ReadFile(projectPath, relativePath));
+        if (result.Error is not null)
+            log.Warning($"{Tag(projectPath)} Couldn't read {relativePath}: {result.Error}");
+        return result;
+    }
+
+    public FileBytes ReadBytes(string projectPath, string relativePath)
+    {
+        var result = Guard(projectPath, $"read {relativePath}", () => inner.ReadBytes(projectPath, relativePath));
+        if (result.Error is not null)
+            log.Warning($"{Tag(projectPath)} Couldn't read {relativePath}: {result.Error}");
+        return result;
+    }
+
+    public FileCopyResult CopyOut(string projectPath, string relativePath, string destinationFolder)
+    {
+        var result = Guard(projectPath, $"copy {relativePath} out", () => inner.CopyOut(projectPath, relativePath, destinationFolder));
+        Report(projectPath, result.Succeeded, $"copy {relativePath} out to {destinationFolder}", $"Copied {relativePath} out to {destinationFolder}", result.Reason);
+        return result;
+    }
+
+    public FileCopyResult Import(string projectPath, string targetFolderRelativePath, string sourcePath)
+    {
+        var name = Path.GetFileName(sourcePath);
+        var result = Guard(projectPath, $"import {name}", () => inner.Import(projectPath, targetFolderRelativePath, sourcePath));
+        Report(projectPath, result.Succeeded, $"import {name} into {Place(targetFolderRelativePath)}", $"Imported {name} into {Place(targetFolderRelativePath)}", result.Reason);
+        return result;
+    }
+
+    public FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc)
+    {
+        var result = Guard(projectPath, $"save {relativePath}", () => inner.WriteFile(projectPath, relativePath, text, expectedLastWriteUtc));
+        if (result.Succeeded)
+            log.Info($"{Tag(projectPath)} Saved {relativePath}");
+        else if (result.Conflict)
+            log.Warning($"{Tag(projectPath)} Didn't save {relativePath}: it was changed by something else since it was opened.");
+        else
+            log.Warning($"{Tag(projectPath)} Couldn't save {relativePath}: {result.Reason}");
+        return result;
+    }
+
+    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png)
+    {
+        var result = Guard(projectPath, $"save a picture for {documentRelativePath}", () => inner.SaveImage(projectPath, documentRelativePath, png));
+        Report(projectPath, result.Succeeded, $"save a pasted picture for {documentRelativePath}",
+            $"Saved a pasted picture for {documentRelativePath} as {result.RelativeLink}", result.Reason);
+        return result;
+    }
+
+    public OperationResult CreateNote(string projectPath, string parentRelativePath, string title) =>
+        Operation(projectPath, $"create note \"{title}\" in {Place(parentRelativePath)}",
+            $"Created note \"{title}\" in {Place(parentRelativePath)}", () => inner.CreateNote(projectPath, parentRelativePath, title));
+
+    public OperationResult RenameNote(string projectPath, string relativePath, string newTitle) =>
+        Operation(projectPath, $"rename {relativePath} to \"{newTitle}\"",
+            $"Renamed {relativePath} to \"{newTitle}\"", () => inner.RenameNote(projectPath, relativePath, newTitle));
+
+    public OperationResult SetStarred(string projectPath, string relativePath, bool starred) =>
+        Operation(projectPath, $"{(starred ? "star" : "unstar")} {relativePath}",
+            $"{(starred ? "Starred" : "Unstarred")} {relativePath}", () => inner.SetStarred(projectPath, relativePath, starred));
+
+    public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath) =>
+        Operation(projectPath, $"move {relativePath} to {Place(targetFolderRelativePath)}",
+            $"Moved {relativePath} to {Place(targetFolderRelativePath)}", () => inner.Move(projectPath, relativePath, targetFolderRelativePath));
+
+    public IReadOnlyList<ProjectEntry> FindUnregisteredFolders(string projectPath) => inner.FindUnregisteredFolders(projectPath);
+
+    public OperationResult AdoptFolder(string projectPath, string relativePath, string? newFolderName) =>
+        Operation(projectPath, $"adopt folder {relativePath}",
+            newFolderName is null ? $"Adopted folder {relativePath}" : $"Adopted folder {relativePath} as \"{newFolderName}\"",
+            () => inner.AdoptFolder(projectPath, relativePath, newFolderName));
+
+    /// <summary>Runs a call that gives an <see cref="OperationResult"/> and writes down how it went.</summary>
+    private OperationResult Operation(string projectPath, string attempt, string done, Func<OperationResult> call)
+    {
+        var result = Guard(projectPath, attempt, call);
+        Report(projectPath, result.Succeeded, attempt, done, result.Reason);
+        return result;
+    }
+
+    private void Report(string projectPath, bool succeeded, string attempt, string done, string? reason)
+    {
+        if (succeeded)
+            log.Info($"{Tag(projectPath)} {done}");
+        else
+            log.Warning($"{Tag(projectPath)} Couldn't {attempt}: {reason}");
+    }
+
+    /// <summary>Runs the call, and if it throws writes that down before letting it go on.</summary>
+    private T Guard<T>(string projectPath, string attempt, Func<T> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (Exception ex)
+        {
+            log.Error($"{Tag(projectPath)} Couldn't {attempt}: it threw.", ex);
+            throw;
+        }
+    }
+
+    /// <summary>Every line starts with the project, by its folder name.</summary>
+    private static string Tag(string projectPath) => $"[{Path.GetFileName(Path.TrimEndingDirectorySeparator(projectPath))}]";
+
+    /// <summary>A folder of the project in words: its path, or "the project folder" for the top.</summary>
+    private static string Place(string relativePath) => string.IsNullOrEmpty(relativePath) ? "the project folder" : relativePath;
+}

@@ -9,6 +9,9 @@ using NRS.Mvvm.Models;
 using NRS.Mvvm.Support.Constants;
 using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
+using Jot.Plugins;
+using Jot.Services.Plugins.Interfaces;
+using Jot.Services.Support;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Implementations;
 using Jot.Services.Projects.Interfaces;
@@ -20,7 +23,7 @@ namespace Jot.App.Sections.Project;
 /// The project the user chose on the Projects page: its folders and files as a tree on the left, and the open
 /// document on the right. A new one is built each time a project is opened.
 /// </summary>
-public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService) : PageViewModel(mainWindow)
+public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins) : PageViewModel(mainWindow)
 {
     private FolderNode _root = null!;
 
@@ -62,15 +65,18 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Saves the new name. If it is refused, the box stays open with the reason.</summary>
     [RelayCommand]
-    public void CommitRename() => Commit(keepOpenOnError: true);
+    public Task CommitRename() => CommitAsync(keepOpenOnError: true);
 
     /// <summary>Clicking away saves too. If it is refused there is nothing to keep open, so the reason goes on the page.</summary>
-    public void EndRename() => Commit(keepOpenOnError: false);
+    public Task EndRename() => CommitAsync(keepOpenOnError: false);
 
-    private void Commit(bool keepOpenOnError)
+    /// <summary>True while a rename is waiting for plugins, so Enter and losing focus together don't rename twice.</summary>
+    private bool _renamingProject;
+
+    private async Task CommitAsync(bool keepOpenOnError)
     {
         // Enter closes the box, which can also end its focus; the second call finds nothing to do.
-        if (!IsRenaming)
+        if (!IsRenaming || _renamingProject)
             return;
 
         var newName = RenameText.Trim();
@@ -80,32 +86,43 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             return;
         }
 
-        var result = projectService.RenameProject(Project, newName);
-        if (!result.Succeeded)
+        _renamingProject = true;
+        try
         {
-            if (keepOpenOnError)
+            var oldName = Project.Name;
+            var veto = await plugins.ProjectRenamingAsync(new ProjectRenamingArgs(oldName, Project.Path, newName));
+            var result = veto is null ? projectService.RenameProject(Project, newName) : OperationResult.Refused(veto.Message);
+            if (!result.Succeeded)
             {
-                RenameError = result.Reason;
-            }
-            else
-            {
-                ShowToast(result.Reason ?? "Jot couldn't rename the project.");
-                CancelRename();
+                if (keepOpenOnError)
+                {
+                    RenameError = result.Reason;
+                }
+                else
+                {
+                    ShowToast(result.Reason ?? "Jot couldn't rename the project.");
+                    CancelRename();
+                }
+
+                return;
             }
 
-            return;
+            IsRenaming = false;
+            RenameError = null;
+            PageError = null;
+
+            Project = Project with { Name = newName };
+            OnPropertyChanged(nameof(Name));
+            _root.Name = newName;
+            UpdateDocumentLocation();
+
+            plugins.ProjectRenamed(new ProjectRenamedArgs(newName, Project.Path, oldName));
+            _ = MainWindow.SendMessage(this, AppMessageConstants.PROJECT_RENAMED, Project);
         }
-
-        IsRenaming = false;
-        RenameError = null;
-        PageError = null;
-
-        Project = Project with { Name = newName };
-        OnPropertyChanged(nameof(Name));
-        _root.Name = newName;
-        UpdateDocumentLocation();
-
-        _ = MainWindow.SendMessage(this, AppMessageConstants.PROJECT_RENAMED, Project);
+        finally
+        {
+            _renamingProject = false;
+        }
     }
 
     #endregion
@@ -307,7 +324,36 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     #endregion
 
     /// <summary>Where a file or folder of the list is on this PC.</summary>
-    public string FullPathOf(FolderNode node) => Path.GetFullPath(Path.Combine(Project.Path, node.RelativePath));
+    public string FullPathOf(FolderNode node) => FullPathFor(node.RelativePath);
+
+    #region Plugins
+
+    private string FullPathFor(string relativePath) => Path.GetFullPath(Path.Combine(Project.Path, relativePath));
+
+    private NoteArgs NoteArgsFor(string relativePath) => new(Project.Name, Project.Path, relativePath, FullPathFor(relativePath));
+
+    private FolderArgs FolderArgsFor(string relativePath) => new(Project.Name, Project.Path, relativePath, FullPathFor(relativePath));
+
+    /// <summary>The file plugins were last told was opened and not yet closed, so each open has a close.</summary>
+    private string? _announcedNote;
+
+    private void AnnounceNoteOpened(string relativePath)
+    {
+        AnnounceNoteClosed();
+        _announcedNote = relativePath;
+        plugins.NoteOpened(NoteArgsFor(relativePath));
+    }
+
+    private void AnnounceNoteClosed()
+    {
+        if (_announcedNote is not { } open)
+            return;
+
+        _announcedNote = null;
+        plugins.NoteClosed(NoteArgsFor(open));
+    }
+
+    #endregion
 
     /// <summary>Why the document can't be shown, when it can't.</summary>
     [ObservableProperty]
@@ -395,9 +441,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Switches between editing the document and viewing it. Leaving edit mode saves.</summary>
     [RelayCommand]
-    public void ToggleEdit()
+    public async Task ToggleEdit()
     {
-        if (IsEditing && !TrySave(force: false))
+        if (IsEditing && !await TrySaveAsync(force: false))
             return;
 
         IsEditing = !IsEditing;
@@ -409,11 +455,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public event EventHandler? EditorFocusRequested;
 
     [RelayCommand(CanExecute = nameof(IsDirty))]
-    public void Save() => TrySave(force: false);
+    public Task Save() => TrySaveAsync(force: false).AsTask();
 
     /// <summary>After a conflict: save the text here over what changed outside Jot.</summary>
     [RelayCommand]
-    public void KeepMyVersion() => TrySave(force: true);
+    public Task KeepMyVersion() => TrySaveAsync(force: true).AsTask();
 
     /// <summary>After a conflict: let go of the edits here and read the file as it is now.</summary>
     [RelayCommand]
@@ -432,34 +478,62 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         _autosave.Start();
     }
 
-    private void OnAutosaveTick(object? sender, EventArgs e) => TrySave(force: false);
+    private async void OnAutosaveTick(object? sender, EventArgs e) => await TrySaveAsync(force: false, isAutosave: true);
+
+    /// <summary>One save at a time: a save waiting for plugins must finish before the next one looks at what is unsaved.</summary>
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     /// <summary>
-    /// Writes the document if it has changed. If it can't be, the edits stay in the text box and the reason is shown.
+    /// Writes the document if it has changed, once plugins have had the chance to refuse. If it can't be, the edits stay
+    /// in the text box and the reason is shown. Completes at once when no plugin is asked.
     /// </summary>
     /// <param name="force">Save even though the file was changed outside Jot.</param>
+    /// <param name="isAutosave">True when Jot is saving by itself rather than because the user asked or is leaving the note.</param>
     /// <returns>False if there were changes and they could not be saved.</returns>
-    private bool TrySave(bool force)
+    private async ValueTask<bool> TrySaveAsync(bool force, bool isAutosave = false)
     {
         _autosave?.Stop();
-        if (DocumentPath is not { } path || !IsDirty)
-            return true;
-
-        var result = content.WriteFile(Project.Path, path, DocumentText, force ? null : _fileWriteUtc);
-        if (!result.Succeeded)
+        await _saveLock.WaitAsync();
+        try
         {
-            SaveError = result.Reason;
-            IsConflict = result.Conflict;
-            return false;
-        }
+            if (DocumentPath is not { } path || !IsDirty)
+                return true;
 
-        _savedText = DocumentText;
-        _fileWriteUtc = result.LastWriteUtc;
-        IsDirty = false;
-        SaveError = null;
-        IsConflict = false;
-        UpdateTitleFromFile(path);
-        return true;
+            var note = NoteArgsFor(path);
+            var veto = await plugins.NoteSavingAsync(new NoteSavingArgs(note.ProjectName, note.ProjectPath, note.RelativePath, note.FullPath, isAutosave));
+
+            // While the plugins were asked the document may have been closed or read again, which leaves nothing to save.
+            if (!string.Equals(DocumentPath, path, StringComparison.OrdinalIgnoreCase) || !IsDirty)
+                return true;
+
+            if (veto is not null)
+            {
+                SaveError = veto.Message;
+                IsConflict = false;
+                return false;
+            }
+
+            var result = content.WriteFile(Project.Path, path, DocumentText, force ? null : _fileWriteUtc);
+            if (!result.Succeeded)
+            {
+                SaveError = result.Reason;
+                IsConflict = result.Conflict;
+                return false;
+            }
+
+            _savedText = DocumentText;
+            _fileWriteUtc = result.LastWriteUtc;
+            IsDirty = false;
+            SaveError = null;
+            IsConflict = false;
+            UpdateTitleFromFile(path);
+            plugins.NoteUpdated(note);
+            return true;
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
     }
 
     /// <summary>A note is listed by its first heading, which an edit may have changed.</summary>
@@ -511,15 +585,18 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Saves the new title. If it is refused, the box stays open with the reason.</summary>
     [RelayCommand]
-    public void CommitNoteRename() => CommitNote(keepOpenOnError: true);
+    public Task CommitNoteRename() => CommitNoteAsync(keepOpenOnError: true);
 
     /// <summary>Clicking away saves too. If it is refused there is nothing to keep open, so the reason goes in a toast.</summary>
-    public void EndNoteRename() => CommitNote(keepOpenOnError: false);
+    public Task EndNoteRename() => CommitNoteAsync(keepOpenOnError: false);
 
-    private void CommitNote(bool keepOpenOnError)
+    /// <summary>True while a rename is waiting for the save and for plugins, so Enter and losing focus together don't rename twice.</summary>
+    private bool _renamingNote;
+
+    private async Task CommitNoteAsync(bool keepOpenOnError)
     {
         // Enter closes the box, which can also end its focus; the second call finds nothing to do.
-        if (!IsRenamingNote || DocumentPath is not { } path)
+        if (!IsRenamingNote || _renamingNote || DocumentPath is not { } path)
             return;
 
         var title = NoteRenameText.Trim();
@@ -529,43 +606,60 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             return;
         }
 
-        // The title is the note's first line, so what has been typed in the note is saved first. If that fails the reason is already on the page.
-        if (!TrySave(force: false))
+        _renamingNote = true;
+        try
         {
-            CancelNoteRename();
-            return;
-        }
-
-        var result = content.RenameNote(Project.Path, path, title);
-        if (!result.Succeeded)
-        {
-            if (keepOpenOnError)
+            // The title is the note's first line, so what has been typed in the note is saved first. If that fails the reason is already on the page.
+            if (!await TrySaveAsync(force: false))
             {
-                NoteRenameError = result.Reason;
-            }
-            else
-            {
-                ShowToast(result.Reason ?? "Jot couldn't rename the note.");
                 CancelNoteRename();
+                return;
             }
 
-            return;
+            var oldTitle = DocumentTitle;
+            var veto = await plugins.NoteRenamingAsync(new NoteRenamingArgs(Project.Name, Project.Path, path, FullPathFor(path), oldTitle, title));
+
+            // The user may have gone to another note while plugins were asked; the rename belongs to this one.
+            if (!string.Equals(DocumentPath, path, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var result = veto is null ? content.RenameNote(Project.Path, path, title) : OperationResult.Refused(veto.Message);
+            if (!result.Succeeded)
+            {
+                if (keepOpenOnError)
+                {
+                    NoteRenameError = result.Reason;
+                }
+                else
+                {
+                    ShowToast(result.Reason ?? "Jot couldn't rename the note.");
+                    CancelNoteRename();
+                }
+
+                return;
+            }
+
+            IsRenamingNote = false;
+            NoteRenameError = null;
+
+            // The file has a new first line, and perhaps new links: show it as it is now.
+            OpenDocument(path, title);
+            UpdateTitleFromFile(path);
+            if (!string.IsNullOrEmpty(result.Reason))
+                ShowToast(result.Reason, good: true);
+
+            plugins.NoteRenamed(new NoteRenamedArgs(Project.Name, Project.Path, path, FullPathFor(path), oldTitle, title));
         }
-
-        IsRenamingNote = false;
-        NoteRenameError = null;
-
-        // The file has a new first line, and perhaps new links: show it as it is now.
-        OpenDocument(path, title);
-        UpdateTitleFromFile(path);
-        if (!string.IsNullOrEmpty(result.Reason))
-            ShowToast(result.Reason, good: true);
+        finally
+        {
+            _renamingNote = false;
+        }
     }
 
     #endregion
 
     /// <summary>Saves any unsaved edits before leaving the page. If they can't be saved, the user stays to see why.</summary>
-    public override Task<bool> CanNavigateAwayAsync() => Task.FromResult(TrySave(force: false));
+    public override Task<bool> CanNavigateAwayAsync() => TrySaveAsync(force: false).AsTask();
 
     #endregion
 
@@ -627,22 +721,53 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (_selecting || value is not { IsPlaceholder: false })
             return;
 
+        var opensAnotherFile = value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase);
+
         // Moving to another document saves this one first. If that fails, stay on it: the edits and the reason are on screen.
-        if (value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase) && !TrySave(force: false))
+        if (opensAnotherFile)
         {
-            _selecting = true;
-            SelectedNode = DocumentPath is null ? null : FindNode(DocumentPath, expand: false);
-            _selecting = false;
-            return;
+            var save = TrySaveAsync(force: false);
+            if (!save.IsCompleted)
+            {
+                // Plugins are being asked about the save, which can take a moment. Stay here until they answer, then go on.
+                RestoreSelection();
+                _ = GoOnWhenSavedAsync(save, value.RelativePath);
+                return;
+            }
+
+            if (!save.Result)
+            {
+                RestoreSelection();
+                return;
+            }
         }
 
         CurrentPath = FolderOf(value);
-        if (value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase))
+        if (value.IsFolder)
+            plugins.FolderOpened(FolderArgsFor(value.RelativePath));
+
+        if (opensAnotherFile)
         {
             // A message about something done earlier doesn't belong over the next document.
             PageError = null;
             OpenDocument(value.RelativePath, value.Name);
+            AnnounceNoteOpened(value.RelativePath);
         }
+    }
+
+    /// <summary>Puts the selection back on the open document.</summary>
+    private void RestoreSelection()
+    {
+        _selecting = true;
+        SelectedNode = DocumentPath is null ? null : FindNode(DocumentPath, expand: false);
+        _selecting = false;
+    }
+
+    /// <summary>Opens the file that was chosen while a save was waiting for plugins, if the save went through.</summary>
+    private async Task GoOnWhenSavedAsync(ValueTask<bool> save, string relativePath)
+    {
+        if (await save && FindNode(relativePath, expand: false) is { } node)
+            SelectedNode = node;
     }
 
     /// <summary>The folder a node is, or the folder a file is in.</summary>
@@ -1051,9 +1176,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Reads everything again, for changes made outside Jot, and stays where it was if that is still there.</summary>
     [RelayCommand]
-    public void Refresh()
+    public async Task Refresh()
     {
-        if (!TrySave(force: false))
+        if (!await TrySaveAsync(force: false))
             return;
 
         // An explicit refresh asks again about folders the user said "Not now" to.
@@ -1063,10 +1188,20 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         RebuildTree();
     }
 
+    /// <summary>
+    /// Reads the tree again because something outside the user's own actions, a plugin, made or changed files. Unlike
+    /// <see cref="Refresh"/> it doesn't save first (that would be a save the user didn't ask for), and it never throws
+    /// away unsaved edits: if the open note has any, it stays as it is and the usual clash check deals with its file
+    /// when the user saves. It doesn't look for folders without a settings file, which can open a question to answer.
+    /// Call on the UI thread.
+    /// </summary>
+    public void RefreshAfterOutsideChange() => RebuildTree(keepEdits: true);
+
     /// <summary>Reads the tree again, keeping the same folders open, the same item selected and the same document open where they still exist.</summary>
     /// <param name="remap">Gives the new path of something that has been moved, so what was open or selected under its old path is found again.</param>
     /// <param name="alsoExpand">A folder to open as well, such as the one something was just moved into.</param>
-    private void RebuildTree(Func<string, string>? remap = null, string? alsoExpand = null)
+    /// <param name="keepEdits">Leave the open document alone while it has unsaved edits, even if its file has changed or gone.</param>
+    private void RebuildTree(Func<string, string>? remap = null, string? alsoExpand = null, bool keepEdits = false)
     {
         remap ??= static path => path;
         var selectedPath = SelectedNode is { IsPlaceholder: false } selected ? remap(selected.RelativePath) : string.Empty;
@@ -1105,14 +1240,17 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var full = Path.Combine(Project.Path, DocumentPath);
         if (!File.Exists(full))
         {
-            CloseDocument();
+            if (!(keepEdits && IsDirty))
+                CloseDocument();
+
             return;
         }
 
         // Read the document again only if it changed meanwhile, or is a page whose place on disk changed (the browser view
         // reads it from there). Otherwise what is on screen stays as it is: the same sheet, the same pages, the same place.
         var name = FindNode(DocumentPath, expand: false)?.Name ?? Path.GetFileName(DocumentPath);
-        if (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase)))
+        if (!(keepEdits && IsDirty)
+            && (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase))))
         {
             _preferredSheet = SelectedSheet?.Name;
             OpenDocument(DocumentPath, name);
@@ -1126,6 +1264,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void CloseDocument()
     {
+        AnnounceNoteClosed();
         _autosave?.Stop();
         ClearMedia();
         _savedText = string.Empty;
@@ -1231,11 +1370,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Renames the folder as suggested (or as edited), and gives it its settings file.</summary>
     [RelayCommand(CanExecute = nameof(CanRenameReviewed))]
-    public void RenameReviewed() => FinishReview(ReviewNewName);
+    public Task RenameReviewed() => FinishReview(ReviewNewName);
 
     /// <summary>Gives the folder its settings file and leaves its name alone.</summary>
     [RelayCommand]
-    public void KeepReviewedName() => FinishReview(null);
+    public Task KeepReviewedName() => FinishReview(null);
 
     /// <summary>Decides nothing: the folder is offered again when the project is next opened or refreshed.</summary>
     [RelayCommand]
@@ -1248,15 +1387,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         ShowNextReview();
     }
 
-    private bool CanRenameReviewed() => ProjectNaming.GetProblem(ProjectNaming.Normalize(ReviewNewName)) is null;
+    private bool CanRenameReviewed() => ProjectNaming.GetFolderProblem(ProjectNaming.Normalize(ReviewNewName)) is null;
 
-    private void FinishReview(string? newFolderName)
+    private async Task FinishReview(string? newFolderName)
     {
         if (_reviewing is null)
             return;
 
         // A rename can move the open document, so put any edits to it safely on disk first.
-        if (!TrySave(force: false))
+        if (!await TrySaveAsync(force: false))
         {
             ReviewError = SaveError;
             return;
@@ -1281,7 +1420,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             return "The folder name will appear here";
 
         var normalized = ProjectNaming.Normalize(name);
-        return ProjectNaming.GetProblem(normalized) ?? normalized;
+        return ProjectNaming.GetFolderProblem(normalized) ?? normalized;
     }
 
     #endregion
@@ -1301,7 +1440,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// Moves a folder or file into the folder <paramref name="target"/> is (or, for a file, the folder it is in). A null
     /// target is the project itself. Does nothing if it would go where it already is.
     /// </summary>
-    public void MoveNode(FolderNode source, FolderNode? target)
+    public async Task MoveNodeAsync(FolderNode source, FolderNode? target)
     {
         if (source.IsPlaceholder)
             return;
@@ -1321,10 +1460,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
 
         // What is open is written first: to its old place if it is the thing being moved, so the edits come along, and because the tree is read again afterwards.
-        if (!TrySave(force: false))
+        if (!await TrySaveAsync(force: false))
             return;
 
-        var result = content.Move(Project.Path, source.RelativePath, targetFolder);
+        var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, source.RelativePath, FullPathFor(source.RelativePath), targetFolder));
+        var result = veto is null ? content.Move(Project.Path, source.RelativePath, targetFolder) : OperationResult.Refused(veto.Message);
         if (!result.Succeeded)
         {
             ShowToast(result.Reason ?? "Jot couldn't move that.");
@@ -1338,6 +1478,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         if (DocumentPath is { } document)
             DocumentPath = Remap(document);
+
+        if (_announcedNote is { } announced)
+            _announcedNote = Remap(announced);
+
+        plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), oldPath));
 
         // Show it where it is now, and keep the same note open.
         RebuildTree(Remap, targetFolder);
@@ -1354,13 +1499,13 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// Adds files dropped from outside Jot to the folder <paramref name="target"/> is (or, for a file, the folder it is in);
     /// a null target is the project itself. Files that can't be added are named with the reason; the rest still go in.
     /// </summary>
-    public void ImportFiles(IReadOnlyList<string> paths, FolderNode? target)
+    public async Task ImportFilesAsync(IReadOnlyList<string> paths, FolderNode? target)
     {
         if (paths.Count == 0)
             return;
 
         // What is open is written first, because the tree is read again afterwards.
-        if (!TrySave(force: false))
+        if (!await TrySaveAsync(force: false))
             return;
 
         var targetFolder = target is null ? string.Empty : FolderOf(target);
@@ -1373,11 +1518,28 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths.Where(x => !notes.Contains(Path.TrimEndingDirectorySeparator(x))))
         {
+            // Plugins are only asked about files Jot would take. The rest go on to be refused with the usual reason.
+            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+            var veto = !Directory.Exists(path) && ProjectContentService.IsImportable(name)
+                ? await plugins.NoteCreatingAsync(new NoteCreatingArgs(Project.Name, Project.Path, targetFolder, name, NoteSource.Imported))
+                : null;
+            if (veto is not null)
+            {
+                problems.Add(veto.Message);
+                continue;
+            }
+
             var result = content.Import(Project.Path, targetFolder, path);
             if (result.Succeeded && result.SavedPath is not null)
-                added.Add(Path.GetRelativePath(Project.Path, result.SavedPath));
+            {
+                var relative = Path.GetRelativePath(Project.Path, result.SavedPath);
+                added.Add(relative);
+                plugins.NoteCreated(NoteArgsFor(relative));
+            }
             else if (result.Reason is not null)
+            {
                 problems.Add(result.Reason);
+            }
         }
 
         PageError = null;
@@ -1437,7 +1599,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
                 return _newItemKind == NewItemKind.Note ? "The file name will appear here" : "The folder name will appear here";
 
             var normalized = ProjectNaming.Normalize(NewItemBaseName());
-            var problem = ProjectNaming.GetProblem(normalized);
+            var problem = NewItemProblem(normalized);
             return problem ?? (_newItemKind == NewItemKind.Note ? normalized + ProjectContentService.NoteExtension : normalized);
         }
     }
@@ -1465,12 +1627,22 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public void CancelNewItem() => IsNewItemVisible = false;
 
     [RelayCommand(CanExecute = nameof(CanCreateNewItem))]
-    public void CreateNewItem()
+    public async Task CreateNewItem()
     {
+        // The dialog stays open and can change while plugins are asked, so what was chosen is taken now.
         var isNote = _newItemKind == NewItemKind.Note;
-        var result = isNote
-            ? content.CreateNote(Project.Path, CurrentPath, NewItemName)
-            : content.CreateFolder(Project.Path, CurrentPath, NewItemName);
+        var parentPath = CurrentPath;
+        var typed = NewItemName;
+        var baseName = ProjectNaming.Normalize(NewItemBaseName());
+
+        var veto = isNote
+            ? await plugins.NoteCreatingAsync(new NoteCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim(), NoteSource.Created))
+            : await plugins.FolderCreatingAsync(new FolderCreatingArgs(Project.Name, Project.Path, parentPath, typed.Trim()));
+        var result = veto is not null
+            ? OperationResult.Refused(veto.Message)
+            : isNote
+                ? content.CreateNote(Project.Path, parentPath, typed)
+                : content.CreateFolder(Project.Path, parentPath, typed);
         if (!result.Succeeded)
         {
             NewItemError = result.Reason;
@@ -1479,12 +1651,16 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         IsNewItemVisible = false;
 
+        var newPath = Path.Combine(parentPath, isNote ? baseName + ProjectContentService.NoteExtension : baseName);
+        if (isNote)
+            plugins.NoteCreated(NoteArgsFor(newPath));
+        else
+            plugins.FolderCreated(FolderArgsFor(newPath));
+
         // Show it: put it in the tree under the folder it was made in, and select it. A new note opens on the right.
-        var baseName = ProjectNaming.Normalize(NewItemBaseName());
-        var newPath = Path.Combine(CurrentPath, isNote ? baseName + ProjectContentService.NoteExtension : baseName);
-        var created = content.List(Project.Path, CurrentPath).Entries
+        var created = content.List(Project.Path, parentPath).Entries
             .FirstOrDefault(x => x.RelativePath.Equals(newPath, StringComparison.OrdinalIgnoreCase));
-        if (created is null || FindNode(CurrentPath) is not { } parent)
+        if (created is null || FindNode(parentPath) is not { } parent)
             return;
 
         // If the folder hasn't been read yet, opening it reads the new item along with the rest.
@@ -1502,7 +1678,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
     }
 
-    private bool CanCreateNewItem() => ProjectNaming.GetProblem(ProjectNaming.Normalize(NewItemBaseName())) is null;
+    private bool CanCreateNewItem() => NewItemProblem(ProjectNaming.Normalize(NewItemBaseName())) is null;
+
+    /// <summary>Why the name can't be used. A folder can't be called "plugins"; a note can, as it is only a file.</summary>
+    private string? NewItemProblem(string normalized) =>
+        _newItemKind == NewItemKind.Note ? ProjectNaming.GetProblem(normalized) : ProjectNaming.GetFolderProblem(normalized);
 
     /// <summary>The name the file or folder is made from: what was typed, less a ".md" the user added to a note's name.</summary>
     private string NewItemBaseName()

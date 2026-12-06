@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Notifications;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Jot.App.MainWindow;
 using Jot.App.Support.ExtensionMethods;
+using Jot.Services.Logging;
 using Jot.Services.Support.ExtensionMethods;
 
 namespace Jot.App;
@@ -27,12 +29,25 @@ public partial class App : Application
         RegisterServices(collection);
 
         var serviceProvider = collection.BuildServiceProvider();
+        WatchForCrashes(serviceProvider.GetRequiredService<IAppLog>());
         var mainViewModel = serviceProvider.GetRequiredService<MainWindowViewModel>();
         mainWindow.DataContext = mainViewModel;
 
         base.OnFrameworkInitializationCompleted();
 
         await mainViewModel.Initialize();
+    }
+
+    /// <summary>
+    /// Writes anything that escapes to the log, so a crash leaves a trace. Nothing is marked as handled: this only
+    /// records, and Jot goes on to do what it would have done anyway.
+    /// </summary>
+    private static void WatchForCrashes(IAppLog log)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            log.Error(e.IsTerminating ? "Jot crashed: an exception wasn't handled." : "An exception wasn't handled.", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => log.Warning("A background task failed and nothing was watching it: " + e.Exception.GetBaseException().Message);
+        Dispatcher.UIThread.UnhandledException += (_, e) => log.Error("An exception wasn't handled on the window's thread.", e.Exception);
     }
 
     private void RegisterServices(IServiceCollection services)

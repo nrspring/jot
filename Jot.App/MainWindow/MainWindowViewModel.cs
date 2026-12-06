@@ -9,10 +9,14 @@ using NRS.Mvvm.Support.Constants;
 using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
 using Jot.App.Support.Services;
+using Jot.Plugins;
+using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Interfaces;
+using Jot.Services.Logging;
 using Jot.Services.Projects.Models;
 using Jot.Services.Settings.Interfaces;
 using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 
 namespace Jot.App.MainWindow;
 
@@ -21,7 +25,10 @@ public partial class MainWindowViewModel(
     ISettingsService settingsService,
     IFolderPickerService folderPickerService,
     IProjectSelection projectSelection,
-    IAppConfig appConfig) : SpinningViewModelBase, ISendMessage
+    IAppConfig appConfig,
+    IPluginCatalog pluginCatalog,
+    IPluginDispatcher plugins,
+    IAppLog log) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
 
@@ -59,11 +66,16 @@ public partial class MainWindowViewModel(
     public async Task Initialize()
     {
         settingsService.Load();
+        LogStarted();
 
         if (!settingsService.HasUsableNotesRoot)
         {
             // Either a first run, or the folder chosen last time has gone (renamed, deleted, drive missing).
             var previous = settingsService.NotesRoot;
+            if (!string.IsNullOrWhiteSpace(previous))
+                log.Warning($"The notes folder can't be found: {previous}");
+            else
+                log.Info("No notes folder is set yet. Asking for one.");
             NotesRootPromptMessage = string.IsNullOrWhiteSpace(previous)
                 ? "Jot keeps your notes in a folder on this computer. Each project is a subfolder of it. Choose where that folder should be."
                 : $"Jot can't find your notes folder:\n{previous}\nChoose it again, or pick a new place.";
@@ -77,15 +89,95 @@ public partial class MainWindowViewModel(
         IsSpinning = true;
         try
         {
+            await StartPluginsAsync();
             await _pageFactory.PopulatePageViewModelFactories(this);
             PopulatePageCatalog();
             await LoadPage(SectionConstants.HOME);
+            AnnounceStarted();
         }
         finally
         {
             IsSpinning = false;
         }
     }
+
+    private bool _startLogged;
+
+    /// <summary>Writes down how Jot started, once. It is after the settings are read, so it goes to the notes folder's logs when there is one.</summary>
+    private void LogStarted()
+    {
+        if (_startLogged)
+            return;
+
+        _startLogged = true;
+        log.Info($"Jot {VersionInfo.VERSION} started on {RuntimeInformation.OSDescription} ({RuntimeInformation.FrameworkDescription}).");
+        log.Info($"Data folder: {appConfig.DataLocation}");
+        log.Info($"Notes folder: {(string.IsNullOrWhiteSpace(settingsService.NotesRoot) ? "not set" : Path.GetFullPath(settingsService.NotesRoot))}");
+    }
+
+    #region Plugins
+
+    private Task? _pluginStart;
+    private bool _pluginsReady;
+    private bool _startedAnnounced;
+    private bool _closingAnnounced;
+    private bool _closingLogged;
+
+    /// <summary>
+    /// Finds the plugins and starts them, once, now that the notes folder is known. Loading reads DLLs, so it is done
+    /// off the UI thread. A plugin that is slow to start holds this up for at most its time limit.
+    /// </summary>
+    private Task StartPluginsAsync() => _pluginStart ??= StartPluginsCoreAsync();
+
+    private async Task StartPluginsCoreAsync()
+    {
+        await Task.Run(pluginCatalog.Load);
+        await pluginCatalog.InitializeAsync();
+        _pluginsReady = true;
+
+        var failed = pluginCatalog.Plugins.Count(x => x.Status != Jot.Services.Plugins.Models.PluginStatus.Loaded);
+        log.Info(pluginCatalog.Plugins.Count == 0
+            ? "No plugins found."
+            : $"Plugins: {pluginCatalog.Plugins.Count - failed} loaded{(failed > 0 ? $", {failed} failed or refused (see plugins.log)" : string.Empty)}.");
+    }
+
+    /// <summary>Tells the plugins Jot is up, once, when the first page is showing.</summary>
+    private void AnnounceStarted()
+    {
+        if (!_pluginsReady || _startedAnnounced)
+            return;
+
+        _startedAnnounced = true;
+        plugins.JotStarted(new JotStartedArgs(appConfig.Version, settingsService.NotesRoot ?? string.Empty));
+    }
+
+    /// <summary>
+    /// Tells the plugins Jot is closing and gives them a moment (they are waited for at most 3 seconds all together).
+    /// Does nothing if they never started, and only the first time.
+    /// </summary>
+    public async Task AnnounceClosingAsync()
+    {
+        if (!_closingLogged)
+        {
+            _closingLogged = true;
+            log.Info("Jot is closing.");
+        }
+
+        if (!_pluginsReady || _closingAnnounced)
+            return;
+
+        _closingAnnounced = true;
+        AnnounceProjectClosed();
+        await plugins.JotClosingAsync(new JotClosingArgs(settingsService.NotesRoot ?? string.Empty));
+    }
+
+    private void AnnounceProjectClosed()
+    {
+        if (projectSelection.Current is { } open)
+            plugins.ProjectClosed(new ProjectArgs(open.Name, open.Path));
+    }
+
+    #endregion
 
     [RelayCommand]
     public async Task BrowseNotesRoot()
@@ -105,10 +197,12 @@ public partial class MainWindowViewModel(
         if (!result.Succeeded)
         {
             NotesRootError = result.Reason;
+            log.Warning($"Couldn't use {NotesRootPath} as the notes folder: {result.Reason}");
             return;
         }
 
         NotesRootError = null;
+        log.Info($"Notes folder set to {NotesRootPath}.");
         await Initialize();
     }
 
@@ -149,6 +243,7 @@ public partial class MainWindowViewModel(
         else if (message == AppMessageConstants.SETTINGS_CHANGED)
         {
             // The open project may belong to the old notes folder.
+            AnnounceProjectClosed();
             ShowSelectedProject(null);
 
             // Pages are cached once built, so rebuild the one that shows the notes folder's projects.
@@ -162,9 +257,12 @@ public partial class MainWindowViewModel(
         if (CurrentViewModel is not null && !await CurrentViewModel.CanNavigateAwayAsync())
             return;
 
+        // The page is built fresh, so opening the open project again is leaving it and coming back.
+        AnnounceProjectClosed();
         ShowSelectedProject(project);
         await _pageFactory.GetPage(this, SectionConstants.PROJECT, useNew: true);
         await LoadPage(SectionConstants.PROJECT);
+        plugins.ProjectOpened(new ProjectArgs(project.Name, project.Path));
     }
 
     /// <summary>

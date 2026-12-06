@@ -4,6 +4,9 @@ using CommunityToolkit.Mvvm.Input;
 using NRS.Mvvm.Interfaces;
 using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
+using Jot.Plugins;
+using Jot.Services.Plugins.Interfaces;
+using Jot.Services.Support;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
@@ -14,7 +17,8 @@ namespace Jot.App.Sections.Home;
 public partial class HomeViewModel(
     ISendMessage mainWindow,
     ISettingsService settingsService,
-    IProjectService projectService) : PageViewModel(mainWindow)
+    IProjectService projectService,
+    IPluginDispatcher plugins) : PageViewModel(mainWindow)
 {
     /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>
     private readonly Queue<ProjectInfo> _reviewQueue = new();
@@ -134,9 +138,12 @@ public partial class HomeViewModel(
     public void CancelNewProject() => IsNewProjectVisible = false;
 
     [RelayCommand(CanExecute = nameof(CanCreateProject))]
-    public void CreateProject()
+    public async Task CreateProject()
     {
-        var result = projectService.CreateProject(NewProjectName);
+        // The box can change while plugins are asked, so what was typed is taken now.
+        var typed = NewProjectName;
+        var veto = await plugins.ProjectCreatingAsync(new ProjectCreatingArgs(typed.Trim()));
+        var result = veto is null ? projectService.CreateProject(typed) : OperationResult.Refused(veto.Message);
         if (!result.Succeeded)
         {
             NewProjectError = result.Reason;
@@ -145,6 +152,10 @@ public partial class HomeViewModel(
 
         IsNewProjectVisible = false;
         Scan();
+
+        var folderName = ProjectNaming.Normalize(typed.Trim());
+        if (Projects.FirstOrDefault(x => x.FolderName.Equals(folderName, StringComparison.OrdinalIgnoreCase)) is { } created)
+            plugins.ProjectCreated(new ProjectArgs(created.Name, created.Path));
     }
 
     private bool CanCreateProject() => IsUsable(NewProjectName);
@@ -233,7 +244,7 @@ public partial class HomeViewModel(
     #endregion
 
     private static bool IsUsable(string name) =>
-        ProjectNaming.GetProblem(ProjectNaming.Normalize(name)) is null;
+        ProjectNaming.GetProjectProblem(ProjectNaming.Normalize(name)) is null;
 
     private static string DescribeFolder(string name)
     {
@@ -241,6 +252,6 @@ public partial class HomeViewModel(
             return "The folder name will appear here";
 
         var normalized = ProjectNaming.Normalize(name);
-        return ProjectNaming.GetProblem(normalized) ?? normalized;
+        return ProjectNaming.GetProjectProblem(normalized) ?? normalized;
     }
 }

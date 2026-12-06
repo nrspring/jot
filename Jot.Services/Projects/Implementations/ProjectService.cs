@@ -65,7 +65,7 @@ public class ProjectService(ISettingsService settings) : IProjectService
             return OperationResult.Refused($"Keep the name to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
 
         var folderName = ProjectNaming.Normalize(displayName);
-        if (ProjectNaming.GetProblem(folderName) is { } problem)
+        if (ProjectNaming.GetProjectProblem(folderName) is { } problem)
             return OperationResult.Refused(problem);
 
         var path = Path.Combine(settings.NotesRoot!, folderName);
@@ -103,7 +103,7 @@ public class ProjectService(ISettingsService settings) : IProjectService
             if (newFolderName is not null && !string.Equals(newFolderName, project.FolderName, StringComparison.Ordinal))
             {
                 var normalized = ProjectNaming.Normalize(newFolderName);
-                if (ProjectNaming.GetProblem(normalized) is { } problem)
+                if (ProjectNaming.GetProjectProblem(normalized) is { } problem)
                     return OperationResult.Refused(problem);
 
                 var renamed = FolderRename.Move(path, Path.Combine(Path.GetDirectoryName(path)!, normalized), "your notes folder");
@@ -172,11 +172,15 @@ public class ProjectService(ISettingsService settings) : IProjectService
         }
     }
 
-    /// <summary>The subfolders of a notes folder that count as projects: not hidden, not system, not dot-prefixed.</summary>
-    private static IEnumerable<DirectoryInfo> EnumerateProjectFolders(string notesFolder) =>
+    /// <summary>
+    /// The subfolders of a notes folder that count as projects: not hidden, not system, not dot-prefixed, and not the
+    /// folders plugins and logs are kept in.
+    /// </summary>
+    internal static IEnumerable<DirectoryInfo> EnumerateProjectFolders(string notesFolder) =>
         new DirectoryInfo(notesFolder)
             .EnumerateDirectories()
-            .Where(x => !x.Name.StartsWith('.') && !x.Attributes.HasFlag(FileAttributes.Hidden) && !x.Attributes.HasFlag(FileAttributes.System));
+            .Where(x => !x.Name.StartsWith('.') && !x.Attributes.HasFlag(FileAttributes.Hidden) && !x.Attributes.HasFlag(FileAttributes.System)
+                && !Plugins.PluginFolders.IsPluginsFolder(x.Name) && !Logging.LogFolder.IsLogsFolder(x.Name));
 
     private static ProjectInfo ReadProject(DirectoryInfo folder)
     {

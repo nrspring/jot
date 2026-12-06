@@ -80,4 +80,25 @@ public static class ProjectNaming
 
         return null;
     }
+
+    /// <summary>
+    /// Like <see cref="GetProblem"/>, for a name that will be a folder or a project. A folder called "plugins" is
+    /// where plugins are kept, in any case: Jot doesn't show it or treat it as a project, so it can't be made.
+    /// A note called "plugins" is only a file, so notes use <see cref="GetProblem"/>.
+    /// </summary>
+    public static string? GetFolderProblem(string normalizedName) =>
+        GetProblem(normalizedName)
+        ?? (Plugins.PluginFolders.IsPluginsFolder(normalizedName)
+            ? $"\"{normalizedName}\" is kept for Jot's plugins. Try another name."
+            : null);
+
+    /// <summary>
+    /// Like <see cref="GetFolderProblem"/>, for a name that will be a project. A project is a folder of the notes
+    /// folder, and a folder called "logs" there is where Jot's logs are kept, so a project can't have that name either.
+    /// </summary>
+    public static string? GetProjectProblem(string normalizedName) =>
+        GetFolderProblem(normalizedName)
+        ?? (Logging.LogFolder.IsLogsFolder(normalizedName)
+            ? $"\"{normalizedName}\" is kept for Jot's logs. Try another name."
+            : null);
 }

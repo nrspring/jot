@@ -87,6 +87,68 @@
 								<TextBlock Classes="Path" Text="{Binding SettingsFilePath}" ToolTip.Tip="{Binding SettingsFilePath}" />
 							</StackPanel>
 						</Grid>
+						<Border Classes="Divider" />
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.File}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Logs folder" />
+								<TextBlock Classes="Path" Text="{Binding LogsFolder}" ToolTip.Tip="{Binding LogsFolder}" />
+								<TextBlock Classes="Caption" TextWrapping="Wrap"
+										   Text="jot.log records what Jot does, and plugins.log what plugins say. They don't hold the text of your notes. The folder isn't a project." />
+							</StackPanel>
+						</Grid>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+
+			<!-- Plugins found when Jot started. Read-only: to switch one off, remove its folder and restart. -->
+			<StackPanel Spacing="12">
+				<TextBlock Classes="Eyebrow" Text="PLUGINS" />
+
+				<!-- The notes folder was changed after Jot started, and plugins are only found at startup. -->
+				<Border Classes="Banner warning" IsVisible="{Binding NeedsPluginRestart}">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+						<TextBlock Grid.Column="1" Text="The notes folder has changed since Jot started. Restart Jot to load the plugins in the new folder. Until then, the plugins listed here hear nothing about it." />
+					</Grid>
+				</Border>
+
+				<Border Classes="Card" Padding="0">
+					<StackPanel>
+						<Grid Classes="SettingRow" ColumnDefinitions="Auto,*">
+							<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" /></Border>
+							<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+								<TextBlock Classes="CardTitle" Text="Notes folder's plugins folder" />
+								<TextBlock Classes="Path" Text="{Binding PluginsFolder}" ToolTip.Tip="{Binding PluginsFolder}" />
+								<TextBlock Classes="Caption" TextWrapping="Wrap"
+										   Text="Plugins here hear about every project. A project, or any folder in one, can have its own plugins folder; those plugins hear only about that project or folder. Each plugin goes in its own subfolder, as Name\Name.dll. Jot reads them all when it starts; to switch one off, remove its folder and restart." />
+								<TextBlock Classes="Caption" Text="{Binding PluginLogPath, StringFormat='Plugin problems and messages are logged to {0}'}"
+										   TextWrapping="Wrap" />
+							</StackPanel>
+						</Grid>
+						<Border Classes="Divider" />
+						<TextBlock Classes="Body" Margin="24,20" Text="No plugins found." IsVisible="{Binding HasNoPlugins}" />
+						<ItemsControl ItemsSource="{Binding Plugins}" IsVisible="{Binding HasPlugins}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<StackPanel Margin="24,16" Spacing="4">
+										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+											<TextBlock Classes="CardTitle" Text="{Binding Name}" />
+											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
+													   Foreground="{StaticResource PositiveBrush}" IsVisible="{Binding IsLoaded}" />
+											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
+													   Foreground="{StaticResource NegativeBrush}" IsVisible="{Binding !IsLoaded}" />
+										</Grid>
+										<TextBlock Classes="Caption" Text="{Binding Details}" TextWrapping="Wrap" />
+										<TextBlock Classes="Caption" Text="{Binding Hooks}" TextWrapping="Wrap"
+												   IsVisible="{Binding Hooks, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+										<TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="12"
+												   Foreground="{StaticResource NegativeBrush}"
+												   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+									</StackPanel>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
 					</StackPanel>
 				</Border>
 			</StackPanel>

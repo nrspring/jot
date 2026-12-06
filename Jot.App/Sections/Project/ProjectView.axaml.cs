@@ -37,21 +37,21 @@ public partial class ProjectView : UserControl
         RenameBox.LostFocus += (_, _) =>
         {
             if (DataContext is ProjectViewModel vm)
-                vm.EndRename();
+                _ = vm.EndRename();
         };
         NoteRenameBox.LostFocus += (_, _) =>
         {
             if (DataContext is ProjectViewModel vm)
-                vm.EndNoteRename();
+                _ = vm.EndNoteRename();
         };
         // Clicking blank space doesn't take focus from the box, so a click anywhere else also ends the rename.
         AddHandler(PointerPressedEvent, (_, _) =>
         {
             if (DataContext is ProjectViewModel { IsRenaming: true } vm && !RenameBox.IsPointerOver)
-                vm.EndRename();
+                _ = vm.EndRename();
 
             if (DataContext is ProjectViewModel { IsRenamingNote: true } note && !NoteRenameBox.IsPointerOver)
-                note.EndNoteRename();
+                _ = note.EndNoteRename();
         }, RoutingStrategies.Tunnel);
 
         SetUpTreeDragging();
@@ -429,7 +429,7 @@ public partial class ProjectView : UserControl
             if (allowed)
             {
                 // The move rebuilds the tree, so let the drag finish first.
-                Dispatcher.UIThread.Post(() => viewModel.MoveNode(dragged, folder), DispatcherPriority.Input);
+                Dispatcher.UIThread.Post(() => _ = viewModel.MoveNodeAsync(dragged, folder), DispatcherPriority.Input);
             }
 
             return;
@@ -439,7 +439,7 @@ public partial class ProjectView : UserControl
         var found = TryFindDropFolder(e.Source, out var target, out _);
         ClearDropHighlight();
         if (found && paths.Count > 0)
-            Dispatcher.UIThread.Post(() => viewModel.ImportFiles(paths, target), DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(() => _ = viewModel.ImportFilesAsync(paths, target), DispatcherPriority.Input);
     }
     private void ClearDropHighlight()
     {

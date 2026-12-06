@@ -1,0 +1,74 @@
+using System.Threading.Channels;
+
+namespace Jot.Services.Plugins.Implementations;
+
+/// <summary>One call waiting its turn. <paramref name="Done"/> is set when it has run, or been dropped.</summary>
+internal sealed record QueueItem(string Hook, Func<CancellationToken, ValueTask> Run, TimeSpan Timeout, TaskCompletionSource? Done = null);
+
+/// <summary>
+/// The calls waiting for one plugin. They run one at a time, in the order they were raised, so a plugin sees events
+/// in the order they happened. One plugin being slow holds up only its own queue.
+/// </summary>
+internal sealed class PluginQueue
+{
+    public const int Capacity = 1000;
+
+    private readonly LoadedPlugin _plugin;
+    private readonly PluginLog _log;
+    private readonly Channel<QueueItem> _channel;
+    private int _dropped;
+
+    public PluginQueue(LoadedPlugin plugin, PluginLog log)
+    {
+        _plugin = plugin;
+        _log = log;
+        _channel = Channel.CreateBounded<QueueItem>(
+            new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
+            OnDropped);
+        _ = Task.Run(PumpAsync);
+    }
+
+    /// <summary>Adds a call to the end. If the queue is full, the oldest call waiting is dropped instead. Never blocks.</summary>
+    public void Enqueue(QueueItem item) => _channel.Writer.TryWrite(item);
+
+    /// <summary>Takes no more calls. What is already waiting still runs.</summary>
+    public void Complete() => _channel.Writer.TryComplete();
+
+    private void OnDropped(QueueItem item)
+    {
+        item.Done?.TrySetResult();
+
+        // Say so the first time and then now and then, so a plugin that is far behind doesn't fill the log.
+        var count = Interlocked.Increment(ref _dropped);
+        if (count == 1 || count % 100 == 0)
+        {
+            // Off this thread: dropping happens as an event is raised, which may be on the UI thread.
+            var hook = item.Hook;
+            _ = Task.Run(() => _log.Problem(_plugin, hook, $"The plugin is too far behind: {count} event(s) dropped so far, oldest first.", throttle: false));
+        }
+    }
+
+    private async Task PumpAsync()
+    {
+        await foreach (var item in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            try
+            {
+                var result = await PluginCall.RunAsync(ct => item.Run(ct).AsTask(), item.Timeout).ConfigureAwait(false);
+                switch (result.Outcome)
+                {
+                    case CallOutcome.TimedOut:
+                        _log.Problem(_plugin, item.Hook, $"Didn't finish within {item.Timeout.TotalSeconds:0} seconds.");
+                        break;
+                    case CallOutcome.Failed:
+                        _log.Problem(_plugin, item.Hook, PluginLoader.Describe(result.Error!), result.Error);
+                        break;
+                }
+            }
+            finally
+            {
+                item.Done?.TrySetResult();
+            }
+        }
+    }
+}

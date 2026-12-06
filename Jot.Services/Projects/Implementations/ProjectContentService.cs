@@ -72,7 +72,7 @@ public class ProjectContentService : IProjectContentService
             return OperationResult.Refused($"Keep the name to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
 
         var folderName = ProjectNaming.Normalize(displayName);
-        if (ProjectNaming.GetProblem(folderName) is { } problem)
+        if (ProjectNaming.GetFolderProblem(folderName) is { } problem)
             return OperationResult.Refused(problem);
 
         var path = Path.Combine(parent, folderName);
@@ -852,7 +852,7 @@ public class ProjectContentService : IProjectContentService
             if (newFolderName is not null && !string.Equals(newFolderName, originalName, StringComparison.Ordinal))
             {
                 var normalized = ProjectNaming.Normalize(newFolderName);
-                if (ProjectNaming.GetProblem(normalized) is { } problem)
+                if (ProjectNaming.GetFolderProblem(normalized) is { } problem)
                     return OperationResult.Refused(problem);
 
                 var target = Path.Combine(Path.GetDirectoryName(path)!, normalized);
@@ -890,7 +890,9 @@ public class ProjectContentService : IProjectContentService
 
     private static bool IsHidden(FileSystemInfo item) =>
         item.Name.StartsWith('.') || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System)
-        || (item is DirectoryInfo && item.Name.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase));
+        || (item is DirectoryInfo && (item.Name.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase)
+            // Where plugins are kept: machinery, not notes.
+            || Plugins.PluginFolders.IsPluginsFolder(item.Name)));
 
     /// <summary>Jot's own files: project.json at the root of the project, and folder.json in each folder.</summary>
     private static bool IsSettingsFile(FileSystemInfo item, bool isRoot) =>

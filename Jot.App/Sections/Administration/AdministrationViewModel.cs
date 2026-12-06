@@ -5,6 +5,8 @@ using NRS.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
 using Jot.App.Support.Services;
 using Jot.Services.Interfaces;
+using Jot.Services.Logging;
+using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Settings.Interfaces;
 
@@ -16,12 +18,52 @@ public partial class AdministrationViewModel(
     IProjectService projectService,
     IFileDialogService fileDialogService,
     IFolderPickerService folderPickerService,
-    IAppConfig appConfig) : PageViewModel(mainWindow)
+    IAppConfig appConfig,
+    IPluginCatalog pluginCatalog,
+    IPluginLog pluginLog,
+    IAppLog log) : PageViewModel(mainWindow)
 {
     private const string DefaultExportFileName = "jot-settings.json";
 
+    #region Plugins
+
+    /// <summary>The folder plugins are dropped into, one subfolder each.</summary>
+    public string PluginsFolder => pluginCatalog.PluginsFolder is { Length: > 0 } folder ? folder : "Not set";
+
+    /// <summary>Where plugin problems are written.</summary>
+    public string PluginLogPath => pluginLog.FilePath;
+
+    /// <summary>One row for each plugin folder found when Jot started.</summary>
+    public IReadOnlyList<PluginRow> Plugins { get; } = BuildRows(pluginCatalog, pluginLog);
+
+    public bool HasPlugins => Plugins.Count > 0;
+
+    public bool HasNoPlugins => Plugins.Count == 0;
+
+    /// <summary>
+    /// True once the notes folder has been changed since Jot started. Plugins are only found at startup, so the new
+    /// folder's aren't loaded until Jot is restarted, and the ones loaded hear nothing about the new folder.
+    /// </summary>
+    public bool NeedsPluginRestart => pluginCatalog.NotesFolderChanged;
+
+    private static List<PluginRow> BuildRows(IPluginCatalog catalog, IPluginLog log)
+    {
+        var problems = log.LastProblems;
+        return catalog.Plugins
+            .Select(info => new PluginRow(
+                info,
+                problems.FirstOrDefault(p => string.Equals(p.FolderPath, info.FolderPath, StringComparison.OrdinalIgnoreCase)),
+                catalog.NotesFolderAtLoad))
+            .ToList();
+    }
+
+    #endregion
+
     /// <summary>The parent folder of all projects.</summary>
     public string NotesRoot => settingsService.NotesRoot ?? "Not set";
+
+    /// <summary>The folder Jot's logs are written to.</summary>
+    public string LogsFolder => Path.GetDirectoryName(log.FilePath) ?? log.FilePath;
 
     /// <summary>Where the live settings are kept.</summary>
     public string SettingsFilePath => appConfig.SettingsFilePath;
@@ -99,13 +141,26 @@ public partial class AdministrationViewModel(
         var result = settingsService.SetNotesRoot(folder);
         if (!result.Succeeded)
         {
+            log.Warning($"Couldn't change the notes folder to {folder}: {result.Reason}");
             Report(false, result.Reason);
             return;
         }
 
-        OnPropertyChanged(nameof(NotesRoot));
+        log.Info($"Notes folder changed to {settingsService.NotesRoot}. From here, logs go to its logs folder.");
+
+        NotesFolderChanged();
         await MainWindow.SendMessage(this, AppMessageConstants.SETTINGS_CHANGED);
         Report(true, $"Notes folder changed to {settingsService.NotesRoot}. Your existing notes were not moved.");
+    }
+
+    /// <summary>Everything that shows the notes folder, or what depends on it, looks again.</summary>
+    private void NotesFolderChanged()
+    {
+        OnPropertyChanged(nameof(NotesRoot));
+        OnPropertyChanged(nameof(PluginsFolder));
+        OnPropertyChanged(nameof(LogsFolder));
+        OnPropertyChanged(nameof(PluginLogPath));
+        OnPropertyChanged(nameof(NeedsPluginRestart));
     }
 
     private static bool SameFolder(string a, string? b) =>
@@ -126,6 +181,10 @@ public partial class AdministrationViewModel(
             return;
 
         var result = settingsService.Export(path);
+        if (result.Succeeded)
+            log.Info($"Settings exported to {path}.");
+        else
+            log.Warning($"Couldn't export settings to {path}: {result.Reason}");
         Report(result.Succeeded, result.Succeeded ? $"Settings exported to {path}" : result.Reason);
     }
 
@@ -139,12 +198,15 @@ public partial class AdministrationViewModel(
         var result = settingsService.Import(path);
         if (!result.Succeeded)
         {
+            log.Warning($"Couldn't import settings from {path}: {result.Reason}");
             Report(false, result.Reason);
             return;
         }
 
+        log.Info($"Settings imported from {path}. The notes folder is now {settingsService.NotesRoot}.");
+
         await MainWindow.SendMessage(this, AppMessageConstants.SETTINGS_CHANGED);
-        OnPropertyChanged(nameof(NotesRoot));
+        NotesFolderChanged();
         Report(true, string.IsNullOrEmpty(result.Reason)
             ? $"Settings imported from {path}"
             : $"Settings imported from {path}. {result.Reason}");
