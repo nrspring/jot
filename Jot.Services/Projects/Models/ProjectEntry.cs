@@ -8,7 +8,8 @@ namespace Jot.Services.Projects.Models;
 /// <param name="LastModified">When it last changed.</param>
 /// <param name="Size">A file's size in bytes. Zero for a folder.</param>
 /// <param name="HasChildren">For a folder: whether it holds any folders or files, so a tree knows to offer an expander.</param>
-public record ProjectEntry(string Name, string DisplayName, string RelativePath, bool IsFolder, DateTime LastModified, long Size, bool HasChildren);
+/// <param name="IsStarred">For a file: whether the user starred it, which lists it first in its folder.</param>
+public record ProjectEntry(string Name, string DisplayName, string RelativePath, bool IsFolder, DateTime LastModified, long Size, bool HasChildren, bool IsStarred = false);
 
 /// <summary>A file's text, or why it can't be shown.</summary>
 /// <param name="Text">The file's text, or null when it couldn't be read.</param>

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
 using Jot.Services.Support;
@@ -33,6 +34,7 @@ public class ProjectContentService : IProjectContentService
         try
         {
             var entries = new List<ProjectEntry>();
+            var starred = ReadStarred(root);
             foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos())
             {
                 if (IsHidden(item) || IsSettingsFile(item, isRoot))
@@ -41,11 +43,13 @@ public class ProjectContentService : IProjectContentService
                 var relative = Path.GetRelativePath(root, item.FullName);
                 entries.Add(item is DirectoryInfo directory
                     ? new ProjectEntry(item.Name, ReadDisplayName(directory), relative, true, item.LastWriteTime, 0, HasVisibleChildren(directory))
-                    : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false));
+                    : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false,
+                        starred.Contains(StarKey(relative))));
             }
 
             return new FolderListing(entries
-                .OrderByDescending(x => x.IsFolder)
+                .OrderByDescending(x => x.IsStarred)
+                .ThenByDescending(x => x.IsFolder)
                 .ThenBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList());
         }
@@ -579,6 +583,122 @@ public class ProjectContentService : IProjectContentService
         return OperationResult.Success(said);
     }
 
+    #region Stars
+
+    /// <summary>The key in the project's settings file that holds the starred files' paths.</summary>
+    private const string StarredKey = "Starred";
+
+    /// <summary>How a path is written in the settings file: forward slashes, so the file reads the same wherever it goes.</summary>
+    private static string StarKey(string relativePath) => relativePath.Replace('\\', '/');
+
+    /// <summary>The paths of the starred files (as <see cref="StarKey"/> writes them). Empty when there are none or the settings can't be read.</summary>
+    private static HashSet<string> ReadStarred(string root)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var path = Path.Combine(root, ProjectService.SettingsFileName);
+            if (File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject settings && settings[StarredKey] is JsonArray list)
+            {
+                foreach (var item in list)
+                {
+                    if (item is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text))
+                        set.Add(StarKey(text));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            // Stars are a convenience: if they can't be read, nothing is starred.
+        }
+
+        return set;
+    }
+
+    /// <summary>
+    /// Changes the starred paths, leaving everything else in the settings file as it is. The file is written beside itself
+    /// and swapped in, so a failure part-way never leaves it damaged.
+    /// </summary>
+    /// <param name="change">Receives the starred paths and changes them; returns whether anything changed.</param>
+    private static OperationResult ChangeStarred(string root, Func<HashSet<string>, bool> change)
+    {
+        var path = Path.Combine(root, ProjectService.SettingsFileName);
+        var temp = path + ".jot-tmp";
+        try
+        {
+            var settings = new JsonObject();
+            if (File.Exists(path))
+            {
+                try
+                {
+                    settings = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                        ?? throw new JsonException("The settings file isn't a JSON object.");
+                }
+                catch (JsonException)
+                {
+                    return OperationResult.Refused("The project's settings file can't be read, so Jot hasn't changed it.");
+                }
+            }
+
+            var starred = ReadStarred(root);
+            if (!change(starred))
+                return OperationResult.Success();
+
+            var list = new JsonArray();
+            foreach (var item in starred.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+                list.Add(item);
+
+            if (list.Count == 0)
+                settings.Remove(StarredKey);
+            else
+                settings[StarredKey] = list;
+
+            File.WriteAllText(temp, settings.ToJsonString(JsonOptions));
+            File.Move(temp, path, overwrite: true);
+            return OperationResult.Success();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return OperationResult.Refused($"Jot couldn't save the star: {ex.Message}");
+        }
+        finally
+        {
+            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    public OperationResult SetStarred(string projectPath, string relativePath, bool starred)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var file)
+            || string.Equals(file, root, StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(file))
+            return OperationResult.Refused("That file is no longer there. Refresh and try again.");
+
+        var key = StarKey(Path.GetRelativePath(root, file));
+        return ChangeStarred(root, set => starred ? set.Add(key) : set.Remove(key));
+    }
+
+    /// <summary>Moves the stars of what was moved with it: a file's own, or those of every file inside a folder.</summary>
+    private static void MoveStars(string root, string oldRelative, string newRelative)
+    {
+        var from = StarKey(oldRelative);
+        var to = StarKey(newRelative);
+        ChangeStarred(root, set =>
+        {
+            var moved = set.Where(x => x.Equals(from, StringComparison.OrdinalIgnoreCase)
+                                       || x.StartsWith(from + "/", StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var old in moved)
+            {
+                set.Remove(old);
+                set.Add(to + old[from.Length..]);
+            }
+
+            return moved.Count > 0;
+        });
+    }
+
+    #endregion
+
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var source)
@@ -647,6 +767,8 @@ public class ProjectContentService : IProjectContentService
                 }
             }
 
+            // A star goes with what was starred. If it can't be moved the move still stands, and the star is lost, which is harmless.
+            MoveStars(root, Path.GetRelativePath(root, source), Path.GetRelativePath(root, destination));
             return OperationResult.Success();
         }
         catch (Exception ex) when (IsInUse(ex, isFolder))

@@ -261,6 +261,13 @@ public partial class ProjectView : UserControl
         };
 
         var menu = new ContextMenu();
+        if (node.IsFile)
+        {
+            var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" };
+            star.Click += (_, _) => _viewModel?.ToggleStar(node);
+            menu.Items.Add(star);
+        }
+
         menu.Items.Add(copy);
         menu.Open(item);
         e.Handled = true;

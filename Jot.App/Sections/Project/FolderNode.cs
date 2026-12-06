@@ -62,8 +62,15 @@ public partial class FolderNode : ObservableObject
             LoadChildren();
     }
 
+    /// <summary>Whether the user starred this file. Starred files are listed first in their folder.</summary>
+    [ObservableProperty]
+    private bool isStarred;
+
     private FolderNode Create(ProjectEntry entry) =>
-        new(_content, _projectPath, entry.DisplayName, entry.Name, entry.RelativePath, entry.IsFolder, entry.HasChildren, reportError: _reportError);
+        new(_content, _projectPath, entry.DisplayName, entry.Name, entry.RelativePath, entry.IsFolder, entry.HasChildren, reportError: _reportError)
+        {
+            IsStarred = entry.IsStarred
+        };
 
     /// <summary>
     /// Adds something that has just been made, in its place: folders first, then by name. If this folder's contents
@@ -84,9 +91,11 @@ public partial class FolderNode : ObservableObject
     }
 
     private static int Compare(FolderNode a, FolderNode b) =>
-        a.IsFolder != b.IsFolder
-            ? (a.IsFolder ? -1 : 1)
-            : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+        a.IsStarred != b.IsStarred
+            ? (a.IsStarred ? -1 : 1)
+            : a.IsFolder != b.IsFolder
+                ? (a.IsFolder ? -1 : 1)
+                : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
 
     /// <summary>Reads what is inside, once.</summary>
     public void LoadChildren()

@@ -103,6 +103,15 @@ public interface IProjectContentService
     OperationResult RenameNote(string projectPath, string relativePath, string newTitle);
 
     /// <summary>
+    /// Stars or unstars a file. Starred files are listed first in their folder (<see cref="ProjectEntry.IsStarred"/>). Stars
+    /// are kept in the project's settings file, by path, and follow a file when it is moved.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder.</param>
+    /// <param name="starred">True to star it, false to remove its star.</param>
+    OperationResult SetStarred(string projectPath, string relativePath, bool starred);
+
+    /// <summary>
     /// Moves a folder or a file into another folder of the project, keeping its name. A note takes its picture folder
     /// ("plan.assets") with it. Nothing is replaced: if the destination already has something of that name, or a
     /// folder would go inside itself, the move is refused. Moving something to the folder it is already in does nothing.

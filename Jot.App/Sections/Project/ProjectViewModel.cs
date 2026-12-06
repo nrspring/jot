@@ -270,6 +270,42 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             ShowToast($"\"{name}\" isn't one of the files Jot lists, so it can't be opened here.");
     }
 
+    #region Stars
+
+    /// <summary>Stars a file, or takes its star away. Starred files are listed first in their folder.</summary>
+    public void ToggleStar(FolderNode node)
+    {
+        if (!node.IsFile)
+            return;
+
+        var result = content.SetStarred(Project.Path, node.RelativePath, !node.IsStarred);
+        if (!result.Succeeded)
+        {
+            ShowToast(result.Reason ?? "Jot couldn't save the star.");
+            return;
+        }
+
+        // The tree is read again so the file moves to its new place in the list; what is open and selected stays so.
+        RebuildTree();
+        OnPropertyChanged(nameof(IsDocumentStarred));
+    }
+
+    /// <summary>The star button beside the open file's title.</summary>
+    [RelayCommand]
+    public void ToggleDocumentStar()
+    {
+        if (DocumentPath is { } path && FindNode(path, expand: false) is { } node)
+            ToggleStar(node);
+    }
+
+    /// <summary>Whether the open file is starred.</summary>
+    public bool IsDocumentStarred => DocumentPath is { } path && FindNode(path, expand: false)?.IsStarred == true;
+
+    /// <summary>A star can be put on any file that is open.</summary>
+    public bool CanStar => DocumentPath is not null;
+
+    #endregion
+
     /// <summary>Where a file or folder of the list is on this PC.</summary>
     public string FullPathOf(FolderNode node) => Path.GetFullPath(Path.Combine(Project.Path, node.RelativePath));
 
@@ -350,7 +386,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar) })
             OnPropertyChanged(property);
     }
 
