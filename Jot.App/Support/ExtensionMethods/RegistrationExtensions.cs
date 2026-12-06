@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using NRS.Mvvm.Interfaces;
+using Jot.Mvvm.Interfaces;
 using Jot.App.Support.Services;
 using Jot.Services.Interfaces;
 using Jot.Services.Plugins.Interfaces;

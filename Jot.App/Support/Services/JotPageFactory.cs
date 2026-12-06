@@ -1,6 +1,6 @@
-using NRS.Mvvm.Implementations;
-using NRS.Mvvm.Interfaces;
-using NRS.Mvvm.Models;
+using Jot.Mvvm.Implementations;
+using Jot.Mvvm.Interfaces;
+using Jot.Mvvm.Models;
 using Jot.App.Sections.Home;
 using Jot.App.Sections.Administration;
 using Jot.App.Sections.Project;

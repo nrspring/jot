@@ -1,6 +1,6 @@
 namespace Jot.App.Support.Constants;
 
-/// <summary>Messages of Jot's own, alongside NRS's MessageConstants.</summary>
+/// <summary>Messages of Jot's own, alongside Jot.Mvvm's MessageConstants.</summary>
 public static class AppMessageConstants
 {
     /// <summary>

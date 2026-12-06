@@ -24,7 +24,7 @@ public partial class App : Application
         var mainWindow = new MainWindow.MainWindow();
         desktop.MainWindow = mainWindow;
 
-        // The panel view models in NRS.Mvvm report saves and refusals through this.
+        // The panel view models in Jot.Mvvm report saves and refusals through this.
         collection.AddSingleton<INotificationManager>(new WindowNotificationManager(mainWindow));
         RegisterServices(collection);
 

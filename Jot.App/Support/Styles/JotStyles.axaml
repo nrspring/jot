@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 	<!--
 		Jot's look: a near-black window, a raised content surface, quiet cards and one warm amber accent.
-		Loaded after the Fluent theme and the NRS styles, so anything here wins over them.
+		Loaded after the Fluent theme and the Jot.Mvvm styles, so anything here wins over them.
 	-->
 	<Styles.Resources>
 		<ResourceDictionary>

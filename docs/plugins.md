@@ -1052,7 +1052,7 @@ File viewer plugins (see "File viewer plugins") come next, in this order. None i
     Jot. Gone from the app: `SpreadsheetReader`, `SpreadsheetContent`, `SheetData`, the `ClosedXML` reference in
     `Jot.Services`, the grid, the sheet tabs and their styles in `ProjectView`, `BuildSheetGrid`, and `Sheets`,
     `SelectedSheet`, `SheetNote`, `IsSheetView` and the preferred sheet in `ProjectViewModel`. The `Avalonia.Controls.DataGrid`
-    package and its style includes stay, as NRS.Mvvm brings them anyway. Tested with the real plugin loaded from its
+    package and its style includes stay, as Jot.Mvvm brings them anyway. Tested with the real plugin loaded from its
     own folder: a workbook with several sheets, a hidden sheet, a hidden column and row, currency, date, percentage and
     formula cells, markup and unicode (the page has no script, no event attributes and no external addresses, and the
     markup is escaped); `.xlsm`; one sheet; a 6,000 by 120 sheet (cut to 5,000 by 100 with the note, 4.6 MB, 0.4 s);

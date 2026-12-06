@@ -2,7 +2,7 @@
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-		xmlns:nrs="clr-namespace:NRS.Mvvm.Controls;assembly=NRS.Mvvm"
+		xmlns:mvvm="clr-namespace:Jot.Mvvm.Controls;assembly=Jot.Mvvm"
 		xmlns:styles="using:Jot.App.Support.Styles"
 		mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
 		x:Class="Jot.App.MainWindow.MainWindow"
@@ -41,7 +41,7 @@
 				DataContext="{Binding $parent[Window].((section:MainWindowViewModel)DataContext).CurrentViewModel}"/>
 		</Border>
 
-		<nrs:FormSpinnerControl Grid.ColumnSpan="2"
+		<mvvm:FormSpinnerControl Grid.ColumnSpan="2"
 								IsVisible="{Binding IsSpinning}"
 								Foreground="{StaticResource AccentBrush}"
 								ZIndex="10"

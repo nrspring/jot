@@ -630,7 +630,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
-| `NRS.Mvvm`, `NRS.Validation` | Small shared libraries the app uses. |
+| `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

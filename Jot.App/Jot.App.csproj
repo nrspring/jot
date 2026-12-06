@@ -26,7 +26,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\NRS.Mvvm\NRS.Mvvm.csproj" />
+		<ProjectReference Include="..\Jot.Mvvm\Jot.Mvvm.csproj" />
 		<ProjectReference Include="..\Jot.Services\Jot.Services.csproj" />
 	</ItemGroup>
 

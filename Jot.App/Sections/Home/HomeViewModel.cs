@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using NRS.Mvvm.Interfaces;
-using NRS.Mvvm.ViewModels;
+using Jot.Mvvm.Interfaces;
+using Jot.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;

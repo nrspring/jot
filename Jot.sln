@@ -5,9 +5,9 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jot.App", "Jot.App\Jot.App.csproj", "{2091C373-C7BC-48FC-BFA2-56A98358D628}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NRS.Mvvm", "NRS.Mvvm\NRS.Mvvm.csproj", "{C76F32CF-377F-45BE-88BE-48F68C295421}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jot.Mvvm", "Jot.Mvvm\Jot.Mvvm.csproj", "{C76F32CF-377F-45BE-88BE-48F68C295421}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NRS.Validation", "NRS.Validation\NRS.Validation.csproj", "{502E2985-E1FF-4E01-B131-EE05A3AF2FBB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jot.Validation", "Jot.Validation\Jot.Validation.csproj", "{502E2985-E1FF-4E01-B131-EE05A3AF2FBB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jot.Services", "Jot.Services\Jot.Services.csproj", "{9284C2FA-F06E-4795-BA57-B69EBC2A4177}"
 EndProject

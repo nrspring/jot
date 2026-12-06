@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Jot.App.App"
              xmlns:local="using:Jot.App"
-			 xmlns:converters="using:NRS.Mvvm.Converters"
+			 xmlns:converters="using:Jot.Mvvm.Converters"
 			 xmlns:appconverters="using:Jot.App.Support.Converters"
              RequestedThemeVariant="Dark">
 
@@ -13,12 +13,12 @@
 				<ColorPaletteResources x:Key="Dark" Accent="#FFF2B544" RegionColor="#FF0E0F11" />
 			</FluentTheme.Palettes>
 		</FluentTheme>
-		<StyleInclude Source="avares://NRS.Mvvm/Styles/General.axaml"/>
-		<StyleInclude Source="avares://NRS.Mvvm/Styles/ToolbarStyles.axaml"/>
-		<StyleInclude Source="avares://NRS.Mvvm/Styles/DataGrid.axaml"/>
-		<StyleInclude Source="avares://NRS.Mvvm/Styles/Calendar.axaml"/>
-		<StyleInclude Source="avares://NRS.Mvvm/Controls/ControlStyles.axaml"/>
-		<StyleInclude Source="avares://NRS.Mvvm/Controls/FormControls/FormControlStyles.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Styles/General.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Styles/ToolbarStyles.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Styles/DataGrid.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Styles/Calendar.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Controls/ControlStyles.axaml"/>
+		<StyleInclude Source="avares://Jot.Mvvm/Controls/FormControls/FormControlStyles.axaml"/>
 
 		<StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
 		<StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
