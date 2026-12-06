@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.RegularExpressions;
+using Jot.Services.Projects.Models;
 
 namespace Jot.App.Sections.Project;
 
@@ -14,6 +16,29 @@ public static partial class NoteMarkdown
     [GeneratedRegex(@"(!\[[^\]]*\]\()([^)\s]*%[^)\s]*)(\))")]
     private static partial Regex EscapedImageLink();
 
+    // "[text](target)" and "![alt](target)": what an embedded note's own links need rewriting for, because they are relative to where that note is.
+    [GeneratedRegex(@"(!?\[[^\]]*\]\()([^)\s]+)(\))")]
+    private static partial Regex AnyLink();
+
+    // "[[Note]]", "[[Note#Heading]]", "[[Note|text]]", and the same with a "!" in front to show what it names.
+    [GeneratedRegex(@"(!?)\[\[([^\]\r\n]+)\]\]")]
+    private static partial Regex WikiLink();
+
+    // A line holding only "![[Note]]": the note is shown there.
+    [GeneratedRegex(@"^\s*!\[\[([^\]\r\n]+)\]\]\s*$")]
+    private static partial Regex EmbedLine();
+
+    [GeneratedRegex(@"`[^`\r\n]*`")]
+    private static partial Regex CodeSpan();
+
+    [GeneratedRegex(@"^(#{1,6})\s+(.*?)\s*#*\s*$")]
+    private static partial Regex Heading();
+
+    /// <summary>How many notes deep an embed is followed: a note shown in a note shown in a note.</summary>
+    private const int MaxEmbedDepth = 3;
+
+    private sealed record Context(NoteLinks? Links, string HostFolder, HashSet<string> Open);
+
     private static string UnescapeLocalImage(Match m)
     {
         var target = m.Groups[2].Value;
@@ -23,13 +48,221 @@ public static partial class NoteMarkdown
         return m.Groups[1].Value + Uri.UnescapeDataString(target) + m.Groups[3].Value;
     }
 
-    public static string ForDisplay(string markdown)
+    /// <param name="markdown">The note's text.</param>
+    /// <param name="links">Finds the notes that <c>[[links]]</c> and <c>![[embeds]]</c> name. Without it they are left as written.</param>
+    /// <param name="documentPath">Where the note is, relative to the project folder.</param>
+    public static string ForDisplay(string markdown, NoteLinks? links = null, string documentPath = "")
     {
         if (string.IsNullOrEmpty(markdown) || !markdown.Contains('['))
             return markdown;
 
-        var lines = markdown.Split('\n');
+        var host = Path.GetDirectoryName(documentPath) ?? string.Empty;
+        var context = new Context(links, host, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { documentPath });
+        return string.Join('\n', Render(markdown, host, context, 0));
+    }
+
+    /// <summary>The lines to draw for a note's text. <paramref name="sourceFolder"/> is where that text came from, which differs from the open note's folder inside an embed.</summary>
+    private static List<string> Render(string markdown, string sourceFolder, Context context, int depth)
+    {
+        var lines = markdown.Replace("\r\n", "\n").Split('\n');
+        var output = new List<string>(lines.Length);
         var inFence = false;
+        var elsewhere = !SamePlace(sourceFolder, context.HostFolder);
+        foreach (var original in lines)
+        {
+            var line = original;
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                output.Add(line);
+                continue;
+            }
+
+            // Code is shown as written, so leave anything inside a fence alone.
+            if (inFence)
+            {
+                output.Add(line);
+                continue;
+            }
+
+            if (context.Links is not null && EmbedLine().Match(line) is { Success: true } embed)
+            {
+                output.AddRange(Embed(embed.Groups[1].Value, sourceFolder, context, depth));
+                continue;
+            }
+
+            if (elsewhere)
+                line = AnyLink().Replace(line, m => RewriteLink(m, sourceFolder, context.HostFolder));
+
+            if (context.Links is not null && line.Contains("[[", StringComparison.Ordinal))
+                line = OutsideCode(line, part => WikiLink().Replace(part, m => Wiki(m, sourceFolder, context)));
+
+            line = TaskItem().Replace(line, m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "□" : "▣"));
+            line = EscapedImageLink().Replace(line, UnescapeLocalImage);
+            output.Add(line);
+        }
+
+        return output;
+    }
+
+    private static string OutsideCode(string line, Func<string, string> change)
+    {
+        if (!line.Contains('`'))
+            return change(line);
+
+        var result = new StringBuilder();
+        var at = 0;
+        foreach (Match code in CodeSpan().Matches(line))
+        {
+            result.Append(change(line[at..code.Index])).Append(code.Value);
+            at = code.Index + code.Length;
+        }
+
+        return result.Append(change(line[at..])).ToString();
+    }
+
+    private static bool SamePlace(string a, string b) =>
+        string.Equals(a.Replace('\\', '/').Trim('/'), b.Replace('\\', '/').Trim('/'), StringComparison.OrdinalIgnoreCase);
+
+    // The folder everything is worked out in. Only the relation between places matters, so any folder will do.
+    private static readonly string Anchor = Path.GetFullPath("jot-project");
+
+    /// <summary>A link to a project file as it is written in the open note, which is in <paramref name="hostFolder"/>: relative to it, and escaped.</summary>
+    private static string LinkTo(string projectRelativePath, string hostFolder)
+    {
+        var relative = Path.GetRelativePath(Path.Combine(Anchor, hostFolder), Path.Combine(Anchor, projectRelativePath));
+        return string.Join('/', relative.Split(['\\', '/']).Select(x => x is ".." or "." ? x : Uri.EscapeDataString(x)));
+    }
+
+    /// <summary>A link inside an embedded note, which is relative to that note, made relative to the note it is shown in.</summary>
+    private static string RewriteLink(Match m, string sourceFolder, string hostFolder)
+    {
+        var target = m.Groups[2].Value;
+        if (target.StartsWith('#') || target.StartsWith('/') || target.Contains(':') || target.StartsWith("\\", StringComparison.Ordinal))
+            return m.Value;
+
+        var place = target.IndexOfAny(['#', '?']);
+        var path = place < 0 ? target : target[..place];
+        var rest = place < 0 ? string.Empty : target[place..];
+        if (path.Length == 0)
+            return m.Value;
+
+        var inProject = Path.GetRelativePath(Anchor, Path.GetFullPath(Uri.UnescapeDataString(path), Path.Combine(Anchor, sourceFolder)));
+        return m.Groups[1].Value + LinkTo(inProject, hostFolder) + rest + m.Groups[3].Value;
+    }
+
+    // The renderer doesn't undo backslash escapes, so brackets in a title, which would end the link text, become parentheses.
+    private static string EscapeText(string text) => text.Replace('[', '(').Replace(']', ')');
+
+    /// <summary>Turns "[[Note]]" into a link to the note, and "![[picture.png]]" into the picture.</summary>
+    private static string Wiki(Match m, string sourceFolder, Context context)
+    {
+        var (name, heading, label) = Split(m.Groups[2].Value);
+        var shows = m.Groups[1].Length > 0;
+        if (name.Length == 0 && heading is not null)
+            return m.Value;
+
+        if (context.Links!.Find(name, sourceFolder) is not { } target)
+            return $"*{EscapeText(name.Length > 0 ? name : m.Groups[2].Value)} (no such note)*";
+
+        var link = LinkTo(target.RelativePath, context.HostFolder);
+        var text = label ?? (heading is null ? target.Title : $"{target.Title} › {heading}");
+        return shows && target.Kind == FileKind.Image
+            ? $"![{EscapeText(label ?? target.Title)}]({link})"
+            : $"[{EscapeText(text)}]({link})";
+    }
+
+    /// <summary>"Note#Heading|text" into its three parts.</summary>
+    private static (string Name, string? Heading, string? Label) Split(string inner)
+    {
+        string? label = null;
+        var bar = inner.IndexOf('|');
+        if (bar >= 0)
+        {
+            label = inner[(bar + 1)..].Trim();
+            inner = inner[..bar];
+            if (label.Length == 0)
+                label = null;
+        }
+
+        string? heading = null;
+        var hash = inner.IndexOf('#');
+        if (hash >= 0)
+        {
+            heading = inner[(hash + 1)..].Trim();
+            inner = inner[..hash];
+            if (heading.Length == 0)
+                heading = null;
+        }
+
+        return (inner.Trim(), heading, label);
+    }
+
+    /// <summary>The lines that show what "![[Note]]" names where it stands: the note framed with a link to it, or a picture, or a link to any other file.</summary>
+    private static List<string> Embed(string inner, string sourceFolder, Context context, int depth)
+    {
+        var (name, heading, label) = Split(inner);
+        if (context.Links!.Find(name, sourceFolder) is not { } target)
+            return ["", $"> *There is no note or file called \"{name}\" in this project.*", ""];
+
+        var link = LinkTo(target.RelativePath, context.HostFolder);
+        switch (target.Kind)
+        {
+            case FileKind.Image:
+                return ["", $"![{EscapeText(label ?? target.Title)}]({link})", ""];
+
+            case FileKind.Note:
+                break;
+
+            default:
+                var what = target.Kind switch { FileKind.Pdf => "PDF", FileKind.Spreadsheet => "Workbook", FileKind.Html => "Web page", _ => "File" };
+                return ["", $"> {what}: [{EscapeText(target.Title)}]({link})", ""];
+        }
+
+        var title = heading is null ? target.Title : $"{target.Title} › {heading}";
+        var header = $"> [{EscapeText(title)}]({link})";
+
+        // A note that is already being shown is only linked to, which also stops two notes that embed each other going round forever.
+        if (depth >= MaxEmbedDepth || context.Open.Contains(target.RelativePath))
+            return ["", header, ""];
+
+        var text = context.Links.Read(target);
+        if (text is null)
+            return ["", header, ">", "> *Jot couldn't read this note.*", ""];
+
+        var body = heading is null ? WithoutTitle(text) : Section(text, heading);
+        if (body is null)
+            return ["", header, ">", $"> *There is no heading \"{heading}\" in this note.*", ""];
+
+        context.Open.Add(target.RelativePath);
+        var shown = Render(body, Path.GetDirectoryName(target.RelativePath) ?? string.Empty, context, depth + 1);
+        context.Open.Remove(target.RelativePath);
+
+        var result = new List<string> { "", header, ">" };
+        result.AddRange(shown.Select(x => x.Length == 0 ? ">" : "> " + x));
+        result.Add(string.Empty);
+        return result;
+    }
+
+    /// <summary>A note without its first heading, which the frame already shows.</summary>
+    private static string WithoutTitle(string text)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+        var first = lines.FindIndex(x => x.Trim().Length > 0);
+        if (first >= 0 && Heading().Match(lines[first]) is { Success: true } h && h.Groups[1].Length == 1)
+            lines.RemoveRange(0, first + 1);
+
+        return string.Join('\n', lines).Trim('\n');
+    }
+
+    /// <summary>The part of a note under a heading, up to the next heading as big or bigger, or null when it has no such heading.</summary>
+    private static string? Section(string text, string heading)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var inFence = false;
+        var start = -1;
+        var level = 0;
         for (var i = 0; i < lines.Length; i++)
         {
             var trimmed = lines[i].TrimStart();
@@ -39,14 +272,23 @@ public static partial class NoteMarkdown
                 continue;
             }
 
-            // Code is shown as written, so leave anything inside a fence alone.
-            if (inFence)
+            if (inFence || Heading().Match(lines[i]) is not { Success: true } h)
                 continue;
 
-            lines[i] = TaskItem().Replace(lines[i], m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "\u25A1" : "\u25A3"));
-            lines[i] = EscapedImageLink().Replace(lines[i], UnescapeLocalImage);
+            if (start < 0)
+            {
+                if (h.Groups[2].Value.Equals(heading, StringComparison.CurrentCultureIgnoreCase))
+                {
+                    start = i + 1;
+                    level = h.Groups[1].Length;
+                }
+            }
+            else if (h.Groups[1].Length <= level)
+            {
+                return string.Join('\n', lines[start..i]).Trim('\n');
+            }
         }
 
-        return string.Join('\n', lines);
+        return start < 0 ? null : string.Join('\n', lines[start..]).Trim('\n');
     }
 }

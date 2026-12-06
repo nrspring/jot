@@ -162,7 +162,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         // The formatted view is only drawn when it is showing, not on every keystroke.
         if (!IsEditing)
-            RenderedText = NoteMarkdown.ForDisplay(value);
+            RenderedText = ForDisplay(value);
     }
 
     /// <summary>
@@ -183,6 +183,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         return $"![image]({result.RelativeLink})";
     }
+
+    /// <summary>The text as the formatted view draws it. Notes it links to or shows are looked up afresh each time, so it always matches what is in the project.</summary>
+    private string ForDisplay(string text) =>
+        NoteMarkdown.ForDisplay(text, new NoteLinks(content, Project.Path), DocumentPath ?? string.Empty);
+
+    /// <summary>The notes a link typed into the open note can lead to: all of the project's, except this one.</summary>
+    public IReadOnlyList<NoteLinks.Target> NotesToLink() => new NoteLinks(content, Project.Path).Notes()
+        .Where(x => !x.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase))
+        .ToList();
 
     /// <summary>The text as the formatted view draws it.</summary>
     [ObservableProperty]
@@ -283,7 +292,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     partial void OnIsEditingChanged(bool value)
     {
         if (!value)
-            RenderedText = NoteMarkdown.ForDisplay(DocumentText);
+            RenderedText = ForDisplay(DocumentText);
 
         RaiseViewState();
     }

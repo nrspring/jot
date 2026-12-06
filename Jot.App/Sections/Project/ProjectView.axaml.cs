@@ -9,6 +9,10 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jot.Services.Projects.Implementations;
+using Avalonia.Media;
+using AvaloniaEdit.CodeCompletion;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.TextMate;
 using TextMateSharp.Grammars;
 
@@ -52,6 +56,7 @@ public partial class ProjectView : UserControl
         EditorBox.Options.EnableEmailHyperlinks = false;
         // Pasting is looked at before the editor handles it, because a picture on the clipboard needs saving first.
         EditorBox.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
+        EditorBox.TextArea.TextEntered += OnEditorTextEntered;
         EditorBox.TextChanged += (_, _) =>
         {
             if (!_syncing && DataContext is ProjectViewModel vm)
@@ -369,6 +374,56 @@ public partial class ProjectView : UserControl
         // What was typed in the last document must not be undoable in this one.
         EditorBox.Document.UndoStack.ClearAll();
         _syncing = false;
+    }
+
+    /// <summary>The list of notes offered after "[[", while it is open.</summary>
+    private CompletionWindow? _linkList;
+
+    /// <summary>Typing "[[" in a note offers the project's notes, and choosing one finishes the link.</summary>
+    private void OnEditorTextEntered(object? sender, TextInputEventArgs e)
+    {
+        if (e.Text != "[" || _linkList is not null || _viewModel is not { IsMarkdownDocument: true } vm)
+            return;
+
+        var area = EditorBox.TextArea;
+        var offset = area.Caret.Offset;
+        if (offset < 2 || EditorBox.Document.GetCharAt(offset - 2) != '[')
+            return;
+
+        var notes = vm.NotesToLink();
+        if (notes.Count == 0)
+            return;
+
+        var window = new CompletionWindow(area) { CloseWhenCaretAtBeginning = true, MinWidth = 260 };
+        foreach (var note in notes)
+            window.CompletionList.CompletionData.Add(new NoteLinkCompletion(note));
+
+        _linkList = window;
+        window.Closed += (_, _) => _linkList = null;
+        window.Show();
+    }
+
+    /// <summary>One note in the list: shown by its title and where it is, and typed in as the title followed by the closing brackets.</summary>
+    private sealed class NoteLinkCompletion(NoteLinks.Target note) : ICompletionData
+    {
+        public string Text => note.Title;
+
+        public object Content => note.Title;
+
+        public object Description => note.RelativePath;
+
+        public IImage? Image => null;
+
+        public double Priority => 0;
+
+        public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
+        {
+            // Brackets that are already there, from an earlier link being edited, are not typed twice.
+            var end = completionSegment.EndOffset;
+            var document = textArea.Document;
+            var closed = end + 1 < document.TextLength && document.GetCharAt(end) == ']' && document.GetCharAt(end + 1) == ']';
+            document.Replace(completionSegment, closed ? note.Title : note.Title + "]]");
+        }
     }
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
