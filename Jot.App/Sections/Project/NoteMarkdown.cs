@@ -34,6 +34,17 @@ public static partial class NoteMarkdown
     [GeneratedRegex(@"^(#{1,6})\s+(.*?)\s*#*\s*$")]
     private static partial Regex Heading();
 
+    // Text that is already a link, or is code, or is HTML-ish: a bare address inside any of these is left alone.
+    [GeneratedRegex(@"`[^`\r\n]*`|!?\[[^\]\r\n]*\]\([^)\r\n]*\)|<[^>\r\n]+>|^\s*\[[^\]]+\]:.*$")]
+    private static partial Regex LeaveAlone();
+
+    [GeneratedRegex(@"^https?://[^\s<>]+$", RegexOptions.IgnoreCase)]
+    private static partial Regex AngleAddress();
+
+    // A web address typed as plain text: "https://example.com/a?b=1" or "www.example.com".
+    [GeneratedRegex(@"(?<![\w/@.=""'<])(?:https?://|www\.)[^\s<>]+", RegexOptions.IgnoreCase)]
+    private static partial Regex BareAddress();
+
     /// <summary>How many notes deep an embed is followed: a note shown in a note shown in a note.</summary>
     private const int MaxEmbedDepth = 3;
 
@@ -53,7 +64,7 @@ public static partial class NoteMarkdown
     /// <param name="documentPath">Where the note is, relative to the project folder.</param>
     public static string ForDisplay(string markdown, NoteLinks? links = null, string documentPath = "")
     {
-        if (string.IsNullOrEmpty(markdown) || !markdown.Contains('['))
+        if (string.IsNullOrEmpty(markdown) || !(markdown.Contains('[') || markdown.Contains("http", StringComparison.OrdinalIgnoreCase) || markdown.Contains("www.", StringComparison.OrdinalIgnoreCase)))
             return markdown;
 
         var host = Path.GetDirectoryName(documentPath) ?? string.Empty;
@@ -100,10 +111,72 @@ public static partial class NoteMarkdown
 
             line = TaskItem().Replace(line, m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "□" : "▣"));
             line = EscapedImageLink().Replace(line, UnescapeLocalImage);
+            line = LinkBareAddresses(line);
             output.Add(line);
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// Turns a web address typed as plain text into a link, so it can be clicked. Anything already a link, or in code, or an
+    /// HTML tag, is left as it is. The note itself is never changed, only what is drawn.
+    /// </summary>
+    private static string LinkBareAddresses(string line)
+    {
+        if (!line.Contains("http", StringComparison.OrdinalIgnoreCase) && !line.Contains("www.", StringComparison.OrdinalIgnoreCase))
+            return line;
+
+        var result = new StringBuilder();
+        var at = 0;
+        foreach (Match keep in LeaveAlone().Matches(line))
+        {
+            // "<https://example.com>" is Markdown's own way to write an address, but the renderer shows it as typed, brackets and all.
+            var asWritten = keep.Value.Length > 2 && keep.Value[0] == '<' && AngleAddress().IsMatch(keep.Value[1..^1]) ? AddressLink(keep.Value[1..^1]) : keep.Value;
+            result.Append(LinkAddresses(line[at..keep.Index])).Append(asWritten);
+            at = keep.Index + keep.Length;
+        }
+
+        return result.Append(LinkAddresses(line[at..])).ToString();
+    }
+
+    private static string LinkAddresses(string text) =>
+        text.Length == 0 ? text : BareAddress().Replace(text, m =>
+        {
+            var address = TrimAddress(m.Value);
+            var rest = m.Value[address.Length..];
+            if ((address.Length < 8 && !address.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) || address.AsSpan().ContainsAny('[', ']'))
+                return m.Value;
+
+            return AddressLink(address) + rest;
+        });
+
+    /// <summary>"[address](target)". A "www." address opens as https, and brackets in the target are escaped so they can't end the link early.</summary>
+    private static string AddressLink(string address)
+    {
+        // An asterisk would turn the text between two of them into emphasis; "%2A" is the same address.
+        address = address.Replace("*", "%2A");
+        var target = address.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + address : address;
+        return $"[{address}]({target.Replace("(", "%28").Replace(")", "%29")})";
+    }
+
+    /// <summary>The address without the punctuation that ends a sentence or closes a bracket around it.</summary>
+    private static string TrimAddress(string address)
+    {
+        while (address.Length > 0)
+        {
+            var last = address[^1];
+            if (last is '.' or ',' or ';' or ':' or '!' or '?' or '\'' or '"' or '*' or '_')
+                address = address[..^1];
+            else if (last == ')' && address.Count(c => c == ')') > address.Count(c => c == '('))
+                address = address[..^1];
+            else if (last == ']' && address.Count(c => c == ']') > address.Count(c => c == '['))
+                address = address[..^1];
+            else
+                break;
+        }
+
+        return address;
     }
 
     private static string OutsideCode(string line, Func<string, string> change)
