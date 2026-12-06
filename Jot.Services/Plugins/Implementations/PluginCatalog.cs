@@ -12,6 +12,9 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     /// <summary>How long a plugin gets to finish <c>InitializeAsync</c>.</summary>
     public static readonly TimeSpan InitializeTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>How long a viewer plugin gets to make the page for a file.</summary>
+    public static readonly TimeSpan ViewTimeout = TimeSpan.FromSeconds(10);
+
     private bool _loaded;
     private bool _initialized;
 
@@ -39,6 +42,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         _loaded = true;
 
         NotesFolderAtLoad = NotesRoot;
+        EmptyPageCache();
 
         // Nothing is made in the notes folder: someone who wants a plugin there makes its plugins folder themselves.
         var places = PluginDiscovery.Find(settings.NotesRoot, skipped => log.Info("Couldn't look for plugins in " + skipped));
@@ -128,6 +132,106 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         return new NewFileContent(null, $"{plugin.Info.Name} couldn't make the file. {problem}");
     }
 
+    /// <summary>Where viewers' pages are kept while they are on show. Not in the notes folder, which is synced.</summary>
+    internal string PageCacheFolder => Path.Combine(config.DataLocation, "viewer-pages");
+
+    /// <summary>Pages left from a run that didn't close cleanly are of no use to anything.</summary>
+    private void EmptyPageCache()
+    {
+        try
+        {
+            if (Directory.Exists(PageCacheFolder))
+                Directory.Delete(PageCacheFolder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Info("Couldn't empty the folder of viewer pages: " + ex.Message);
+        }
+    }
+
+    public async Task<string?> SavePageAsync(string html)
+    {
+        try
+        {
+            Directory.CreateDirectory(PageCacheFolder);
+            var path = Path.Combine(PageCacheFolder, Guid.NewGuid().ToString("N") + ".html");
+
+            // With a byte order mark, so the page is read as UTF-8 whatever it says about itself.
+            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true)).ConfigureAwait(false);
+            return path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Info("Couldn't save a viewer's page: " + ex.Message);
+            return null;
+        }
+    }
+
+    public void DiscardPage(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return;
+
+        try
+        {
+            // Only a page of Jot's own: the path comes from outside this class.
+            var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(PageCacheFolder));
+            if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), folder, StringComparison.OrdinalIgnoreCase))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Still in use, or gone: the next start empties the folder.
+        }
+    }
+
+    /// <summary>The most a viewer may give for one page. A big workbook's table is a few megabytes; this only stops a runaway.</summary>
+    internal const int MaxPageBytes = 16 * 1024 * 1024;
+
+    public OfferedViewer? ViewerFor(string folderFullPath, string extension)
+    {
+        var reach = EventReach.At(folderFullPath);
+        var wanted = extension.ToLowerInvariant();
+
+        // Every plugin that reaches the folder is in it or above it, so a longer place path is a nearer one. The sort is
+        // stable, so within one place the first loaded stays first.
+        var viewer = Active
+            .Where(x => x.ViewerExtensions.Contains(wanted) && reach.Includes(x.Info.Place))
+            .OrderByDescending(x => x.Info.Place.Path.Length)
+            .FirstOrDefault();
+
+        return viewer is null ? null : new OfferedViewer(viewer.Info.Name, viewer.Key);
+    }
+
+    public async Task<ViewedPage> ViewAsync(OfferedViewer viewer, ViewFileArgs e)
+    {
+        var plugin = Active.FirstOrDefault(x => x.Key == viewer.PluginKey);
+        if (plugin?.Viewer is not { } viewing || !plugin.ViewerExtensions.Contains(e.Extension.ToLowerInvariant()))
+            return new ViewedPage(null, $"{viewer.PluginName} no longer shows {e.Extension} files.");
+
+        var folder = Path.Combine(e.ProjectPath, e.FolderPath);
+        if (!EventReach.At(folder).Includes(plugin.Info.Place))
+            return new ViewedPage(null, $"{plugin.Info.Name} can't show files in this folder.");
+
+        string? html = null;
+        var result = await PluginCall.RunAsync(async ct => html = await viewing.ViewAsync(e, ct).ConfigureAwait(false), ViewTimeout)
+            .ConfigureAwait(false);
+
+        string? problem = result.Outcome switch
+        {
+            CallOutcome.TimedOut => $"It didn't answer within {ViewTimeout.TotalSeconds:0} seconds.",
+            CallOutcome.Failed => PluginLoader.Describe(result.Error!),
+            _ when html is null => "It gave no page.",
+            _ when System.Text.Encoding.UTF8.GetByteCount(html) > MaxPageBytes => $"Its page is more than {MaxPageBytes / (1024 * 1024)} MB.",
+            _ => null,
+        };
+        if (problem is null)
+            return new ViewedPage(html, null);
+
+        log.Problem(plugin, nameof(IFileViewerPlugin.ViewAsync), $"Showing \"{e.FileName}\": {problem}", result.Error);
+        return new ViewedPage(null, $"{plugin.Info.Name} couldn't show this file. {problem}");
+    }
+
     private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> InitializeOneAsync(LoadedPlugin plugin)
     {
         var host = new PluginHost(plugin.Info.Name, plugin.Info.FolderPath, plugin.Info.Place, new PluginLogger(plugin.Info, log), config, settings, ui);
@@ -142,16 +246,73 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
             _ => null,
         };
         if (problem is null)
-            return await ReadFileTypesAsync(plugin).ConfigureAwait(false);
+            return await ReadCapabilitiesAsync(plugin).ConfigureAwait(false);
 
         return SwitchOff(plugin, nameof(Jot.Plugins.IJotPlugin.InitializeAsync), problem, result.Error);
     }
 
-    /// <summary>Asks a file type plugin what it can make, and keeps the types that pass the checks. Any other plugin is left as it is.</summary>
-    private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadFileTypesAsync(LoadedPlugin plugin)
+    /// <summary>
+    /// Asks a file type plugin what it can make and a viewer plugin what it can show, as one that is both is asked both. A
+    /// plugin that is neither is left as it is. One that fails either question is switched off whole.
+    /// </summary>
+    private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadCapabilitiesAsync(LoadedPlugin plugin)
     {
-        if (plugin.Files is not { } files)
+        if (plugin.Files is null && plugin.Viewer is null)
             return (plugin, null, false);
+
+        var info = plugin.Info;
+        if (plugin.Files is not null)
+        {
+            var read = await ReadFileTypesAsync(plugin, info).ConfigureAwait(false);
+            if (read.Off)
+                return read;
+
+            info = read.Info!;
+        }
+
+        if (plugin.Viewer is not null)
+        {
+            var read = await ReadViewerExtensionsAsync(plugin, info).ConfigureAwait(false);
+            if (read.Off)
+                return read;
+
+            info = read.Info!;
+        }
+
+        return (plugin, info, false);
+    }
+
+    /// <summary>Asks a viewer plugin what it can show, and keeps the extensions that pass the checks.</summary>
+    private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadViewerExtensionsAsync(LoadedPlugin plugin, PluginInfo info)
+    {
+        IReadOnlyList<string?>? listed = null;
+        var result = await PluginCall.RunAsync(_ =>
+        {
+            listed = plugin.Viewer!.Extensions;
+            return Task.CompletedTask;
+        }, InitializeTimeout).ConfigureAwait(false);
+
+        string? problem = result.Outcome switch
+        {
+            CallOutcome.TimedOut => $"Extensions didn't answer within {InitializeTimeout.TotalSeconds:0} seconds.",
+            CallOutcome.Failed => "Extensions failed: " + PluginLoader.Describe(result.Error!),
+            _ => null,
+        };
+        if (problem is not null)
+            return SwitchOff(plugin, nameof(IFileViewerPlugin.Extensions), problem, result.Error);
+
+        var (valid, dropped) = ViewerCheck.Check(listed);
+        foreach (var reason in dropped)
+            log.FromPlugin(plugin.Info, LogLevel.Warning, "Viewer extension " + reason + ".", null);
+
+        plugin.ViewerExtensions = valid;
+        return (plugin, info with { ViewerExtensions = valid }, false);
+    }
+
+    /// <summary>Asks a file type plugin what it can make, and keeps the types that pass the checks.</summary>
+    private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadFileTypesAsync(LoadedPlugin plugin, PluginInfo info)
+    {
+        var files = plugin.Files!;
 
         IReadOnlyList<NewFileType?>? listed = null;
         var result = await PluginCall.RunAsync(_ =>
@@ -174,13 +335,14 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
             log.FromPlugin(plugin.Info, LogLevel.Warning, "File type " + reason + ".", null);
 
         plugin.FileTypes = valid;
-        return (plugin, plugin.Info with { FileTypes = valid }, false);
+        return (plugin, info with { FileTypes = valid }, false);
     }
 
     private (LoadedPlugin Plugin, PluginInfo? Info, bool Off) SwitchOff(LoadedPlugin plugin, string where, string problem, Exception? error)
     {
         log.Problem(plugin, where, problem + " The plugin is switched off until Jot is restarted.", error);
         plugin.FileTypes = [];
-        return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [] }, true);
+        plugin.ViewerExtensions = [];
+        return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [], ViewerExtensions = [] }, true);
     }
 }

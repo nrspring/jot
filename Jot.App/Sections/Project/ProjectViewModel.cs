@@ -404,7 +404,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
-    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml;
+    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml && !IsViewerPage;
 
     /// <summary>The open document is a note whose title can be changed.</summary>
     public bool CanRenameNote => IsMarkdownDocument && DocumentError is null;
@@ -416,7 +416,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool IsPlainTitle => !CanRenameNote;
 
     /// <summary>The Download button. A file that couldn't be drawn can still be copied out and tried elsewhere.</summary>
-    public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml;
+    public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml || IsViewerPage;
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
@@ -436,7 +436,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(HasNoViewer), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(IsViewerPage), nameof(CanOpenInApp), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
             OnPropertyChanged(property);
     }
 
@@ -795,8 +795,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         NoteRenameError = null;
         _autosave?.Stop();
         ClearMedia();
+        _viewer = FindViewer(relativePath);
 
-        if (FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
+        if (_viewer is not null || FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
         {
             OpenMedia(relativePath, title);
             return;
@@ -825,6 +826,8 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>True while a PDF is being drawn, which takes a moment for a long one.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMediaView))]
+    [NotifyPropertyChangedFor(nameof(IsHtmlView))]
+    [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
     private bool isLoadingMedia;
 
     /// <summary>Set after a copy goes to Downloads, to say so and where.</summary>
@@ -840,17 +843,35 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>The picture or PDF is ready to be drawn.</summary>
     public bool IsMediaView => IsMedia && DocumentError is null && !IsLoadingMedia;
 
-    /// <summary>An Excel workbook: shown as a grid, never edited here.</summary>
+    /// <summary>A workbook, which has Excel to edit it: shown by a viewer plugin if one is in reach, and not shown if none is.</summary>
     public bool IsSpreadsheet => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Spreadsheet;
 
-    /// <summary>The workbook is ready to be drawn.</summary>
-    public bool IsSheetView => IsSpreadsheet && DocumentError is null && !IsLoadingMedia;
+    /// <summary>What a workbook shows when no viewer plugin in reach can show it.</summary>
+    public const string NoViewerMessage = "Jot has no plugin that can show Excel workbooks here. Open it in Excel to see it.";
+
+    /// <summary>A workbook, and no viewer plugin in reach of it: it says so, and offers Excel.</summary>
+    public bool HasNoViewer => IsSpreadsheet && !IsViewerPage && DocumentError is null;
 
     /// <summary>A web page: shown in a browser view, never edited here.</summary>
     public bool IsHtml => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Html;
 
+    /// <summary>
+    /// The viewer plugin that shows the open file as a web page, or null when the file is shown another way. Looked up
+    /// when the file is opened, so what is on screen doesn't change under the user.
+    /// </summary>
+    private OfferedViewer? _viewer;
+
+    /// <summary>The cache file holding the viewer's page, to delete once something else is shown.</summary>
+    private string? _pagePath;
+
+    /// <summary>The open file is shown by a viewer plugin: its page goes in the web view, and the file is never edited here.</summary>
+    public bool IsViewerPage => DocumentPath is not null && _viewer is not null;
+
+    /// <summary>The Open button: for a file a viewer shows that isn't a workbook, which has its own Open in Excel.</summary>
+    public bool CanOpenInApp => IsViewerPage && !IsSpreadsheet;
+
     /// <summary>The page is ready to be shown.</summary>
-    public bool IsHtmlView => IsHtml && DocumentError is null;
+    public bool IsHtmlView => (IsHtml || IsViewerPage) && DocumentError is null && !IsLoadingMedia;
 
     /// <summary>
     /// The page is on screen. The browser view is a window of its own that sits on top of anything Jot draws over it, so
@@ -866,32 +887,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private int htmlVersion;
 
-    /// <summary>The sheets of the open workbook, as tabs.</summary>
-    [ObservableProperty]
-    private IReadOnlyList<SheetData> sheets = [];
-
-    /// <summary>The sheet on show.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SheetNote))]
-    private SheetData? selectedSheet;
-
-    /// <summary>What the grid leaves out, said under it so nobody takes it for the whole workbook.</summary>
-    public string SheetNote => SelectedSheet is { Truncated: true }
-        ? $"First {SpreadsheetReader.MaxRows:N0} rows and {SpreadsheetReader.MaxColumns} columns only. Values only: no colours, charts or pictures."
-        : "Values only: colours, charts and pictures are not shown.";
-
-    /// <summary>The sheet to show again when a workbook is read again after changing.</summary>
-    private string? _preferredSheet;
-
     /// <summary>When the open picture, PDF or workbook was last changed, to read it again if something else changes it.</summary>
     private DateTime _mediaWriteUtc;
 
     private void ClearMedia()
     {
         _mediaVersion++;
-        Sheets = [];
-        SelectedSheet = null;
         HtmlFilePath = null;
+        pluginCatalog.DiscardPage(_pagePath);
+        _pagePath = null;
         IsLoadingMedia = false;
         DownloadNotice = null;
         foreach (var page in MediaPages)
@@ -933,6 +937,16 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             return;
         }
 
+        // A workbook is shown by a viewer plugin. With none in reach there is nothing to read it for: the page says so.
+        if (_viewer is null && FileKinds.Of(relativePath) == FileKind.Spreadsheet)
+        {
+            if (!File.Exists(fullPath))
+                DocumentError = "This file no longer exists. Refresh to see what is there now.";
+
+            RaiseViewState();
+            return;
+        }
+
         var bytes = content.ReadBytes(Project.Path, relativePath);
         if (bytes.Data is null)
         {
@@ -943,31 +957,72 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         IsLoadingMedia = true;
         RaiseViewState();
-        _ = DrawMediaAsync(relativePath, bytes.Data, _mediaVersion);
+        _ = _viewer is { } viewer
+            ? ShowWithViewerAsync(viewer, relativePath, bytes.Data, _mediaVersion)
+            : DrawMediaAsync(relativePath, bytes.Data, _mediaVersion);
+    }
+
+    /// <summary>The viewer plugin in reach of the file, if one claims its extension.</summary>
+    private OfferedViewer? FindViewer(string relativePath)
+    {
+        var extension = Path.GetExtension(relativePath);
+        return extension.Length == 0
+            ? null
+            : pluginCatalog.ViewerFor(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
+    }
+
+    /// <summary>Has the plugin make a page for the file, in the background, and shows it in the web view.</summary>
+    private async Task ShowWithViewerAsync(OfferedViewer viewer, string relativePath, byte[] data, int version)
+    {
+        string? savedPage = null;
+        try
+        {
+            var args = new ViewFileArgs(Path.GetExtension(relativePath).ToLowerInvariant(), Path.GetFileName(relativePath), data,
+                Project.Name, Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty);
+            var page = await pluginCatalog.ViewAsync(viewer, args);
+
+            if (version == _mediaVersion && !page.Succeeded)
+            {
+                DocumentError = page.Error;
+                return;
+            }
+
+            if (version != _mediaVersion)
+                return;
+
+            savedPage = await pluginCatalog.SavePageAsync(page.Html!);
+
+            // The user moved on while the page was made or saved.
+            if (version != _mediaVersion)
+            {
+                pluginCatalog.DiscardPage(savedPage);
+                return;
+            }
+
+            if (savedPage is null)
+            {
+                DocumentError = $"Jot couldn't prepare the page that {viewer.PluginName} made for this file.";
+                return;
+            }
+
+            _pagePath = savedPage;
+            HtmlFilePath = savedPage;
+            HtmlVersion++;
+        }
+        finally
+        {
+            if (version == _mediaVersion)
+            {
+                IsLoadingMedia = false;
+                RaiseViewState();
+            }
+        }
     }
 
     private async Task DrawMediaAsync(string relativePath, byte[] data, int version)
     {
         try
         {
-            if (FileKinds.Of(relativePath) == FileKind.Spreadsheet)
-            {
-                var book = await Task.Run(() => SpreadsheetReader.Read(new MemoryStream(data)));
-                if (version != _mediaVersion)
-                    return;
-
-                if (book.Error is not null)
-                {
-                    DocumentError = book.Error;
-                    return;
-                }
-
-                Sheets = book.Sheets;
-                SelectedSheet = book.Sheets.FirstOrDefault(x => x.Name == _preferredSheet) ?? book.Sheets[0];
-                _preferredSheet = null;
-                return;
-            }
-
             var pages = await DocumentPreview.RenderAsync(FileKinds.Of(relativePath), data);
 
             // The user moved on while this was drawing.
@@ -1030,6 +1085,31 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
             ShowToast($"Jot couldn't open the workbook: {ex.Message}");
+        }
+    }
+
+    /// <summary>Opens a file that a viewer plugin shows in the program the system uses for it, to edit it there. Jot shows the new version when the user comes back.</summary>
+    [RelayCommand]
+    public void OpenInApp()
+    {
+        if (DocumentPath is not { } path || !IsViewerPage)
+            return;
+
+        var full = Path.Combine(Project.Path, path);
+        if (!File.Exists(full))
+        {
+            ShowToast("This file no longer exists. Refresh to see what is there now.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+            DownloadNotice = "Opened. Changes show here when you come back.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            ShowToast($"Jot couldn't open the file: {ex.Message}");
         }
     }
 
@@ -1102,7 +1182,6 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (!File.Exists(full) || !HasChangedOnDisk(full))
             return;
 
-        _preferredSheet = SelectedSheet?.Name;
         OpenDocument(path, DocumentTitle);
 
         // A note is listed by its first heading, which the change may have altered.
@@ -1125,7 +1204,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>True when the open document's file has been changed since Jot read or last saved it.</summary>
     private bool HasChangedOnDisk(string fullPath)
     {
-        var known = IsMedia || IsSpreadsheet || IsHtml ? _mediaWriteUtc : _fileWriteUtc;
+        var known = IsMedia || IsSpreadsheet || IsHtml || IsViewerPage ? _mediaWriteUtc : _fileWriteUtc;
         try
         {
             return File.GetLastWriteTimeUtc(fullPath) != known;
@@ -1253,7 +1332,6 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (!(keepEdits && IsDirty)
             && (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase))))
         {
-            _preferredSheet = SelectedSheet?.Name;
             OpenDocument(DocumentPath, name);
             return;
         }

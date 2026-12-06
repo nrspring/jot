@@ -37,6 +37,12 @@ public sealed record PluginInfo(
     /// <summary>True if the plugin's class implements <c>IFileTypePlugin</c>, whether or not it kept any file types.</summary>
     public bool IsFileTypePlugin { get; init; }
 
+    /// <summary>True if the plugin's class implements <c>IFileViewerPlugin</c>, whether or not it kept any extensions.</summary>
+    public bool IsFileViewerPlugin { get; init; }
+
+    /// <summary>The extensions a file viewer plugin shows, once it has started, in lower case with their dots. Empty for any other plugin, or if it failed.</summary>
+    public IReadOnlyList<string> ViewerExtensions { get; init; } = [];
+
     /// <summary>The plugin's folder name, which is also the name of its DLL.</summary>
     public string FolderName => Path.GetFileName(FolderPath);
 }

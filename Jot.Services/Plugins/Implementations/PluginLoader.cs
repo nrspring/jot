@@ -102,7 +102,7 @@ internal static class PluginLoader
 
         if (types.Length == 0)
         {
-            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin or IFileTypePlugin."));
+            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin, IFileTypePlugin or IFileViewerPlugin."));
             return;
         }
 
@@ -120,7 +120,7 @@ internal static class PluginLoader
         try
         {
             instance = Activator.CreateInstance(type)!;
-            name = (instance as IJotPlugin)?.Name ?? ((IFileTypePlugin)instance).Name;
+            name = (instance as IJotPlugin)?.Name ?? (instance as IFileTypePlugin)?.Name ?? ((IFileViewerPlugin)instance).Name;
         }
         catch (Exception ex)
         {
@@ -133,6 +133,7 @@ internal static class PluginLoader
         var info = new PluginInfo(folder, name.Trim(), version, PluginStatus.Loaded, null, FindOverriddenHooks(type), [], place)
         {
             IsFileTypePlugin = typeof(IFileTypePlugin).IsAssignableFrom(type),
+            IsFileViewerPlugin = typeof(IFileViewerPlugin).IsAssignableFrom(type),
         };
         active.Add(new LoadedPlugin(instance, type.FullName ?? type.Name, info));
         return info;
@@ -165,9 +166,9 @@ internal static class PluginLoader
         return hooks;
     }
 
-    /// <summary>True for a class Jot should make: an event plugin, a file type plugin, or both.</summary>
+    /// <summary>True for a class Jot should make: an event plugin, a file type plugin, a file viewer plugin, or any mix.</summary>
     private static bool IsPlugin(Type type) =>
-        typeof(IJotPlugin).IsAssignableFrom(type) || typeof(IFileTypePlugin).IsAssignableFrom(type);
+        typeof(IJotPlugin).IsAssignableFrom(type) || typeof(IFileTypePlugin).IsAssignableFrom(type) || typeof(IFileViewerPlugin).IsAssignableFrom(type);
 
     private readonly record struct Problem(PluginStatus Status, string Reason);
 

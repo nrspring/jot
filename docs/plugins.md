@@ -486,6 +486,127 @@ its hooks. A class that does both shows both.
 Any file type other than Excel, a plugin that opens or edits its own files inside Jot, templates (a type with
 content other than an empty file), and offering a type for the "Import" command.
 
+## File viewer plugins
+
+A third kind of plugin. A **file viewer plugin** shows files in the viewer that Jot has no built-in way to show. The
+first is Excel: reading `.xlsx` moves out of the app and into `Jot.Plugins.Excel`, which already makes the files. Jot
+no longer carries a spreadsheet library of its own.
+
+It lives and is scoped like every other plugin (see "Places and scope"): found at startup in the notes folder, a
+project, or a folder, and used only for files in its place and below. A viewer in the notes folder's `plugins` folder
+shows its files in every project; one in a project's, only in that project.
+
+### The contract
+
+A new interface in `Jot.Plugins`, separate from `IJotPlugin` and `IFileTypePlugin` (decided). A class can implement
+any of the three; Jot makes one of it either way and gives it its `IJotHost`. Excel implements the file type and the
+viewer.
+
+```csharp
+public interface IFileViewerPlugin
+{
+    /// <summary>Shown in Administration.</summary>
+    string Name { get; }
+
+    /// <summary>Same as the others: called once, right after the plugin is made.</summary>
+    ValueTask InitializeAsync(IJotHost host, CancellationToken ct) => ValueTask.CompletedTask;
+
+    /// <summary>The extensions it can show, with the dot: ".xlsx", ".xlsm". Read once, after InitializeAsync.</summary>
+    IReadOnlyList<string> Extensions { get; }
+
+    /// <summary>
+    /// A web page showing the file. Jot reads the file and hands over its bytes, so the plugin never touches the user's
+    /// folders. Gets 10 seconds. A throw or a timeout shows the user an error in place of the file, and is logged.
+    /// </summary>
+    ValueTask<string> ViewAsync(ViewFileArgs e, CancellationToken ct);
+}
+
+/// <param name="Extension">The file's extension, lowercase, with the dot.</param>
+/// <param name="FileName">The name, without its folder.</param>
+/// <param name="Content">The file's bytes.</param>
+/// <param name="ProjectName">The open project, and <paramref name="ProjectPath"/> its folder.</param>
+/// <param name="FolderPath">The file's folder, relative to the project folder. Empty for the top.</param>
+public sealed record ViewFileArgs(string Extension, string FileName, byte[] Content, string ProjectName, string ProjectPath, string FolderPath);
+```
+
+The contract version goes to 1.2.0: an addition, so plugins built against 1.0 and 1.1 still load.
+
+### The page
+
+What `ViewAsync` returns is the HTML of a whole page. Jot shows it in the web view that already shows `.html` files,
+under the same rules: **scripts are off**, links go to the real browser, a page that sends itself elsewhere is stopped.
+So a viewer is plain HTML and CSS: no script, no external fetches it depends on. Jot does this:
+
+- writes the page to a file of its own in a cache folder in Jot's data folder (not in the user's project), so the
+  view loads it like any page and `#section` links inside it work; the folder is emptied when Jot starts and a
+  page's file is removed when something else is shown;
+- sets nothing else: the plugin owns the look. It is white-backed, as `.html` is, and a plugin should size and
+  colour its page for that;
+- limits the page to 16 MB; more is refused as a failure.
+
+Several views in one file (the sheets of a workbook) are the plugin's to do in HTML: a row of `#sheet2` links over
+sections, with the CSS `:target` rule showing the one chosen, works with scripts off. Jot offers no tab control for it.
+
+### In the viewer
+
+- A file whose extension a viewer in its place claims is shown by that viewer, loaded in the background like a PDF
+  with the same "loading" state, then drawn in the web view.
+- The file is never edited in Jot. As with `.html` and workbooks today, the viewer's buttons are **Open in Excel**
+  (for `.xlsx` and `.xlsm`) or Open in default app, and Download. The command that opens the file externally stays in
+  the app; it doesn't need the plugin.
+- When the file changes on disk (Excel saved it), Jot reads it again and shows the new version when the user comes back,
+  as it does today. A reloaded workbook starts at its first sheet: the sheet on show lived in the app and now lives in
+  the page.
+- **No viewer in that place** for a file Jot knows is a workbook (`.xlsx`, `.xlsm`): the viewer says so, in words: "Jot
+  has no plugin that can show Excel workbooks here. Open it in Excel to see it.", with the **Open in Excel**
+  button. Any other file is as it is today: text if it is text, otherwise the usual message.
+- A viewer can claim any extension but the ones Jot shows itself: `.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`, `.html`,
+  `.htm`. Others, including `.txt` or `.csv`, are shown by the viewer in its place instead of as text. An extension
+  that is blank, has more than one segment, or has anything but letters and digits after the dot is dropped and
+  logged, as a bad file type is.
+- Two viewers claiming one extension in one place: the one nearest the file wins (a folder's over a project's over the
+  notes folder's); within one place, load order.
+
+### Events and rules
+
+- Viewing raises nothing. `NoteOpenedAsync` is already raised when a file is opened, for any kind of file.
+- A viewer that fails to load, or whose `Extensions` throws or hangs, claims nothing and is shown as Failed in
+  Administration. One whose `ViewAsync` fails keeps its extensions; the user sees "Excel couldn't show this file. ..."
+  naming the plugin, and the failure goes to `plugins.log`, throttled like a failing hook.
+- Plugins are fully trusted, as everywhere: the page is shown with scripts off to keep a page from a file's contents
+  from running, not to contain the plugin.
+
+### Administration
+
+A viewer's row shows "File viewer: .xlsx, .xlsm" with the hooks and file types lines, for a class that is more than
+one kind. One that kept no extensions says "Views no file types."; `PluginInfo` gains `ViewerExtensions` and
+`IsFileViewerPlugin`.
+
+### Excel takes over reading (`Jot.Plugins.Excel`)
+
+- `ExcelFilePlugin` also implements `IFileViewerPlugin`: `Extensions` are `.xlsx` and `.xlsm`.
+- `ViewAsync` reads the workbook with ClosedXML and writes the HTML: a row of sheet links, then a table per sheet, as
+  the app's grid does today (values as the cell shows them, the sheet's column widths, hidden columns left out,
+  numbers right-aligned, row numbers, at most 5,000 rows and 100 columns with a note saying so, and the "Values only:
+  no colours, charts or pictures" note). Everything is HTML-escaped; a damaged or protected workbook is an error the
+  user sees, as now.
+- ClosedXML and what it needs ship **beside the plugin** in its folder. A plugin already loads in its own
+  `AssemblyLoadContext`, which resolves its dependencies from its folder, so this needs no change in Jot. The build's
+  copy step copies the plugin's whole output (the DLLs and their dependencies, still not `Jot.Plugins`) instead of the
+  DLL and pdb. This makes the Excel plugin folder a few megabytes instead of a few kilobytes.
+- Gone from the app: `SpreadsheetReader`, `SpreadsheetContent` and `SheetData`, the `ClosedXML` package reference in
+  `Jot.Services`, and the grid, sheet tabs and their state in `ProjectView` and `ProjectViewModel` (`Sheets`,
+  `SelectedSheet`, `SheetNote`, the preferred sheet, and `IsSheetView`). `FileKind.Spreadsheet` stays, so Jot can say
+  what is missing, and so an `.xlsx` can still be imported and downloaded.
+- A project that has Excel workbooks and no Excel plugin in reach shows the "no plugin" message above for them. That is
+  a change from today, and it is wanted.
+
+### Not in this step
+
+A viewer that edits, a viewer that shows more than one file at once, a script-running page, images or other files
+beside the page (a plugin inlines what it needs, as `data:` URLs if it must), a viewer for files Jot already shows
+itself, and any viewer other than Excel.
+
 ## Administration
 
 A read-only "Plugins" list in the Administration section. One row per plugin folder found, at any level:
@@ -495,7 +616,7 @@ A read-only "Plugins" list in the Administration section. One row per plugin fol
   relative to the notes folder), so a plugin that came with a copied project can be seen and found
 - status: Loaded, Failed or Refused
 - the last error, if any (load failure, or the latest hook exception or timeout), with when it happened
-- hooks it overrides, and the file types it offers (see "File type plugins")
+- hooks it overrides, the file types it offers (see "File type plugins"), and the extensions it shows (see "File viewer plugins")
 
 Rows are in call order, which groups them: the notes folder's first, then each project in alphabetical order with the
 folders inside it. The place is the first thing on each row's detail line ("Notes folder", "Project: work", "Folder:
@@ -568,7 +689,7 @@ that project.
 ## Out of scope for v1
 
 - Hot reload and unloading
-- Plugins adding menus, buttons or panels (a file type plugin adds entries to the new-file menu, and nothing else)
+- Plugins adding menus, buttons or panels (a file type plugin adds entries to the new-file menu, and a viewer plugin fills the web view, and nothing else)
 - Event arguments that carry file content
 - Reacting to changes made outside Jot (a file watcher)
 - Delete hooks. Jot has no delete today; the hooks can be added later without breaking existing plugin DLLs
@@ -709,3 +830,107 @@ File type plugins (see "File type plugins") come next, in this order:
     the running window (the headless clicks stood in), and running Excel with its alerts on. The older loader,
     dispatcher and init harnesses put plugins in the data folder, which is no longer searched, and were replaced by the
     scoped ones.
+
+File viewer plugins (see "File viewer plugins") come next, in this order. None is started:
+
+20. **Done.** `IFileViewerPlugin` and `ViewFileArgs` in `Jot.Plugins` (contract 1.2.0), and the loader: a class
+    implementing any of the three interfaces is found and made; one that is more than one kind has `InitializeAsync`
+    called once. After it starts, `Extensions` is read once (5 seconds), checked, and kept on `PluginInfo`
+    (`ViewerExtensions`, `IsFileViewerPlugin`). `IPluginCatalog.ViewerFor(folderFullPath, extension)` returns the
+    nearest viewer in reach, and `ViewAsync(viewer, args)` calls it with the time limit, the size limit and logging,
+    giving the page or an error worded for the user. Tested with viewers at the notes folder, in projects and in
+    folders, two claiming one extension, bad extensions, one that throws, hangs and returns too much.
+    Built as specified, with these details: `ViewFileArgs` carries the project path as a full path, as `CreateFileArgs`
+    does; the extensions a viewer lists are trimmed, lowered and de-duplicated, and are dropped, with a line in
+    `plugins.log`, when they aren't a dot and one to ten letters or digits or are one Jot shows itself (`.md`, `.png`,
+    `.jpg`, `.jpeg`, `.pdf`, `.html`, `.htm`); a plugin whose `Extensions` throws or hangs is switched off whole and shown
+    as Failed (and so is a class that is also a file type plugin whose `FileTypes` fails). "Nearest" is the longest place
+    path, which works because every viewer in reach is in the file's folder or above it. `ViewAsync` also refuses an
+    extension the plugin doesn't claim and a folder outside its place. Tested with the viewers at the notes folder, in
+    a project and in a folder (nearer wins, an extension only the farther one has still goes to it), a tie in one
+    place (first loaded), a class that is all three kinds (initialized once, its file type and hook still work), and
+    viewers that throw, hang (gave up at 10 seconds), give nothing or give a page over 16 MB; the earlier who-hears-what,
+    file type, new-file, Administration and logging runs still pass. Nothing in the app calls a viewer yet.
+21. **Done.** The web view shows a viewer's page: the page is written to the cache folder and shown through the
+    existing HTML view, with the loading state while the viewer works, an error when it fails, and the cache emptied
+    at startup. Files claimed by a viewer take this path; others are as before. Open in Excel and Download keep working
+    for workbooks. Tested through the real view model and view with a throw-away viewer.
+    How it is built: `IPluginCatalog.SavePageAsync(html)` writes the page, with a UTF-8 byte order mark, to
+    `<data folder>\viewer-pages\<guid>.html` and gives its path (null, logged, if it can't); `DiscardPage(path)`
+    deletes it, and only if it is in that folder; the folder is deleted when the catalog loads at startup. The view model
+    looks a viewer up when a file is opened (`FindViewer`, stored so nothing changes under the user) and, for a file
+    that has one, reads the bytes and calls the viewer in the background with the "Opening…" state, then sets the
+    page's path as `HtmlFilePath`, which the existing web view already loads. `IsViewerPage` is true for these files;
+    they can't be edited and can be downloaded. A workbook still has Open in Excel; any other file a viewer shows gets
+    a new **Open** button (`OpenInAppCommand`, the system's program for the file). A failure puts the plugin's error
+    where a file's error goes, with Download still offered. A page is deleted when something else is shown, the file
+    is deleted, or the file is read again after changing (the web view then loads a new path, so the new page shows;
+    a workbook reloads at its first sheet). If the user moves on while a page is being made, it is thrown away.
+    Workbooks no viewer claims still go to the app's own grid, so nothing is lost until step 23. `IsHtmlView` now also
+    waits for the loading to end. Tested through the real view model and view (headless) with throw-away viewers for
+    `.xlsx` and a text extension, a throwing one and a slow one: loading state, page file and its contents, a file in
+    a folder being told its folder, switching files, a viewer that fails, moving on mid-load, a real `.html` file
+    untouched, reload after a change, delete, stale pages at startup, which buttons show, and a project with no viewer
+    still showing its grid. The real app starts with viewers in a project's `plugins` folder, loads them and closes
+    cleanly. Not seen: a plugin's page drawn by the real web view in the running window (the headless view has no
+    browser engine), so that is checked first when the Excel plugin takes over in step 23.
+22. **Done.** The no-viewer message for `.xlsx` and `.xlsm`, with Open in Excel. A workbook with no viewer in reach is
+    no longer read: opening it shows "Jot has no plugin that can show Excel workbooks here. Open it in Excel to see
+    it." in the middle of the viewer with an **Open in Excel** button under it (the toolbar still has the same button and
+    Download). `ProjectViewModel.HasNoViewer` says when; a workbook that doesn't exist any more still gets the usual
+    "no longer exists" error. The grid is now unreachable: `IsSheetView` needs sheets that nothing fills, so the
+    `SpreadsheetReader`, the sheet state and the grid in the view are dead code until step 23 deletes them. **The
+    spec's first idea, keeping the app's reader as a fall-back, is not done**: it would have made the plugin optional
+    for ever, which is what this change is meant to end. The result is that between this step and step 23 no workbook
+    can be seen in Jot, with the Excel plugin or without it, because the plugin can't show them yet; Open in Excel
+    works. Steps 22 and 23 should therefore land together. Tested through the real view model and view: a workbook
+    in a project whose viewers don't claim it (`.xlsm`, and a project with no plugins at all) shows the message, is
+    not loading, has no page and no grid, and can still be downloaded and opened in Excel; the message and button are
+    on screen and the web view isn't; one a viewer does claim shows no message; a deleted workbook closes. The earlier
+    Excel plugin run now expects the message where it expected the grid; the new-file and viewer-catalog runs still pass.
+23. **Done.** `Jot.Plugins.Excel` reads workbooks (version 2.0.0). `ExcelFilePlugin` is now a file type plugin and a viewer
+    (`.xlsx`, `.xlsm`), with one `InitializeAsync` that keeps the host for logging. `WorkbookPage` reads with ClosedXML
+    and writes the page: a sticky row of sheet links (none for a workbook with one sheet), a section per visible
+    sheet shown by `:target` CSS, a table with lettered columns and numbered rows as Excel has them, cell text as
+    Excel shows it, the workbook's column widths (widened to fit what is in them), hidden columns, rows and sheets left
+    out, numeric columns right-aligned, every value HTML-escaped, no script and nothing fetched. The note ("Values only:
+    no colours, charts or pictures.", or "First 5,000 rows and 100 columns only. …") is above each table. A sheet
+    that would make more than 14 MB of page stops early and says "The first N rows only: the sheet is too big to show
+    in full", counted in bytes as it is written, so a dense 5,000 by 100 sheet is shown whole and one of long text is
+    cut. A damaged or password-protected workbook, and one with no visible sheet, give a page saying so (the reason
+    goes to `plugins.log`) rather than an error, so the user sees the sentence the app used to show. ClosedXML ships
+    beside the plugin: the project has `EnableDynamicLoading`, and the build copies the whole output (the DLLs, the
+    `deps.json`, folders such as `runtimes`) to `<plugins>\Jot.Plugins.Excel\`, minus the contract and the runtime
+    config; the folder is about 10 MB. The plugin's own load context finds its dependencies there with no change in
+    Jot. Gone from the app: `SpreadsheetReader`, `SpreadsheetContent`, `SheetData`, the `ClosedXML` reference in
+    `Jot.Services`, the grid, the sheet tabs and their styles in `ProjectView`, `BuildSheetGrid`, and `Sheets`,
+    `SelectedSheet`, `SheetNote`, `IsSheetView` and the preferred sheet in `ProjectViewModel`. The `Avalonia.Controls.DataGrid`
+    package and its style includes stay, as NRS.Mvvm brings them anyway. Tested with the real plugin loaded from its
+    own folder: a workbook with several sheets, a hidden sheet, a hidden column and row, currency, date, percentage and
+    formula cells, markup and unicode (the page has no script, no event attributes and no external addresses, and the
+    markup is escaped); `.xlsm`; one sheet; a 6,000 by 120 sheet (cut to 5,000 by 100 with the note, 4.6 MB, 0.4 s);
+    a heavy one (cut by the size limit, 13.6 MB, under 16); an empty sheet; a damaged file; no visible sheet; through
+    the real view model (page shown, Open in Excel and Download, a change made in Excel showing on return, a project
+    without the plugin showing the no-viewer message); and no ClosedXML in the app's references. The page was also
+    opened in a browser and the tabs switched by clicking, which works with no script. The earlier file type, viewer,
+    new-file, scope, logging, Administration and 36-check runs pass; the real app starts with the new plugin folder and
+    closes cleanly. Not seen: the page drawn by Jot's own web view in the running window (clicking a tab there). Not
+    done: the plugin installed in the real notes folder still is the old one with no viewer, so workbooks there show the
+    no-viewer message until it is rebuilt there (step 24). `Levels` and `SampleTest` harnesses already predated the
+    constructor change in step 16 and don't compile; they weren't touched.
+24. **Done.** Administration shows the viewer line: "File viewer: .xlsx, .xlsm" (`PluginRow.Viewer`, a new line in the
+    row under hooks and file types), "Views no file types." for a viewer plugin that kept no extension, and nothing for
+    a plugin that failed; a viewer plugin no longer says "Doesn't override any hooks." The whole set was run together
+    against the finished build: viewers in the catalog (scope, nearest wins, ties, bad extensions, throw, hang, no page,
+    oversize), the view model and view for viewers (loading, cache, errors, moving on, reload, buttons, no-viewer
+    message), the Excel viewer against workbooks of many kinds, Administration (events, file types, viewers, a failed
+    one), file types and the new-file menu, the Excel plugin's file creation, scope, logging, and the 36-check run
+    through the real view models. All pass. The Excel viewer run used the plugin as installed in the notes folder.
+    The Excel plugin was rebuilt into `C:\Users\nrspring\OneDrive\Secure\Jot\projects\plugins\Jot.Plugins.Excel`
+    with its dependencies (11 files, about 10 MB; version 2.0.0), at the user's request. The real app, started with that
+    folder copied into a project and with no plugins at all, ran and closed cleanly, loading one plugin in the first
+    case. Not done: seeing a workbook drawn by Jot's own web view in the running window, and clicking a sheet tab there,
+    which the headless view and the browser check stood in for; the old `Levels` and `SampleTest` harnesses still don't
+    compile (they predate the step 16 constructor change).
+
+All of the viewer steps (20 to 24) are done.

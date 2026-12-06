@@ -34,18 +34,24 @@ public sealed class PluginRow
                 ? null
                 : $"Last problem, {lastProblem.When:g}, in {lastProblem.Hook}: {lastProblem.Message}");
 
-        // A plugin that only offers file types has no hooks to list, so it says nothing about them.
+        // A plugin that only offers file types or views files has no hooks to list, so it says nothing about them.
         Hooks = info.Status != PluginStatus.Loaded
             ? null
             : info.Hooks.Count > 0
                 ? "Hooks: " + string.Join(", ", info.Hooks.Select(x => x.EndsWith("Async", StringComparison.Ordinal) ? x[..^5] : x))
-                : info.IsFileTypePlugin ? null : "Doesn't override any hooks.";
+                : info.IsFileTypePlugin || info.IsFileViewerPlugin ? null : "Doesn't override any hooks.";
 
         FileTypes = info is not { Status: PluginStatus.Loaded, IsFileTypePlugin: true }
             ? null
             : info.FileTypes.Count == 0
                 ? "Offers no file types."
                 : "File types: " + string.Join(", ", info.FileTypes.Select(x => $"{x.Name} ({x.Extension})"));
+
+        Viewer = info is not { Status: PluginStatus.Loaded, IsFileViewerPlugin: true }
+            ? null
+            : info.ViewerExtensions.Count == 0
+                ? "Views no file types."
+                : "File viewer: " + string.Join(", ", info.ViewerExtensions);
     }
 
     public string Name { get; }
@@ -69,6 +75,9 @@ public sealed class PluginRow
 
     /// <summary>"File types: Excel workbook (.xlsx)". Null unless it is a file type plugin that loaded.</summary>
     public string? FileTypes { get; }
+
+    /// <summary>"File viewer: .xlsx, .xlsm". Null unless it is a file viewer plugin that loaded.</summary>
+    public string? Viewer { get; }
 
     /// <summary>
     /// A place in words, with projects and folders given as their path from the notes folder (the folder names, since

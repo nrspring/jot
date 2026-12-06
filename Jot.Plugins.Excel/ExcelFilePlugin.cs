@@ -5,13 +5,28 @@ using Jot.Plugins;
 namespace Jot.Plugins.Excel;
 
 /// <summary>
-/// Adds "Excel workbook" (.xlsx) to the new-file menu. The file is a blank workbook with one empty sheet, built here
-/// from its parts with <see cref="ZipArchive"/>, so the plugin needs nothing but the contract. Jot writes the bytes to
-/// the user's folder; this never touches it.
+/// Excel in Jot, in two parts. It adds "Excel workbook" (.xlsx) to the new-file menu: a blank workbook with one empty
+/// sheet, built here from its parts with <see cref="ZipArchive"/>. And it shows workbooks (.xlsx, .xlsm) as a web page
+/// of their sheets, which it reads with ClosedXML. Jot reads and writes the user's files and gives the bytes; this
+/// never touches them.
 /// </summary>
-public sealed class ExcelFilePlugin : IFileTypePlugin
+public sealed class ExcelFilePlugin : IFileTypePlugin, IFileViewerPlugin
 {
+    private IJotHost? _host;
+
     public string Name => "Excel";
+
+    /// <summary>Called once, though the class is two kinds of plugin.</summary>
+    public ValueTask InitializeAsync(IJotHost host, CancellationToken ct)
+    {
+        _host = host;
+        return ValueTask.CompletedTask;
+    }
+
+    public IReadOnlyList<string> Extensions { get; } = [".xlsx", ".xlsm"];
+
+    public ValueTask<string> ViewAsync(ViewFileArgs e, CancellationToken ct) =>
+        ValueTask.FromResult(WorkbookPage.Render(e.Content, e.FileName, message => _host?.Log.Warning(message)));
 
     public IReadOnlyList<NewFileType> FileTypes { get; } = [new("workbook", "Excel workbook", ".xlsx")];
 

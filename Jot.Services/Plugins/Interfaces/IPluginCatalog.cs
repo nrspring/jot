@@ -53,6 +53,33 @@ public interface IPluginCatalog
     Task<NewFileContent> CreateFileAsync(OfferedFileType offered, CreateFileArgs e);
 
     /// <summary>
+    /// The viewer plugin that shows files of an extension in a folder, or null if there is none: of those whose place is
+    /// the folder or above it, the nearest to the folder, and within one place the one loaded first. Null until
+    /// <see cref="InitializeAsync"/> has run.
+    /// </summary>
+    /// <param name="folderFullPath">The folder the file is in, as a full path.</param>
+    /// <param name="extension">The file's extension with its dot, in any case.</param>
+    OfferedViewer? ViewerFor(string folderFullPath, string extension);
+
+    /// <summary>
+    /// Asks <paramref name="viewer"/> for a web page showing the file. The plugin has 10 seconds; one that throws, times
+    /// out, gives nothing, gives more than 16 MB, no longer shows the extension, or whose place doesn't include the file's
+    /// folder, gives an <see cref="ViewedPage.Error"/> worded for the user instead, and the problem is written to
+    /// <c>plugins.log</c>. Never throws.
+    /// </summary>
+    Task<ViewedPage> ViewAsync(OfferedViewer viewer, ViewFileArgs e);
+
+    /// <summary>
+    /// Writes a viewer's page to a file of its own in Jot's cache folder (in the data folder, never in a project) and gives
+    /// its full path, for the web view to load. Null if it couldn't be written, which is logged. Never throws. The cache is
+    /// emptied each time Jot starts, and a page that is no longer on show is given to <see cref="DiscardPage"/>.
+    /// </summary>
+    Task<string?> SavePageAsync(string html);
+
+    /// <summary>Deletes a page made by <see cref="SavePageAsync"/>. Does nothing for a path that isn't one of those, or that is already gone. Never throws.</summary>
+    void DiscardPage(string? path);
+
+    /// <summary>
     /// Hands each loaded plugin its <c>IJotHost</c> and calls its <c>InitializeAsync</c>, all at once, giving each 5
     /// seconds. A plugin that throws or runs out of time is switched off for this run and shown as failed in
     /// <see cref="Plugins"/>. Call after <see cref="Load"/>, once the notes folder is known, and before raising

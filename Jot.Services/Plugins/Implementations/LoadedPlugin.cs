@@ -5,7 +5,7 @@ namespace Jot.Services.Plugins.Implementations;
 
 /// <summary>
 /// A plugin that was made, with the hooks it overrides worked out once so calling it can skip the rest. It is an
-/// <see cref="IJotPlugin"/>, an <see cref="IFileTypePlugin"/>, or both.
+/// <see cref="IJotPlugin"/>, an <see cref="IFileTypePlugin"/>, an <see cref="IFileViewerPlugin"/>, or any mix.
 /// </summary>
 internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo info)
 {
@@ -17,6 +17,9 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
 
     /// <summary>The plugin as a file type plugin, or null if it isn't one.</summary>
     public IFileTypePlugin? Files { get; } = instance as IFileTypePlugin;
+
+    /// <summary>The plugin as a file viewer plugin, or null if it isn't one.</summary>
+    public IFileViewerPlugin? Viewer { get; } = instance as IFileViewerPlugin;
 
     /// <summary>The plugin's class. Together with its folder it tells apart two plugins in one DLL.</summary>
     public string TypeName { get; } = typeName;
@@ -30,12 +33,17 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     /// <summary>The file types it offers that passed the checks, in the order it listed them. Set after it starts.</summary>
     public IReadOnlyList<NewFileType> FileTypes { get; set; } = [];
 
+    /// <summary>The extensions it shows that passed the checks, in lower case. Set after it starts.</summary>
+    public IReadOnlyList<string> ViewerExtensions { get; set; } = [];
+
     /// <summary>True if the plugin overrides the hook, given as <c>nameof(IJotPlugin.NoteSavingAsync)</c>.</summary>
     public bool Overrides(string hook) => _hooks.Contains(hook);
 
-    /// <summary>Calls <c>InitializeAsync</c>, once even for a class that is both kinds of plugin.</summary>
+    /// <summary>Calls <c>InitializeAsync</c>, once even for a class that is more than one kind of plugin.</summary>
     public ValueTask InitializeAsync(IJotHost host, CancellationToken ct) =>
-        _events is not null ? _events.InitializeAsync(host, ct) : Files!.InitializeAsync(host, ct);
+        _events is not null ? _events.InitializeAsync(host, ct)
+        : Files is not null ? Files.InitializeAsync(host, ct)
+        : Viewer!.InitializeAsync(host, ct);
 }
 
 /// <summary>How a plugin class is named in a list of file types.</summary>
