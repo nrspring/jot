@@ -493,6 +493,92 @@ public class ProjectContentService : IProjectContentService
         }
     }
 
+    public OperationResult RenameNote(string projectPath, string relativePath, string newTitle)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path)
+            || string.Equals(path, root, StringComparison.OrdinalIgnoreCase)
+            || !path.EndsWith(NoteExtension, StringComparison.OrdinalIgnoreCase))
+            return OperationResult.Refused("That is not a note of this project.");
+
+        newTitle = (newTitle ?? string.Empty).Trim();
+        if (newTitle.Length == 0)
+            return OperationResult.Refused("Give the note a title.");
+
+        if (newTitle.Contains('\n') || newTitle.Contains('\r'))
+            return OperationResult.Refused("A title is one line.");
+
+        if (newTitle.Length > ProjectNaming.MaxDisplayNameLength)
+            return OperationResult.Refused($"Keep the title to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
+
+        if (!File.Exists(path))
+            return OperationResult.Refused("This note no longer exists. Refresh to see what is there now.");
+
+        var oldTitle = ReadNoteTitle(new FileInfo(path));
+        var read = ReadFile(projectPath, relativePath);
+        if (read.Text is null)
+            return OperationResult.Refused(read.Error ?? "Jot couldn't read this note.");
+
+        var written = WriteFile(projectPath, relativePath, NoteTitles.WithTitle(read.Text, newTitle), read.LastWriteUtc);
+        if (!written.Succeeded)
+            return OperationResult.Refused(written.Reason ?? "Jot couldn't rename the note.");
+
+        // A note with no heading was shown by its file name, which still works as a link, so only a heading's title is followed.
+        if (oldTitle.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase) || oldTitle.Equals(newTitle, StringComparison.CurrentCultureIgnoreCase))
+            return OperationResult.Success();
+
+        return UpdateLinks(projectPath, root, path, oldTitle, newTitle);
+    }
+
+    /// <summary>Points links to a renamed note at its new title, in every note of the project, and says what was done.</summary>
+    private OperationResult UpdateLinks(string projectPath, string root, string renamed, string oldTitle, string newTitle)
+    {
+        var notes = new List<string>();
+        try
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+            notes.AddRange(Directory.EnumerateFiles(root, "*" + NoteExtension, options)
+                .Where(x => !Path.GetRelativePath(root, x).Split(Path.DirectorySeparatorChar).Any(s => s.StartsWith('.'))));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return OperationResult.Success();
+        }
+
+        // Another note with the old title means a link to it could have meant either: leave them for the user.
+        if (notes.Any(x => !string.Equals(x, renamed, StringComparison.OrdinalIgnoreCase)
+                           && ReadNoteTitle(new FileInfo(x)).Equals(oldTitle, StringComparison.CurrentCultureIgnoreCase)))
+            return OperationResult.Success($"Another note is also called \"{oldTitle}\", so links to that title were left as they are.");
+
+        var updated = 0;
+        var failed = 0;
+        foreach (var note in notes)
+        {
+            var relative = Path.GetRelativePath(root, note);
+            var text = ReadFile(projectPath, relative);
+            if (text.Text is null || !text.Text.Contains("[[", StringComparison.Ordinal))
+                continue;
+
+            var changed = NoteTitles.RenameLinks(text.Text.Replace("\r\n", "\n"), oldTitle, newTitle, out var count);
+            if (count == 0)
+                continue;
+
+            if (WriteFile(projectPath, relative, changed, text.LastWriteUtc).Succeeded)
+            {
+                // A note linking to itself is changed too, but it is the one being renamed, so it isn't "another note".
+                if (!string.Equals(note, renamed, StringComparison.OrdinalIgnoreCase))
+                    updated++;
+            }
+            else
+                failed++;
+        }
+
+        var said = updated switch { 0 => null, 1 => "Updated the links in 1 other note.", _ => $"Updated the links in {updated} notes." };
+        if (failed > 0)
+            said = (said is null ? string.Empty : said + " ") + $"Jot couldn't update links in {failed} note{(failed == 1 ? "" : "s")}.";
+
+        return OperationResult.Success(said);
+    }
+
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var source)

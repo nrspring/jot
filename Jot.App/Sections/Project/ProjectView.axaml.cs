@@ -38,11 +38,19 @@ public partial class ProjectView : UserControl
             if (DataContext is ProjectViewModel vm)
                 vm.EndRename();
         };
+        NoteRenameBox.LostFocus += (_, _) =>
+        {
+            if (DataContext is ProjectViewModel vm)
+                vm.EndNoteRename();
+        };
         // Clicking blank space doesn't take focus from the box, so a click anywhere else also ends the rename.
         AddHandler(PointerPressedEvent, (_, _) =>
         {
             if (DataContext is ProjectViewModel { IsRenaming: true } vm && !RenameBox.IsPointerOver)
                 vm.EndRename();
+
+            if (DataContext is ProjectViewModel { IsRenamingNote: true } note && !NoteRenameBox.IsPointerOver)
+                note.EndNoteRename();
         }, RoutingStrategies.Tunnel);
 
         SetUpTreeDragging();
@@ -154,6 +162,30 @@ public partial class ProjectView : UserControl
         FileTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
         FileTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ClearDropHighlight());
         FileTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+        FileTree.ContextRequested += OnTreeContextRequested;
+    }
+
+    /// <summary>Right-clicking a file or folder in the list offers to copy where it is on this PC.</summary>
+    private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (ItemAt(e.Source) is not { DataContext: FolderNode { IsPlaceholder: false } node } item || _viewModel is null)
+            return;
+
+        var copy = new MenuItem { Header = "Copy full path" };
+        copy.Click += async (_, _) =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null || _viewModel is null)
+                return;
+
+            await clipboard.SetTextAsync(_viewModel.FullPathOf(node));
+            _viewModel.ShowToast("Copied the full path.", good: true);
+        };
+
+        var menu = new ContextMenu();
+        menu.Items.Add(copy);
+        menu.Open(item);
+        e.Handled = true;
     }
 
     private static TreeViewItem? ItemAt(object? source) => (source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true);
@@ -522,6 +554,9 @@ public partial class ProjectView : UserControl
 
         else if (e.PropertyName == nameof(ProjectViewModel.IsRenaming) && DataContext is ProjectViewModel { IsRenaming: true })
             FocusAndSelect(RenameBox);
+
+        else if (e.PropertyName == nameof(ProjectViewModel.IsRenamingNote) && DataContext is ProjectViewModel { IsRenamingNote: true })
+            FocusAndSelect(NoteRenameBox);
 
         else if (e.PropertyName == nameof(ProjectViewModel.DocumentText))
             PushDocumentText();

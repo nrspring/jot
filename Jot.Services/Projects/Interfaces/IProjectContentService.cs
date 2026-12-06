@@ -92,6 +92,17 @@ public interface IProjectContentService
     OperationResult CreateNote(string projectPath, string parentRelativePath, string title);
 
     /// <summary>
+    /// Gives a note a new title: its first line becomes <c>#</c> and the title (added if the note has no such line). The file
+    /// keeps its name. Links to the note by its old title (<c>[[Old title]]</c>) in the project's other notes are changed to
+    /// the new one, unless another note has the old title too, since then they could mean either.
+    /// On success <see cref="OperationResult.Reason"/> says what was done to links, when something was.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The note, relative to the project folder.</param>
+    /// <param name="newTitle">The title the user typed.</param>
+    OperationResult RenameNote(string projectPath, string relativePath, string newTitle);
+
+    /// <summary>
     /// Moves a folder or a file into another folder of the project, keeping its name. A note takes its picture folder
     /// ("plan.assets") with it. Nothing is replaced: if the destination already has something of that name, or a
     /// folder would go inside itself, the move is refused. Moving something to the folder it is already in does nothing.

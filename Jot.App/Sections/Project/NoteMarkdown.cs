@@ -158,7 +158,7 @@ public static partial class NoteMarkdown
     /// <summary>Turns "[[Note]]" into a link to the note, and "![[picture.png]]" into the picture.</summary>
     private static string Wiki(Match m, string sourceFolder, Context context)
     {
-        var (name, heading, label) = Split(m.Groups[2].Value);
+        var (name, heading, label) = Split(m.Groups[2].Value, context.Links!, sourceFolder);
         var shows = m.Groups[1].Length > 0;
         if (name.Length == 0 && heading is not null)
             return m.Value;
@@ -173,8 +173,8 @@ public static partial class NoteMarkdown
             : $"[{EscapeText(text)}]({link})";
     }
 
-    /// <summary>"Note#Heading|text" into its three parts.</summary>
-    private static (string Name, string? Heading, string? Label) Split(string inner)
+    /// <summary>"Note#Heading|text" into its three parts. A note whose title has a "#" in it, "Test Note #1", is taken whole when there is one.</summary>
+    private static (string Name, string? Heading, string? Label) Split(string inner, NoteLinks links, string sourceFolder)
     {
         string? label = null;
         var bar = inner.IndexOf('|');
@@ -185,6 +185,9 @@ public static partial class NoteMarkdown
             if (label.Length == 0)
                 label = null;
         }
+
+        if (links.Find(inner.Trim(), sourceFolder) is not null)
+            return (inner.Trim(), null, label);
 
         string? heading = null;
         var hash = inner.IndexOf('#');
@@ -202,7 +205,7 @@ public static partial class NoteMarkdown
     /// <summary>The lines that show what "![[Note]]" names where it stands: the note framed with a link to it, or a picture, or a link to any other file.</summary>
     private static List<string> Embed(string inner, string sourceFolder, Context context, int depth)
     {
-        var (name, heading, label) = Split(inner);
+        var (name, heading, label) = Split(inner, context.Links!, sourceFolder);
         if (context.Links!.Find(name, sourceFolder) is not { } target)
             return ["", $"> *There is no note or file called \"{name}\" in this project.*", ""];
 

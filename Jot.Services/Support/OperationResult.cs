@@ -8,5 +8,6 @@ namespace Jot.Services.Support;
 public record OperationResult(bool Succeeded, string? Reason = null)
 {
     public static OperationResult Success() => new(true);
+    public static OperationResult Success(string? note) => new(true, note);
     public static OperationResult Refused(string reason) => new(false, reason);
 }

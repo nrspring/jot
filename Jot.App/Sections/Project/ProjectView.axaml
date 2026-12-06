@@ -184,7 +184,39 @@
 					<Grid RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding HasDocument}">
 						<Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="26,16,16,14">
 							<StackPanel Spacing="4" VerticalAlignment="Center">
-								<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" />
+								<!-- A note's title is a button; clicking it turns it into a text box to change the title. -->
+								<Panel HorizontalAlignment="Left">
+									<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis"
+											   IsVisible="{Binding IsPlainTitle}" />
+									<Button Classes="cardlink" HorizontalAlignment="Left"
+											IsVisible="{Binding IsNoteTitleButton}"
+											ToolTip.Tip="Click to rename this note"
+											Command="{Binding BeginNoteRenameCommand}">
+										<StackPanel Orientation="Horizontal" Spacing="10">
+											<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+											<PathIcon Data="{x:Static styles:JotIcons.Pencil}" Width="14" Height="14"
+													  VerticalAlignment="Center"
+													  Foreground="{StaticResource FaintTextBrush}" />
+										</StackPanel>
+									</Button>
+									<TextBox x:Name="NoteRenameBox"
+											 IsVisible="{Binding IsRenamingNote}"
+											 Text="{Binding NoteRenameText}"
+											 MinWidth="320"
+											 MinHeight="0"
+											 Padding="8,0"
+											 MaxLength="100"
+											 FontSize="20"
+											 FontWeight="Bold">
+										<TextBox.KeyBindings>
+											<KeyBinding Gesture="Enter" Command="{Binding CommitNoteRenameCommand}" />
+											<KeyBinding Gesture="Escape" Command="{Binding CancelNoteRenameCommand}" />
+										</TextBox.KeyBindings>
+									</TextBox>
+								</Panel>
+								<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}" TextWrapping="Wrap"
+										   Text="{Binding NoteRenameError}"
+										   IsVisible="{Binding NoteRenameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 								<TextBlock Classes="Caption" Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" />
 							</StackPanel>
 							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
@@ -503,9 +535,10 @@
 					<Setter Property="MaxWidth" Value="276" />
 				</Style>
 			</Border.Styles>
-			<Border Classes="Banner negative">
+			<Border Classes="Banner" Classes.negative="{Binding !ToastIsGood}" Classes.positive="{Binding ToastIsGood}">
 				<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
+					<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding !ToastIsGood}" />
+					<PathIcon Data="{x:Static styles:JotIcons.CheckCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding ToastIsGood}" />
 					<TextBlock Grid.Column="1" Text="{Binding ToastMessage}" TextWrapping="Wrap" />
 					<Button Grid.Column="2" Classes="ghost" Padding="4" VerticalAlignment="Top" Margin="0,-2,-6,0"
 							ToolTip.Tip="Dismiss"

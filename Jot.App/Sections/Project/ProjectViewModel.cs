@@ -270,6 +270,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             ShowToast($"\"{name}\" isn't one of the files Jot lists, so it can't be opened here.");
     }
 
+    /// <summary>Where a file or folder of the list is on this PC.</summary>
+    public string FullPathOf(FolderNode node) => Path.GetFullPath(Path.Combine(Project.Path, node.RelativePath));
+
     /// <summary>Why the document can't be shown, when it can't.</summary>
     [ObservableProperty]
     private string? documentError;
@@ -320,6 +323,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
     public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml;
 
+    /// <summary>The open document is a note whose title can be changed.</summary>
+    public bool CanRenameNote => IsMarkdownDocument && DocumentError is null;
+
+    /// <summary>The title is a button that turns into a box to rename the note.</summary>
+    public bool IsNoteTitleButton => CanRenameNote && !IsRenamingNote;
+
+    /// <summary>The title is just text: the document isn't a note.</summary>
+    public bool IsPlainTitle => !CanRenameNote;
+
     /// <summary>The Download button. A file that couldn't be drawn can still be copied out and tried elsewhere.</summary>
     public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml;
 
@@ -338,7 +350,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(IsSheetView), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle) })
             OnPropertyChanged(property);
     }
 
@@ -425,6 +437,94 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             node.Name = entry.DisplayName;
     }
 
+    #region Renaming the open note
+
+    /// <summary>True while the note's title is a text box.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNoteTitleButton))]
+    private bool isRenamingNote;
+
+    [ObservableProperty]
+    private string noteRenameText = string.Empty;
+
+    /// <summary>Why the new title was refused, shown under the box.</summary>
+    [ObservableProperty]
+    private string? noteRenameError;
+
+    /// <summary>Turns the note's title into a text box holding the current title.</summary>
+    [RelayCommand]
+    public void BeginNoteRename()
+    {
+        if (!CanRenameNote)
+            return;
+
+        NoteRenameText = DocumentTitle;
+        NoteRenameError = null;
+        IsRenamingNote = true;
+    }
+
+    [RelayCommand]
+    public void CancelNoteRename()
+    {
+        IsRenamingNote = false;
+        NoteRenameError = null;
+    }
+
+    /// <summary>Saves the new title. If it is refused, the box stays open with the reason.</summary>
+    [RelayCommand]
+    public void CommitNoteRename() => CommitNote(keepOpenOnError: true);
+
+    /// <summary>Clicking away saves too. If it is refused there is nothing to keep open, so the reason goes in a toast.</summary>
+    public void EndNoteRename() => CommitNote(keepOpenOnError: false);
+
+    private void CommitNote(bool keepOpenOnError)
+    {
+        // Enter closes the box, which can also end its focus; the second call finds nothing to do.
+        if (!IsRenamingNote || DocumentPath is not { } path)
+            return;
+
+        var title = NoteRenameText.Trim();
+        if (title == DocumentTitle)
+        {
+            CancelNoteRename();
+            return;
+        }
+
+        // The title is the note's first line, so what has been typed in the note is saved first. If that fails the reason is already on the page.
+        if (!TrySave(force: false))
+        {
+            CancelNoteRename();
+            return;
+        }
+
+        var result = content.RenameNote(Project.Path, path, title);
+        if (!result.Succeeded)
+        {
+            if (keepOpenOnError)
+            {
+                NoteRenameError = result.Reason;
+            }
+            else
+            {
+                ShowToast(result.Reason ?? "Jot couldn't rename the note.");
+                CancelNoteRename();
+            }
+
+            return;
+        }
+
+        IsRenamingNote = false;
+        NoteRenameError = null;
+
+        // The file has a new first line, and perhaps new links: show it as it is now.
+        OpenDocument(path, title);
+        UpdateTitleFromFile(path);
+        if (!string.IsNullOrEmpty(result.Reason))
+            ShowToast(result.Reason, good: true);
+    }
+
+    #endregion
+
     /// <summary>Saves any unsaved edits before leaving the page. If they can't be saved, the user stays to see why.</summary>
     public override Task<bool> CanNavigateAwayAsync() => Task.FromResult(TrySave(force: false));
 
@@ -448,9 +548,14 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string? toastMessage;
 
+    /// <summary>True when the toast reports something that went well rather than wrong, such as links updated after a rename.</summary>
+    [ObservableProperty]
+    private bool toastIsGood;
+
     /// <summary>Shows <paramref name="message"/> as a toast, replacing any already showing.</summary>
-    public void ShowToast(string message)
+    public void ShowToast(string message, bool good = false)
     {
+        ToastIsGood = good;
         ToastMessage = message;
 
         _toastTimer ??= new DispatcherTimer { Interval = ToastDuration };
@@ -508,7 +613,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private void BuildTree()
     {
         var hasChildren = content.List(Project.Path, string.Empty).Entries.Count > 0;
-        _root = new FolderNode(content, Project.Path, Project.Name, Path.GetFileName(Project.Path), string.Empty, true, hasChildren, reportError: ShowToast) { IsExpanded = true };
+        _root = new FolderNode(content, Project.Path, Project.Name, Path.GetFileName(Project.Path), string.Empty, true, hasChildren, reportError: message => ShowToast(message)) { IsExpanded = true };
         _selecting = true;
         // The page is already the project, so the tree starts at what is inside it. The root node stays as the hidden parent that holds them.
         _root.LoadChildren();
@@ -521,6 +626,8 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// <summary>Reads a file and shows it on the right. Whatever was open before is let go: save it first.</summary>
     private void OpenDocument(string relativePath, string title)
     {
+        IsRenamingNote = false;
+        NoteRenameError = null;
         _autosave?.Stop();
         ClearMedia();
 
