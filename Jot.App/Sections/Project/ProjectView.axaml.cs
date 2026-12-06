@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Jot.Services.Projects.Implementations;
 using Avalonia.Media;
 using AvaloniaEdit.CodeCompletion;
+using ColorTextBlock.Avalonia;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.TextMate;
@@ -55,6 +56,7 @@ public partial class ProjectView : UserControl
 
         SetUpTreeDragging();
         NoteViewer.ContextRequested += OnNoteContextRequested;
+        MediaView.ContextRequested += OnMediaContextRequested;
         SetUpNoteSelection();
         DownloadButton.Click += OnDownloadClick;
         SheetGrid.LoadingRow += OnSheetRowLoading;
@@ -177,10 +179,68 @@ public partial class ProjectView : UserControl
         all.Click += (_, _) => SelectAllInNote();
 
         var menu = new ContextMenu();
+
+        // On a picture in the note, copying the picture comes first.
+        var pictures = PicturesAt(e.Source);
+        for (var i = 0; i < pictures.Count; i++)
+            menu.Items.Add(CopyImageItem(pictures[i], pictures.Count == 1 ? "Copy image" : $"Copy image {i + 1}"));
+
         menu.Items.Add(copy);
         menu.Items.Add(all);
         menu.Open(NoteViewer);
         e.Handled = true;
+    }
+
+    /// <summary>Right-clicking an open picture, or a page of a PDF, offers to copy it.</summary>
+    private void OnMediaContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        var label = _viewModel?.DocumentPath?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == true ? "Copy page as image" : "Copy image";
+        if (PicturesAt(e.Source) is not [{ } picture])
+            return;
+
+        var menu = new ContextMenu();
+        menu.Items.Add(CopyImageItem(picture, label));
+        menu.Open(MediaView);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// The pictures at <paramref name="source"/>: the one on show in the picture view, or those in the paragraph of a note that
+    /// was clicked (a note draws a picture as part of its line of text, so a paragraph is the nearest it can be told).
+    /// </summary>
+    private static List<Avalonia.Media.Imaging.Bitmap> PicturesAt(object? source)
+    {
+        var found = new List<Avalonia.Media.Imaging.Bitmap>();
+        if ((source as Visual)?.FindAncestorOfType<Image>(includeSelf: true)?.Source is Avalonia.Media.Imaging.Bitmap shown)
+            found.Add(shown);
+        else if ((source as Visual)?.FindAncestorOfType<CTextBlock>(includeSelf: true) is { } block)
+            CollectPictures(block.Content, found);
+
+        return found;
+    }
+
+    private static void CollectPictures(IEnumerable<CInline>? inlines, List<Avalonia.Media.Imaging.Bitmap> found)
+    {
+        foreach (var inline in inlines ?? [])
+        {
+            if (inline is CImage { Image: Avalonia.Media.Imaging.Bitmap bitmap })
+                found.Add(bitmap);
+            else if (inline is CSpan span)
+                CollectPictures(span.Content, found);
+        }
+    }
+
+    /// <summary>A menu item that puts a picture on the clipboard.</summary>
+    private MenuItem CopyImageItem(Avalonia.Media.Imaging.Bitmap bitmap, string header)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                await clipboard.SetBitmapAsync(bitmap);
+        };
+
+        return item;
     }
 
     /// <summary>Right-clicking a file or folder in the list offers to copy where it is on this PC.</summary>

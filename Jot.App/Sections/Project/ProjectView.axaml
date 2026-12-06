@@ -313,7 +313,7 @@
 							</ScrollViewer>
 
 							<!-- A picture, or the pages of a PDF, one under the other. Wider than the panel shrinks to fit; smaller stays its size. -->
-							<ScrollViewer IsVisible="{Binding IsMediaView}" HorizontalScrollBarVisibility="Disabled">
+							<ScrollViewer x:Name="MediaView" IsVisible="{Binding IsMediaView}" HorizontalScrollBarVisibility="Disabled">
 								<ItemsControl ItemsSource="{Binding MediaPages}" Margin="24">
 									<ItemsControl.ItemsPanel>
 										<ItemsPanelTemplate>
