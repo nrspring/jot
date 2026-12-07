@@ -1,6 +1,7 @@
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -11,8 +12,8 @@ using Jot.Services.Notes;
 namespace Jot.App.Sections.Project;
 
 /// <summary>
-/// Exporting a note, the part of it that is selected, or one of its tables: to a PDF file, to the clipboard as a picture,
-/// or to an HTML file. Offered by the Export button and by right-clicking, in the formatted view and the editor.
+/// Exporting a note, the part of it that is selected, or one of its tables: to a PDF file, or to the clipboard as a picture
+/// or as HTML. Offered by the Export button and by right-clicking, in the formatted view and the editor.
 /// </summary>
 public partial class ProjectView
 {
@@ -73,7 +74,7 @@ public partial class ProjectView
         var item = new MenuItem { Header = header };
         item.Items.Add(InsertItem("Save as PDF…", () => _ = ExportAsync(what, ExportFormat.Pdf)));
         item.Items.Add(InsertItem("Copy as picture (JPG)", () => _ = ExportAsync(what, ExportFormat.Picture)));
-        item.Items.Add(InsertItem("Save as HTML…", () => _ = ExportAsync(what, ExportFormat.Html)));
+        item.Items.Add(InsertItem("Copy as HTML", () => _ = ExportAsync(what, ExportFormat.Html)));
         return item;
     }
 
@@ -150,27 +151,34 @@ public partial class ProjectView
             }
 
             var page = NoteHtml.Page(exported.Body, exported.Title, exported.Fit);
-            if (format == ExportFormat.Picture)
+            if (format == ExportFormat.Pdf)
             {
-                if (top.Clipboard is not { } clipboard)
+                if (await PickPdfFile(top.StorageProvider, exported.Title) is not { } path)
                     return;
 
-                viewModel.ShowToast("Making the picture…", good: true);
-                var picture = await Task.Run(() => BrowserRenderer.ToPictureAsync(page));
-                await clipboard.SetBitmapAsync(new Bitmap(new MemoryStream(picture)));
-                viewModel.ShowToast("Copied the picture. Paste it where you want it.", good: true);
+                viewModel.ShowToast("Exporting…", good: true);
+                await File.WriteAllBytesAsync(path, await Task.Run(() => BrowserRenderer.ToPdfAsync(page)));
+                viewModel.ShowToast($"Saved \"{Path.GetFileName(path)}\".", good: true);
                 return;
             }
 
-            if (await PickExportFile(top.StorageProvider, exported.Title, format) is not { } path)
+            if (top.Clipboard is not { } clipboard)
                 return;
 
-            viewModel.ShowToast("Exporting…", good: true);
-            var bytes = format == ExportFormat.Pdf
-                ? await Task.Run(() => BrowserRenderer.ToPdfAsync(page))
-                : Encoding.UTF8.GetBytes(page);
-            await File.WriteAllBytesAsync(path, bytes);
-            viewModel.ShowToast($"Saved \"{Path.GetFileName(path)}\".", good: true);
+            if (format == ExportFormat.Picture)
+            {
+                viewModel.ShowToast("Making the picture…", good: true);
+                var picture = await Task.Run(() => BrowserRenderer.ToPictureAsync(page));
+                await clipboard.SetBitmapAsync(new Bitmap(new MemoryStream(picture)));
+            }
+            else
+            {
+                await clipboard.SetDataAsync(HtmlData(page));
+            }
+
+            // So it can still be pasted after Jot is closed.
+            await clipboard.FlushAsync();
+            viewModel.ShowToast($"Copied {(format == ExportFormat.Picture ? "the picture" : "as HTML")}. Paste it where you want it.", good: true);
         }
         catch (Exception ex)
         {
@@ -179,20 +187,35 @@ public partial class ProjectView
         }
     }
 
-    private static async Task<string?> PickExportFile(IStorageProvider storage, string title, ExportFormat format)
+    /// <summary>
+    /// The page for the clipboard twice over: as HTML, which mail and word processors paste formatted, and as plain text,
+    /// which a text editor pastes as the HTML itself.
+    /// </summary>
+    private static DataTransfer HtmlData(string page)
     {
-        var (extension, kind) = format == ExportFormat.Pdf ? ("pdf", "PDF files") : ("html", "Web pages");
+        var item = DataTransferItem.CreateText(page);
+        var (name, bytes) = OperatingSystem.IsWindows() ? ("HTML Format", ClipboardHtml.ForWindows(page))
+            : (OperatingSystem.IsMacOS() ? "public.html" : "text/html", Encoding.UTF8.GetBytes(page));
+        item.Set(DataFormat.CreateBytesPlatformFormat(name), bytes);
+
+        var data = new DataTransfer();
+        data.Add(item);
+        return data;
+    }
+
+    private static async Task<string?> PickPdfFile(IStorageProvider storage, string title)
+    {
         var invalid = Path.GetInvalidFileNameChars();
         var name = new string(title.Select(c => invalid.Contains(c) ? '-' : c).ToArray()).Trim();
 
         var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Export",
-            SuggestedFileName = $"{(name.Length > 0 ? name : "note")}.{extension}",
+            SuggestedFileName = $"{(name.Length > 0 ? name : "note")}.pdf",
             SuggestedStartLocation = await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads),
-            DefaultExtension = extension,
+            DefaultExtension = "pdf",
             ShowOverwritePrompt = true,
-            FileTypeChoices = [new FilePickerFileType(kind) { Patterns = [$"*.{extension}"] }]
+            FileTypeChoices = [new FilePickerFileType("PDF files") { Patterns = ["*.pdf"] }]
         });
 
         return file?.TryGetLocalPath();

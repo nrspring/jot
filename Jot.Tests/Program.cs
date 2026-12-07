@@ -349,6 +349,17 @@ finally
     Directory.Delete(pictures, recursive: true);
 }
 
+// ----- Exporting: HTML on the Windows clipboard. -----
+
+var clip = ClipboardHtml.ForWindows(NoteHtml.Page("<p>café – naïve</p>", "été"));
+var header = System.Text.Encoding.ASCII.GetString(clip, 0, 105);
+int Offset(string name) => int.Parse(header.AsSpan(header.IndexOf(name + ":", StringComparison.Ordinal) + name.Length + 1, 10));
+string Between(string from, string to) => System.Text.Encoding.UTF8.GetString(clip, Offset(from), Offset(to) - Offset(from));
+
+Equal("the part pasted, counted in bytes", "<p>café – naïve</p>", Between("StartFragment", "EndFragment").Trim());
+Equal("the page starts after the header", true, Between("StartHTML", "EndHTML").StartsWith("<!DOCTYPE html>"));
+Equal("and runs to the end", clip.Length, Offset("EndHTML"));
+
 // ----- Exporting the selection of the formatted view. -----
 
 static string Part(string markdown, string before, string selected) => HtmlSelection.Keep(NoteHtml.Body(markdown, "", ""), before, selected).Replace("\n", "");
