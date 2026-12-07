@@ -78,6 +78,7 @@ public partial class ProjectView : UserControl
         SetUpTablePicker();
         SetUpInserts();
         SetUpExport();
+        SetUpZoom();
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -803,6 +804,8 @@ public partial class ProjectView : UserControl
         base.OnAttachedToVisualTree(e);
         FocusOpenDialog();
 
+        StartZooming();
+
         // Coming back from editing a workbook in Excel: show what it saved.
         if (TopLevel.GetTopLevel(this) is Window window)
             window.Activated += OnWindowActivated;
@@ -812,6 +815,8 @@ public partial class ProjectView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is Window window)
             window.Activated -= OnWindowActivated;
+
+        StopZooming();
 
         base.OnDetachedFromVisualTree(e);
     }

@@ -135,7 +135,9 @@ public partial class MainWindowViewModel(
         IsSpinning = true;
         try
         {
-            if (sessionStore.Load() is { Tabs: { Count: > 0 } tabs } session && IsNotesRoot(session.NotesRoot))
+            var session = sessionStore.Load();
+            NoteZoom.Level = session?.Zoom ?? 1;
+            if (session is { Tabs: { Count: > 0 } tabs } && IsNotesRoot(session.NotesRoot))
                 await _projectTabs.RestoreAsync(tabs, session.Selected, projectService.GetProjects());
         }
         catch (Exception ex)
@@ -157,7 +159,7 @@ public partial class MainWindowViewModel(
             return;
 
         var (tabs, selected) = _projectTabs.Capture();
-        sessionStore.Save(new SessionState(settingsService.NotesRoot, tabs, selected, window));
+        sessionStore.Save(new SessionState(settingsService.NotesRoot, tabs, selected, window, NoteZoom.Level));
     }
 
     #endregion

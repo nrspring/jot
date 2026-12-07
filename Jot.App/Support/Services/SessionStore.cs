@@ -9,7 +9,8 @@ namespace Jot.App.Support.Services;
 /// <param name="Tabs">The tabs, left to right.</param>
 /// <param name="Selected">Which tab was showing, counting from 0.</param>
 /// <param name="Window">Where the window was.</param>
-public record SessionState(string? NotesRoot, List<TabState>? Tabs, int Selected, WindowPlacement? Window);
+/// <param name="Zoom">How big documents' text was drawn, 1 being the usual size.</param>
+public record SessionState(string? NotesRoot, List<TabState>? Tabs, int Selected, WindowPlacement? Window, double? Zoom = null);
 
 /// <summary>One tab.</summary>
 /// <param name="Project">The project's folder name, or null for a new tab that was still on the list of projects.</param>

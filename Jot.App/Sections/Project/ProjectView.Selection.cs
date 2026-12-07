@@ -21,7 +21,7 @@ public partial class ProjectView
     private void SetUpNoteSelection()
     {
         // On the space around the viewer, so a drag can start in the margin beside the text.
-        var around = (Control)NoteViewer.Parent!;
+        var around = DocumentArea;
         around.AddHandler(PointerPressedEvent, OnNotePointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         around.AddHandler(PointerMovedEvent, OnNotePointerMoved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         around.AddHandler(PointerReleasedEvent, (_, _) => _selectionAnchor = null, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);

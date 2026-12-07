@@ -1,2 +1,5 @@
-Version 0.1.0 - Monday, December 7th, 2026
+Version 
+- Added: Zoom for notes
+
+Version 1.0.0 - Monday, December 7th, 2026
 - Initial release

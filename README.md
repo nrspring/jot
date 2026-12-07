@@ -150,6 +150,9 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   moved or deleted. After 30 days in `.trash` a file is **deleted for good**. Jot doesn't show `.trash`; to get
   something out of it sooner, use your file manager.
 - **Selecting text** in the preview works, and so does copying it.
+- **Zoom.** Hold `Ctrl` and turn the mouse wheel to make the text bigger or smaller, in the preview or while
+  editing. `Ctrl+0` goes back to the usual size. It works for other text files too, applies to every tab, and is
+  remembered next time.
 
 If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
 keep: **Keep my version** or **Use the file's version**.
