@@ -11,6 +11,9 @@ public static partial class NoteMarkdown
     [GeneratedRegex(@"^(\s*(?:[-*+]|\d+\.)\s+)\[( |x|X)\](?=\s)")]
     private static partial Regex TaskItem();
 
+    /// <summary>The start of the link a task's box is drawn as. The number after it is the task's line in the note.</summary>
+    public const string TaskLinkPrefix = "jot-task:";
+
     // "![alt](My%20Notes.assets/a.png)": the file keeps the escaped link (that is what other Markdown tools expect), but the renderer
     // looks the picture up by the text as written and doesn't undo the escapes, so a link to a local file is unescaped for drawing.
     [GeneratedRegex(@"(!\[[^\]]*\]\()([^)\s]*%[^)\s]*)(\))")]
@@ -59,6 +62,32 @@ public static partial class NoteMarkdown
         return m.Groups[1].Value + Uri.UnescapeDataString(target) + m.Groups[3].Value;
     }
 
+    /// <summary>
+    /// The note's text with the task on line <paramref name="number"/> (from 0) ticked, or unticked if it was ticked. Null when
+    /// that line isn't a task. Nothing else changes, line endings included.
+    /// </summary>
+    public static string? ToggleTask(string markdown, int number)
+    {
+        var start = 0;
+        for (var i = 0; i < number; i++)
+        {
+            start = markdown.IndexOf('\n', start) + 1;
+            if (start == 0)
+                return null;
+        }
+
+        if (number < 0)
+            return null;
+
+        var end = markdown.IndexOf('\n', start);
+        var task = TaskItem().Match(end < 0 ? markdown[start..] : markdown[start..end]);
+        if (!task.Success)
+            return null;
+
+        var mark = start + task.Groups[2].Index;
+        return string.Concat(markdown.AsSpan(0, mark), markdown[mark] == ' ' ? "x" : " ", markdown.AsSpan(mark + 1));
+    }
+
     /// <param name="markdown">The note's text.</param>
     /// <param name="links">Finds the notes that <c>[[links]]</c> and <c>![[embeds]]</c> name. Without it they are left as written.</param>
     /// <param name="documentPath">Where the note is, relative to the project folder.</param>
@@ -79,9 +108,9 @@ public static partial class NoteMarkdown
         var output = new List<string>(lines.Length);
         var inFence = false;
         var elsewhere = !SamePlace(sourceFolder, context.HostFolder);
-        foreach (var original in lines)
+        for (var number = 0; number < lines.Length; number++)
         {
-            var line = original;
+            var line = lines[number];
             var trimmed = line.TrimStart();
             if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
             {
@@ -109,7 +138,12 @@ public static partial class NoteMarkdown
             if (context.Links is not null && line.Contains("[[", StringComparison.Ordinal))
                 line = OutsideCode(line, part => WikiLink().Replace(part, m => Wiki(m, sourceFolder, context)));
 
-            line = TaskItem().Replace(line, m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "□" : "▣"));
+            // The box is a link, so it can be clicked. Not in an embedded note (depth above 0): its lines are another file's.
+            line = TaskItem().Replace(line, m =>
+            {
+                var box = m.Groups[2].Value == " " ? "□" : "▣";
+                return m.Groups[1].Value + (depth == 0 ? $"[{box}]({TaskLinkPrefix}{number})" : box);
+            });
             line = EscapedImageLink().Replace(line, UnescapeLocalImage);
             line = LinkBareAddresses(line);
             output.Add(line);

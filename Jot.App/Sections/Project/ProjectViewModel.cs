@@ -230,6 +230,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (string.IsNullOrWhiteSpace(text))
             return;
 
+        // The box of a "- [ ]" item, which is drawn as a link so that it can be clicked.
+        if (text.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
+        {
+            if (int.TryParse(text.AsSpan(NoteMarkdown.TaskLinkPrefix.Length), out var line))
+                _ = ToggleTaskAsync(line);
+
+            return;
+        }
+
         // A link to another file beside the note ("other.md", "../plans/quote.pdf") opens that file here.
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
         {
@@ -259,6 +268,16 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         {
             ShowToast($"Jot couldn't open that link: {ex.Message}");
         }
+    }
+
+    /// <summary>Ticks or unticks a task clicked in the formatted view, and saves the note at once.</summary>
+    private async Task ToggleTaskAsync(int line)
+    {
+        if (!IsRenderedView || NoteMarkdown.ToggleTask(DocumentText, line) is not { } changed)
+            return;
+
+        DocumentText = changed;
+        await TrySaveAsync(force: false);
     }
 
     /// <summary>

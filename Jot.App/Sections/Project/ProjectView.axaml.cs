@@ -56,6 +56,11 @@ public partial class ProjectView : UserControl
 
         SetUpTreeDragging();
         NoteViewer.ContextRequested += OnNoteContextRequested;
+        NoteViewer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property.Name == nameof(NoteViewer.Markdown))
+                StyleTaskBoxesWhenDrawn(NoteViewer);
+        };
         MediaView.ContextRequested += OnMediaContextRequested;
         SetUpNoteSelection();
         DownloadButton.Click += OnDownloadClick;
@@ -200,6 +205,35 @@ public partial class ProjectView : UserControl
                 found.Add(bitmap);
             else if (inline is CSpan span)
                 CollectPictures(span.Content, found);
+        }
+    }
+
+    /// <summary>
+    /// Styles the boxes once the new text's controls are in place. The text is shorter until then, which pulls a view
+    /// scrolled near the end back up, so where it was is put back.
+    /// </summary>
+    private static void StyleTaskBoxesWhenDrawn(Markdown.Avalonia.MarkdownScrollViewer viewer)
+    {
+        var at = viewer.ScrollValue;
+        Dispatcher.UIThread.Post(() =>
+        {
+            StyleTaskBoxes(viewer);
+            viewer.UpdateLayout();
+            viewer.ScrollValue = at;
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>A task's box is a link only so that it can be clicked: it is drawn bigger than the text and not underlined.</summary>
+    private static void StyleTaskBoxes(Visual viewer)
+    {
+        foreach (var block in viewer.GetVisualDescendants().OfType<CTextBlock>())
+        {
+            if (block.Content.FirstOrDefault() is CHyperlink { CommandParameter: { } target } box
+                && target.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
+            {
+                box.IsUnderline = false;
+                box.FontSize = 18;
+            }
         }
     }
 
