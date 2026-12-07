@@ -31,6 +31,9 @@ public partial class ProjectView : UserControl
     /// <summary>True while the editor and the view model are being brought into line, so it isn't taken as a keystroke.</summary>
     private bool _syncing;
 
+    // The viewer redraws a note for more than a change of its text, so each piece is also styled as it appears.
+    static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) => StyleTaskBox(block));
+
     public ProjectView()
     {
         InitializeComponent();
@@ -217,23 +220,27 @@ public partial class ProjectView : UserControl
         var at = viewer.ScrollValue;
         Dispatcher.UIThread.Post(() =>
         {
+            viewer.UpdateLayout();
             StyleTaskBoxes(viewer);
             viewer.UpdateLayout();
             viewer.ScrollValue = at;
         }, DispatcherPriority.Loaded);
     }
 
-    /// <summary>A task's box is a link only so that it can be clicked: it is drawn bigger than the text and not underlined.</summary>
     private static void StyleTaskBoxes(Visual viewer)
     {
         foreach (var block in viewer.GetVisualDescendants().OfType<CTextBlock>())
+            StyleTaskBox(block);
+    }
+
+    /// <summary>A task's box is a link only so that it can be clicked: it is drawn bigger than the text and not underlined.</summary>
+    private static void StyleTaskBox(CTextBlock block)
+    {
+        if (block.Content.FirstOrDefault() is CHyperlink { CommandParameter: { } target } box
+            && target.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
         {
-            if (block.Content.FirstOrDefault() is CHyperlink { CommandParameter: { } target } box
-                && target.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
-            {
-                box.IsUnderline = false;
-                box.FontSize = 18;
-            }
+            box.IsUnderline = false;
+            box.FontSize = 18;
         }
     }
 

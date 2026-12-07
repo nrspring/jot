@@ -4,12 +4,14 @@ Jot is a desktop notes app. Your notes are plain Markdown files in ordinary fold
 back them up, sync them or open them in any other program. Next to notes, Jot shows pictures, PDFs and web pages, and
 **plugins** can add more: new kinds of file, viewers for other formats, and code that reacts to what you do.
 
-![Jot showing the Home Renovation project with a note open](docs/images/note.png)
+![Jot with two projects open in tabs, showing a note with a table and a checklist](docs/images/note.png)
 
 - **Notes are files.** One Markdown file per note, in folders you can see. Nothing is locked in a database.
 - **Projects** are folders of notes. Make as many as you like.
+- **Tabs** keep several projects and files open, and Jot reopens them next time.
+- **Room for your notes.** A compact layout gives most of the window to what you are reading or writing.
 - **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
-- **Tables, pictures, stars** and drag and drop.
+- **Checklists** you can tick, **tables, pictures, stars** and drag and drop.
 - **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
 
 Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Plugins](#plugins) ·
@@ -48,12 +50,12 @@ backed up or synced on many PCs. The folder is created if it doesn't exist, and 
 ## User guide
 
 The first time, Jot opens to a single tab showing your projects; after that it opens as you left it. Everything happens
-in tabs; the gear button in the bottom right corner
-opens **Administration**, and pressing it again takes you back to your tabs.
+in tabs. The gear button in the bottom right corner opens **Administration**; press it again, or **Back to your tabs**
+at the bottom left, to return.
 
 ### Projects
 
-![The Projects screen, with three projects](docs/images/projects.png)
+![A new tab listing three projects](docs/images/projects.png)
 
 A project is a folder of notes. The Projects screen, which every new tab starts on, shows every folder in your notes
 folder as a card.
@@ -67,43 +69,47 @@ folder as a card.
 
 ### Working in a project
 
-![A note in a project](docs/images/note.png)
+A project's tab has two parts. On the left are its files and folders, under the project's name and the buttons for a
+new folder, a new file and a refresh. On the right is whatever you select, under a bar with its name, its star, where it
+is and what you can do with it. Drag the gap between the two to resize the list.
 
-Tabs run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
-opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and
-choose **Open in new tab** for another tab on the same project with that file open. Close a tab with its **×** or a
-middle click; Jot saves it first, and leaves it open if it can't.
+**Tabs** run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
+opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and choose **Open in new
+tab** for another tab on the same project with that file open. Close a tab with its **×** or a middle click; Jot saves
+it first, and leaves it open if it can't.
 
 When you close Jot it remembers the window's size and place, your tabs and which one was showing, and in each tab the
 open file, whether you were editing it and which folders were open. It is kept in `session.json` beside the settings
 file. Tabs are not reopened if you have since changed the notes folder, and a project or file that has gone is left
 out.
 
-The left panel is the project's files and folders. The right panel shows whatever you select.
-
 | To do this | Do this |
 |---|---|
-| Make a note, or another kind of file | The new-file button at the top of the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. |
+| Make a note, or another kind of file | The new-file button above the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. It is made inside the selected folder. |
 | Make a folder | The new-folder button, next to it. It is made inside the selected folder. |
-| Rename the project | The pencil beside its name. |
-| Rename a note | The pencil beside its title. This changes the note's title (its first heading); the file keeps its name. |
-| Star a note | The star beside its title. Starred notes are listed first in their folder. |
-| Move a note or folder | Drag it onto another folder in the list. |
+| Rename the project | Click its name above the file list, type, and press `Enter` (`Esc` cancels). |
+| Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
+| Star a file | The star beside its name, or right-click it in the list. Starred files are listed first in their folder. |
+| Open a file in another tab | Right-click it and choose **Open in new tab**. |
+| Move a file or folder | Drag it onto another folder in the list. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
-| Copy a file's full path | Right-click it in the list. |
-| Pick up changes made by another program | The circular arrow at the top right of the project. |
+| Copy a full path | Right-click a file or folder and choose **Copy full path**. |
+| Pick up changes made by another program | The circular arrow above the file list. |
 
 Jot has no delete command. To delete a note, delete the file in your file manager and press the circular arrow.
 
 ### Notes
 
-A note is a Markdown file. Select it and you see it formatted. **Edit** switches to the Markdown source, and **Preview**
-switches back.
+A note is a Markdown file. It is listed by its first heading, or by its file name (without `.md`) if it doesn't start
+with one. Select it and you see it formatted. **Edit** switches to the Markdown source, and **Preview** switches back.
 
 ![Editing a note's Markdown](docs/images/edit.png)
 
 - **Saving.** Jot saves as you pause typing. **Save** or `Ctrl+S` saves straight away, and closing the window saves
   too.
+- **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box. Click the box in
+  the preview to tick or untick it; the note is saved at once. Boxes in a note shown inside another note can't be
+  clicked there.
 - **Tables.** **Table** inserts one, and `Tab` moves between its cells. Tables are ordinary Markdown pipe tables.
 - **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
   with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading
@@ -150,6 +156,7 @@ Application-wide settings:
 |---|---|
 | Your notes | The notes folder you chose, one folder per project. |
 | Jot's settings | `%APPDATA%\Jot\settings.json`. Set the environment variable `JOT_DATA_DIR` to use another folder, for a test copy for instance. |
+| Your open tabs and the window's size and place | `session.json`, next to the settings. |
 | Which plugins you have allowed | `approved-plugins.json`, next to the settings. |
 | Logs | A `logs` folder inside the notes folder. |
 
