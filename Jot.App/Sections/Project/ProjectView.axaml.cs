@@ -118,16 +118,18 @@ public partial class ProjectView : UserControl
 
     private PointerPressedEventArgs? _dragPress;
     private Point _dragOrigin;
+    private FolderNode? _pressed;
+
+    /// <summary>The item of this tree being dragged, only while it is. Otherwise what is dragged over comes from outside.</summary>
     private FolderNode? _dragged;
     private TreeViewItem? _dropHighlight;
 
     private ContextMenu? _treeMenu;
-    private bool _draggingFromTree;
     private long _lastDragOverTree = long.MinValue / 2;
 
     /// <summary>True while something is being done with the list, so it shouldn't be changed from underneath.</summary>
     private bool IsListInUse() =>
-        _draggingFromTree || _treeMenu?.IsOpen == true
+        _dragged is not null || _treeMenu?.IsOpen == true
         // Files dragged from outside report where they are over and over, and not always that they have gone.
         || Environment.TickCount64 - _lastDragOverTree < 1000;
 
@@ -352,14 +354,14 @@ public partial class ProjectView : UserControl
         if (ItemAt(e.Source)?.DataContext is FolderNode { IsPlaceholder: false } node)
         {
             _dragPress = e;
-            _dragged = node;
+            _pressed = node;
             _dragOrigin = e.GetPosition(FileTree);
         }
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_dragPress is not { } press || _dragged is not { } node)
+        if (_dragPress is not { } press || _pressed is not { } node)
             return;
 
         if (!e.GetCurrentPoint(FileTree).Properties.IsLeftButtonPressed)
@@ -375,14 +377,13 @@ public partial class ProjectView : UserControl
         _dragPress = null;
         var data = new DataTransfer();
         data.Add(DataTransferItem.CreateText(node.Name));
-        _draggingFromTree = true;
+        _dragged = node;
         try
         {
             await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
         }
         finally
         {
-            _draggingFromTree = false;
             _dragged = null;
             ClearDropHighlight();
         }
