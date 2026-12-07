@@ -3,6 +3,8 @@
 		<OutputType>WinExe</OutputType>
 		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<!-- The exe's icon in Explorer. Drawn by tools/icon/make-icon.cs. -->
+		<ApplicationIcon>Assets\jot.ico</ApplicationIcon>
 		<AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
 	</PropertyGroup>
 

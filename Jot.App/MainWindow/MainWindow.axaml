@@ -8,7 +8,7 @@
 		x:Class="Jot.App.MainWindow.MainWindow"
 		x:CompileBindings="False"
 		xmlns:section="clr-namespace:Jot.App.MainWindow"
-		Icon="/Assets/avalonia-logo.ico"
+		Icon="/Assets/jot.ico"
 		Title="Jot"
 		MinWidth="820"
 		MinHeight="560"

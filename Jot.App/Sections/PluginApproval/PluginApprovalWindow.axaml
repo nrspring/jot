@@ -4,6 +4,7 @@
 		xmlns:approval="using:Jot.App.Sections.PluginApproval"
 		x:Class="Jot.App.Sections.PluginApproval.PluginApprovalWindow"
 		x:CompileBindings="False"
+		Icon="/Assets/jot.ico"
 		Title="Jot - New plugins"
 		Width="760" Height="720"
 		MinWidth="560" MinHeight="480"
