@@ -674,7 +674,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         DocumentTitle = entry.DisplayName;
         if (FindNode(path, expand: false) is { } node)
+        {
             node.Name = entry.DisplayName;
+            _treeVersion++;
+        }
     }
 
     #region Renaming the open note
@@ -1521,6 +1524,119 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
 
+    #region Changes made by other programs
+
+    /// <summary>Counted up when Jot changes the tree without reading it afresh.</summary>
+    private int _treeVersion;
+
+    private bool _checking;
+
+    /// <summary>Set by the view: true while the list is being dragged on or has its menu open, when it mustn't move.</summary>
+    public Func<bool> IsListInUse { get; set; } = static () => false;
+
+    /// <summary>True while the user is in the middle of something that the list shouldn't change under.</summary>
+    private bool IsBusy => IsRenaming || IsRenamingNote || IsNewItemVisible || IsReviewVisible || IsDeleteVisible || IsListInUse();
+
+    /// <summary>
+    /// Brings the list up to date with what other programs have added, removed or renamed. Only the list changes: what is
+    /// open, selected and scrolled to stays, and so does the document on the right. Unlike <see cref="Refresh"/> it writes
+    /// nothing and asks nothing: folders made outside Jot are listed by their own names until the project is next opened
+    /// or refreshed. The disk is read in the background. Call on the UI thread.
+    /// </summary>
+    public async Task CheckForOutsideChangesAsync()
+    {
+        if (_checking || _root is null || IsBusy)
+            return;
+
+        _checking = true;
+        try
+        {
+            var root = _root;
+            var version = _treeVersion;
+            var projectPath = Project.Path;
+
+            // Only the folders that have been read: the others are read when they are opened.
+            var folders = new List<(FolderNode Node, string? Stamp)>();
+            CollectLoaded(root, folders);
+
+            var changed = await Task.Run(() =>
+            {
+                var found = new List<(FolderNode Node, string Stamp, IReadOnlyList<ProjectEntry> Entries)>();
+                foreach (var (node, known) in folders)
+                {
+                    // A folder that has gone, or can't be read, is left to the listing of the folder it is in.
+                    if (content.Stamp(projectPath, node.RelativePath) is not { } stamp || stamp == known)
+                        continue;
+
+                    var listing = content.List(projectPath, node.RelativePath);
+                    if (listing.Error is null)
+                        found.Add((node, stamp, listing.Entries));
+                }
+
+                return found;
+            });
+
+            // If the tree has been read again or added to meanwhile, or the user has started something, look again later.
+            if (changed.Count > 0 && root == _root && version == _treeVersion && !IsBusy)
+                ApplyOutsideChanges(changed);
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private void ApplyOutsideChanges(List<(FolderNode Node, string Stamp, IReadOnlyList<ProjectEntry> Entries)> changed)
+    {
+        var selected = SelectedNode;
+
+        // The selected item and the folders it is in stay put, and the rest are reordered round them.
+        var still = new HashSet<FolderNode>();
+        if (selected is not null)
+        {
+            var path = string.Empty;
+            foreach (var segment in selected.RelativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                path = path.Length == 0 ? segment : Path.Combine(path, segment);
+                if (FindNode(path, expand: false) is { } step)
+                    still.Add(step);
+            }
+        }
+
+        _selecting = true;
+        try
+        {
+            foreach (var (node, stamp, entries) in changed)
+            {
+                node.Merge(entries, still.Contains);
+                node.Stamp = stamp;
+            }
+
+            if (selected is not null)
+                SelectedNode = FindNode(selected.RelativePath, expand: false) == selected ? selected : null;
+
+            // New things are made in the selected folder, which may have gone.
+            while (CurrentPath.Length > 0 && FindNode(CurrentPath, expand: false) is null)
+                CurrentPath = Path.GetDirectoryName(CurrentPath) ?? string.Empty;
+        }
+        finally
+        {
+            _selecting = false;
+        }
+
+        UpdateDocumentLocation();
+        OnPropertyChanged(nameof(IsDocumentStarred));
+    }
+
+    private static void CollectLoaded(FolderNode folder, List<(FolderNode, string?)> found)
+    {
+        found.Add((folder, folder.Stamp));
+        foreach (var child in folder.Children.Where(x => x.IsFolder && x.IsLoaded))
+            CollectLoaded(child, found);
+    }
+
+    #endregion
+
     #region Folders made outside Jot
 
     /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>
@@ -2145,6 +2261,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         // If the folder hasn't been read yet, opening it reads the new item along with the rest.
         parent.AddChild(created);
+        _treeVersion++;
         parent.IsExpanded = true;
 
         if (FindNode(newPath, expand: false) is { } node)

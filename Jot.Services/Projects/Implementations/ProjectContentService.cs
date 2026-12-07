@@ -70,6 +70,54 @@ public class ProjectContentService : IProjectContentService
         }
     }
 
+    public string? Stamp(string projectPath, string relativePath)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var folder))
+            return null;
+
+        var isRoot = string.Equals(folder, root, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var directory = new DirectoryInfo(folder);
+            if (!directory.Exists)
+                return null;
+
+            var lines = new List<string>();
+            foreach (var item in directory.EnumerateFileSystemInfos())
+            {
+                if (IsHidden(item) || IsSettingsFile(item, isRoot))
+                    continue;
+
+                lines.Add(item switch
+                {
+                    // A folder is listed by the name in its settings file, with an expander if there is anything in it.
+                    DirectoryInfo inner => $"d/{inner.Name}/{HasVisibleChildren(inner)}/{StampOfFile(Path.Combine(inner.FullName, FolderSettingsFileName))}",
+                    // A note is listed by its heading, so a change to its text counts.
+                    FileInfo note when note.Extension.Equals(NoteExtension, StringComparison.OrdinalIgnoreCase) =>
+                        $"f/{note.Name}/{note.LastWriteTimeUtc.Ticks}/{note.Length}",
+                    _ => $"f/{item.Name}",
+                });
+            }
+
+            lines.Sort(StringComparer.Ordinal);
+
+            // The stars are in the project's settings file.
+            lines.Add(StampOfFile(Path.Combine(root, ProjectService.SettingsFileName)));
+            return string.Join('\n', lines);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>When a file was last written and how big it is, or empty when there isn't one.</summary>
+    private static string StampOfFile(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Exists ? $"{file.LastWriteTimeUtc.Ticks}/{file.Length}" : string.Empty;
+    }
+
     public OperationResult CreateFolder(string projectPath, string parentRelativePath, string displayName)
     {
         if (!TryResolve(projectPath, parentRelativePath, out _, out var parent))
@@ -392,13 +440,33 @@ public class ProjectContentService : IProjectContentService
                 return new FileSaveResult(false, $"This is too long to save: Jot works with files up to {MaxViewableBytes / 1024} KB.");
 
             File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, overwrite: true);
+            Replace(temp, path);
             return new FileSaveResult(true, null, false, new FileInfo(path).LastWriteTimeUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             try { File.Delete(temp); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             return new FileSaveResult(false, $"Jot couldn't save this file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="temp"/> in the place of <paramref name="path"/>. Windows refuses while the old file is open,
+    /// as it is for a moment when the list reads a note's title or another program looks at it, so it is tried again.
+    /// </summary>
+    private static void Replace(string temp, string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 10 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(20);
+            }
         }
     }
 
@@ -674,7 +742,7 @@ public class ProjectContentService : IProjectContentService
         try
         {
             var path = Path.Combine(root, ProjectService.SettingsFileName);
-            if (File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject settings && settings[StarredKey] is JsonArray list)
+            if (File.Exists(path) && JsonNode.Parse(ReadShared(path)) is JsonObject settings && settings[StarredKey] is JsonArray list)
             {
                 foreach (var item in list)
                 {
@@ -730,7 +798,7 @@ public class ProjectContentService : IProjectContentService
                 settings[StarredKey] = list;
 
             File.WriteAllText(temp, settings.ToJsonString(JsonOptions));
-            File.Move(temp, path, overwrite: true);
+            Replace(temp, path);
             return OperationResult.Success();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -1146,7 +1214,7 @@ public class ProjectContentService : IProjectContentService
     }
 
     private static bool IsHidden(FileSystemInfo item) =>
-        item.Name.StartsWith('.') || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System)
+        item.Name.StartsWith('.') || item.Name.EndsWith(".jot-tmp", StringComparison.OrdinalIgnoreCase) || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System)
         || (item is DirectoryInfo && (item.Name.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase)
             // Where plugins are kept: machinery, not notes.
             || Plugins.PluginFolders.IsPluginsFolder(item.Name)));
@@ -1157,6 +1225,14 @@ public class ProjectContentService : IProjectContentService
         && (item.Name.Equals(FolderSettingsFileName, StringComparison.OrdinalIgnoreCase)
             || (isRoot && item.Name.Equals(ProjectService.SettingsFileName, StringComparison.OrdinalIgnoreCase)));
 
+    private static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    private static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(OpenShared(path));
+        return reader.ReadToEnd();
+    }
+
     /// <summary>The name from the folder's settings file, or the folder's own name when it has none or it can't be read.</summary>
     private static string ReadDisplayName(DirectoryInfo directory)
     {
@@ -1164,7 +1240,7 @@ public class ProjectContentService : IProjectContentService
         {
             var settingsPath = Path.Combine(directory.FullName, FolderSettingsFileName);
             if (File.Exists(settingsPath)
-                && JsonSerializer.Deserialize<FolderSettings>(File.ReadAllText(settingsPath)) is { } read
+                && JsonSerializer.Deserialize<FolderSettings>(ReadShared(settingsPath)) is { } read
                 && !string.IsNullOrWhiteSpace(read.Name))
                 return read.Name;
         }
@@ -1193,7 +1269,7 @@ public class ProjectContentService : IProjectContentService
     {
         try
         {
-            using var reader = new StreamReader(file.FullName);
+            using var reader = new StreamReader(OpenShared(file.FullName));
 
             // Skip blank lines at the top, but don't read further than the start of the file.
             for (var i = 0; i < 5; i++)

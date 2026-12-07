@@ -75,6 +75,12 @@ A project's tab has two parts. On the left are its files and folders, under the 
 new folder, a new file and a refresh. On the right is whatever you select, under a bar with its name, its star, where it
 is and what you can do with it. Drag the gap between the two to resize the list.
 
+**The list keeps up with other programs.** Files and folders added, removed or renamed outside Jot, by a script, an AI
+tool or a sync service, show up by themselves in every open project tab, usually within a few seconds (longer where the
+disk is slow to read). Only the list changes: open folders, your selection and the document you are working on stay as
+they are. Jot doesn't stop to ask about folders it didn't create; it lists them by their own names, and asks about any
+it would rename when you press the circular arrow or next open the project.
+
 **Tabs** run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
 opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and choose **Open in new
 tab** for another tab on the same project with that file open. Close a tab with its **×** or a middle click; Jot saves
@@ -97,7 +103,7 @@ out.
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
 | Delete a file or folder | Right-click it and choose **Delete…**, then confirm. |
-| Pick up changes made by another program | The circular arrow above the file list. |
+| Check at once for changes made by another program | The circular arrow above the file list. |
 
 **Deleting** asks first, naming what will go. A note takes its pictures folder (`plan.assets`) with it, and a folder
 takes everything in it. If any of that is open in a tab, the tab closes it. On Windows it goes to the Recycle Bin;
@@ -724,7 +730,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links, exporting, deleting, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, exporting, deleting, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jot.Mvvm.Interfaces;
@@ -301,6 +303,7 @@ public partial class ProjectTabsViewModel(
     {
         if (tab.Project is { } page)
         {
+            StartWatching();
             pluginUi.Attach(page);
             page.PropertyChanged += OnPagePropertyChanged;
             if (firstOfProject)
@@ -324,6 +327,49 @@ public partial class ProjectTabsViewModel(
 
         UpdateTitles();
     }
+
+    #region Watching for changes made by other programs
+
+    private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LookAtLeastEvery = TimeSpan.FromMinutes(1);
+
+    private DispatcherTimer? _watch;
+
+    private void StartWatching()
+    {
+        if (_watch is not null)
+            return;
+
+        _watch = new DispatcherTimer { Interval = LookEvery };
+        _watch.Tick += async (_, _) => await LookForOutsideChangesAsync();
+        _watch.Start();
+    }
+
+    /// <summary>Brings every open project's list up to date. The clock is stopped meanwhile, so looks don't pile up.</summary>
+    private async Task LookForOutsideChangesAsync()
+    {
+        _watch!.Stop();
+        var took = Stopwatch.StartNew();
+        try
+        {
+            foreach (var page in Tabs.Select(x => x.Project).OfType<ProjectViewModel>().ToList())
+                await page.CheckForOutsideChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Looking is a convenience, which must never bring Jot down. The refresh button still says what is wrong.
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            // Where looking is slow, as on a very large project or a network drive, it is done less often.
+            var wait = took.Elapsed * 20;
+            _watch.Interval = wait < LookEvery ? LookEvery : wait > LookAtLeastEvery ? LookAtLeastEvery : wait;
+            _watch.Start();
+        }
+    }
+
+    #endregion
 
     private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

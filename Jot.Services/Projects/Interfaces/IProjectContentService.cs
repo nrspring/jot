@@ -16,6 +16,16 @@ public interface IProjectContentService
     FolderListing List(string projectPath, string relativePath);
 
     /// <summary>
+    /// A summary of what <see cref="List"/> would show for a folder, made without opening any file, so it is cheap enough
+    /// to ask for again and again to notice changes made by other programs. It differs once something in the folder has been
+    /// added, removed or renamed, a note has been written to, a folder has got a new name or its first item, or the
+    /// project's stars may have changed. Null when the folder can't be read.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder, relative to the project folder. Empty for the project folder itself.</param>
+    string? Stamp(string projectPath, string relativePath);
+
+    /// <summary>
     /// Makes a folder inside a folder of the project. The folder is named by normalizing <paramref name="displayName"/>,
     /// and gets a settings file holding the name as the user wrote it.
     /// </summary>

@@ -121,6 +121,16 @@ public partial class ProjectView : UserControl
     private FolderNode? _dragged;
     private TreeViewItem? _dropHighlight;
 
+    private ContextMenu? _treeMenu;
+    private bool _draggingFromTree;
+    private long _lastDragOverTree = long.MinValue / 2;
+
+    /// <summary>True while something is being done with the list, so it shouldn't be changed from underneath.</summary>
+    private bool IsListInUse() =>
+        _draggingFromTree || _treeMenu?.IsOpen == true
+        // Files dragged from outside report where they are over and over, and not always that they have gone.
+        || Environment.TickCount64 - _lastDragOverTree < 1000;
+
     private void SetUpTreeDragging()
     {
         FileTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
@@ -317,6 +327,7 @@ public partial class ProjectView : UserControl
         var delete = new MenuItem { Header = "Delete…" }.WithIcon(JotIcons.Trash).AsDanger();
         delete.Click += (_, _) => _viewModel?.AskToDelete(node);
         menu.Items.Add(delete);
+        _treeMenu = menu;
         menu.Open(item);
         e.Handled = true;
     }
@@ -364,12 +375,14 @@ public partial class ProjectView : UserControl
         _dragPress = null;
         var data = new DataTransfer();
         data.Add(DataTransferItem.CreateText(node.Name));
+        _draggingFromTree = true;
         try
         {
             await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
         }
         finally
         {
+            _draggingFromTree = false;
             _dragged = null;
             ClearDropHighlight();
         }
@@ -430,6 +443,7 @@ public partial class ProjectView : UserControl
 
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
+        _lastDragOverTree = Environment.TickCount64;
         FolderNode? folder = null;
         TreeViewItem? container = null;
         bool allowed;
@@ -524,6 +538,7 @@ public partial class ProjectView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.EditorFocusRequested += OnEditorFocusRequested;
+            _viewModel.IsListInUse = IsListInUse;
 
             // The viewer would open any link, including one to a program on this PC. Jot opens only web and mail links.
             if (NoteViewer.Engine is Markdown.Avalonia.Markdown engine)

@@ -19,6 +19,9 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         return result;
     }
 
+    // Asked every few seconds, so nothing is logged.
+    public string? Stamp(string projectPath, string relativePath) => inner.Stamp(projectPath, relativePath);
+
     public OperationResult CreateFolder(string projectPath, string parentRelativePath, string displayName) =>
         Operation(projectPath, $"create folder \"{displayName}\" in {Place(parentRelativePath)}",
             $"Created folder \"{displayName}\" in {Place(parentRelativePath)}", () => inner.CreateFolder(projectPath, parentRelativePath, displayName));

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Jot.Services.Projects;
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
 
@@ -53,6 +54,12 @@ public partial class FolderNode : ObservableObject
 
     public ObservableCollection<FolderNode> Children { get; } = [];
 
+    /// <summary>True once what is inside has been read, whether or not the folder is open now.</summary>
+    public bool IsLoaded => _loaded;
+
+    /// <summary>The folder's stamp when <see cref="Children"/> were last checked against the disk. Null until then.</summary>
+    public string? Stamp { get; set; }
+
     [ObservableProperty]
     private bool isExpanded;
 
@@ -81,6 +88,10 @@ public partial class FolderNode : ObservableObject
         if (!_loaded)
             return null;
 
+        // It may have been noticed already.
+        if (Children.FirstOrDefault(x => x.FolderName == entry.Name) is { } there)
+            return there;
+
         var node = Create(entry);
         var index = 0;
         while (index < Children.Count && Compare(Children[index], node) <= 0)
@@ -96,6 +107,36 @@ public partial class FolderNode : ObservableObject
             : a.IsFolder != b.IsFolder
                 ? (a.IsFolder ? -1 : 1)
                 : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+
+    /// <summary>
+    /// Brings the children into line with a new listing of the folder, keeping the nodes of what is still there, with
+    /// what is open inside them.
+    /// </summary>
+    /// <param name="keepStill">True for a node that must not be moved, such as the selected one.</param>
+    public void Merge(IReadOnlyList<ProjectEntry> entries, Func<FolderNode, bool> keepStill) =>
+        ListMerge.Apply(Children, entries,
+            node => KeyOf(node.IsFolder, node.FolderName),
+            entry => KeyOf(entry.IsFolder, entry.Name),
+            Create,
+            (node, entry) => node.Follow(entry),
+            keepStill);
+
+    private static string KeyOf(bool isFolder, string name) => (isFolder ? "d/" : "f/") + name;
+
+    private void Follow(ProjectEntry entry)
+    {
+        Name = entry.DisplayName;
+        IsStarred = entry.IsStarred;
+        if (!IsFolder)
+            return;
+
+        // A folder not read yet only needs to know whether to offer an expander. One that has been read is checked itself.
+        if (!_loaded && !entry.HasChildren)
+        {
+            Children.Clear();
+            _loaded = true;
+        }
+    }
 
     /// <summary>Reads what is inside, once.</summary>
     public void LoadChildren()
