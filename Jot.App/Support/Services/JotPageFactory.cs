@@ -19,7 +19,6 @@ public class JotPageFactory(
     IProjectContentService projectContentService,
     IFileDialogService fileDialogService,
     IFolderPickerService folderPickerService,
-    IProjectSelection projectSelection,
     PluginUi pluginUi,
     IPluginDispatcher plugins,
     IPluginCatalog pluginCatalog,
@@ -31,37 +30,28 @@ public class JotPageFactory(
 {
     public override Task PopulatePageViewModelFactories(ISendMessage mainWindow)
     {
-        // Menu order follows registration order.
-        _pageViewModelFactories.Add(new PageFactoryItemGenerator
-        {
-            Title = "Projects",
-            ShortTitle = "PR",
-            Name = SectionConstants.HOME,
-            FactoryFunction = () => new PageFactoryItem
-            {
-                Name = SectionConstants.HOME,
-                PageViewModel = new HomeViewModel(mainWindow, settingsService, projectService, plugins),
-                Control = new HomeView()
-            }
-        });
-
-        // First reached by choosing a project on the Projects page; until then it can't be clicked in the menu.
+        // The tabs: each one an open project, or the list of projects to choose from.
         _pageViewModelFactories.Add(new PageFactoryItemGenerator
         {
             Title = "Project",
             ShortTitle = "PJ",
             Name = SectionConstants.PROJECT,
-            IsNavigable = false,
-            FactoryFunction = () =>
+            FactoryFunction = () => new PageFactoryItem
             {
-                var page = new ProjectViewModel(mainWindow, projectSelection.Current
-                    ?? throw new InvalidOperationException("No project has been chosen."), projectContentService, projectService, plugins, pluginCatalog);
-                pluginUi.Attach(page);
-                return new PageFactoryItem { Name = SectionConstants.PROJECT, PageViewModel = page, Control = new ProjectView() };
+                Name = SectionConstants.PROJECT,
+                PageViewModel = new ProjectTabsViewModel(mainWindow, (project, lookForNewFolders) =>
+                {
+                    var page = new ProjectViewModel(mainWindow, project, projectContentService, projectService, plugins, pluginCatalog) { LooksForNewFolders = lookForNewFolders };
+                    return new ProjectTab(page, new ProjectView { DataContext = page });
+                }, () =>
+                {
+                    var chooser = new HomeViewModel(mainWindow, settingsService, projectService, plugins);
+                    return new ProjectTab(chooser, new HomeView { DataContext = chooser });
+                }, plugins, pluginUi),
+                Control = new ProjectTabsView()
             }
         });
 
-        // Administration sits after the working pages.
         _pageViewModelFactories.Add(new PageFactoryItemGenerator
         {
             Title = "Administration",

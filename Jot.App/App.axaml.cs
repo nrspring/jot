@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Jot.App.MainWindow;
 using Jot.App.Support.ExtensionMethods;
+using Jot.App.Support.Services;
 using Jot.Services.Logging;
 using Jot.Services.Support.ExtensionMethods;
 
@@ -32,6 +33,9 @@ public partial class App : Application
         WatchForCrashes(serviceProvider.GetRequiredService<IAppLog>());
         var mainViewModel = serviceProvider.GetRequiredService<MainWindowViewModel>();
         mainWindow.DataContext = mainViewModel;
+
+        // Before the window is shown, so it appears where it was left rather than moving there.
+        mainWindow.RestorePlacement(serviceProvider.GetRequiredService<ISessionStore>().Load()?.Window);
 
         base.OnFrameworkInitializationCompleted();
 

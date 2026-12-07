@@ -30,7 +30,6 @@
 	<Application.Resources>
 		<ResourceDictionary>
 			<converters:ValidationConverter x:Key="ValidationConverter" />
-			<appconverters:SectionIconConverter x:Key="SectionIconConverter" />
 			<appconverters:RelativeTimeConverter x:Key="RelativeTimeConverter" />
 			<converters:BoolToStringConverter x:Key="BoolToStringConverter" />
 			<converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />

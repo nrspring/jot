@@ -14,34 +14,29 @@
 		MinHeight="560"
 		Background="{StaticResource WindowBrush}"
 		WindowState="Maximized">
-	<Window.Styles>
-		<!-- The sidebar slides between an icon rail and a full menu. -->
-		<Style Selector="Border.Sidebar">
-			<Setter Property="Width" Value="76" />
-			<Setter Property="ClipToBounds" Value="True" />
-			<Setter Property="Transitions">
-				<Transitions>
-					<DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
-				</Transitions>
-			</Setter>
-		</Style>
-		<Style Selector="Border.Sidebar.open">
-			<Setter Property="Width" Value="236" />
-		</Style>
-	</Window.Styles>
-
-	<Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !IsSpinning}">
-		<Border Grid.Column="0" Classes="Sidebar" Classes.open="{Binding IsMenuOpen}">
-			<section:SectionMenu />
-		</Border>
-
-		<Border Grid.Column="1" Classes="Surface" Margin="0,12,12,12">
+	<Grid RowDefinitions="*,Auto" IsEnabled="{Binding !IsSpinning}">
+		<Border Grid.Row="0" Classes="Surface" Margin="12,12,12,0">
 			<ContentControl IsVisible="{Binding CurrentView, Converter={x:Static ObjectConverters.IsNotNull}}"
 				Content="{Binding $parent[Window].((section:MainWindowViewModel)DataContext).CurrentView}}"
 				DataContext="{Binding $parent[Window].((section:MainWindowViewModel)DataContext).CurrentViewModel}"/>
 		</Border>
 
-		<mvvm:FormSpinnerControl Grid.ColumnSpan="2"
+		<!-- The footer: the way into Administration and back out of it, and the version. -->
+		<Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="12,4" ColumnSpacing="10">
+			<Button Classes="ghost" Padding="10,4" FontSize="12"
+					IsVisible="{Binding IsAdministrationOpen}"
+					Content="← Back to your tabs"
+					Command="{Binding ToggleAdministrationCommand}" />
+			<TextBlock Grid.Column="2" Classes="Caption" VerticalAlignment="Center" Text="{Binding Version}" />
+			<Button Grid.Column="3" Classes="ghost" Padding="7,5"
+					Classes.current="{Binding IsAdministrationOpen}"
+					ToolTip.Tip="Administration"
+					Command="{Binding ToggleAdministrationCommand}">
+				<PathIcon Data="{x:Static styles:JotIcons.Settings}" />
+			</Button>
+		</Grid>
+
+		<mvvm:FormSpinnerControl Grid.RowSpan="2"
 								IsVisible="{Binding IsSpinning}"
 								Foreground="{StaticResource AccentBrush}"
 								ZIndex="10"
@@ -49,7 +44,7 @@
 								VerticalAlignment="Center" />
 
 		<!-- Asked on first run, and again whenever the chosen notes folder can't be found. -->
-		<Border Grid.ColumnSpan="2"
+		<Border Grid.RowSpan="2"
 				IsVisible="{Binding IsNotesRootPromptVisible}"
 				ZIndex="20"
 				Background="#D907080A">

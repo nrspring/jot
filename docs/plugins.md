@@ -241,13 +241,13 @@ public interface IJotHost
     void Notify(string message);
 
     /// <summary>
-    /// Re-reads the open project's folder tree, so files the plugin just made or changed appear. Does nothing if
+    /// Re-reads the open projects' folder trees, so files the plugin just made or changed appear. Does nothing if
     /// no project is open. Safe to call from any thread.
     /// </summary>
     void RefreshProject();
 
     /// <summary>
-    /// Re-reads one folder of the open project. Does nothing if the folder isn't inside the open project.
+    /// Re-reads one folder of an open project. Does nothing if the folder isn't inside an open project.
     /// Safe to call from any thread.
     /// </summary>
     void RefreshFolder(string fullPath);
@@ -266,9 +266,9 @@ public interface IJotHost
   the app down through the host.
 - `Notify` shows an Avalonia notification titled with the plugin's name. Blank messages are ignored and messages over
   500 characters are cut.
-- `RefreshProject` and `RefreshFolder` re-read the open project's tree, keeping the same folders open and the same
-  item selected. `RefreshFolder` only checks that the folder is inside the open project; it doesn't re-read just that
-  folder. A relative path is ignored.
+- Several projects can be open at once, in tabs, and one project can have more than one tab. `RefreshProject` re-reads
+  the tree in every tab, and `RefreshFolder` in the tabs of the project holding the folder; it doesn't re-read just that folder. The same folders
+  stay open and the same item selected. A relative path is ignored.
 - A refresh from a plugin is not the same as the user's Refresh button: it doesn't save first (that would be a save the
   user didn't ask for, and would raise `NoteSaving`), it doesn't scan for folders without a settings file (which can
   open a question for the user), and it never throws away unsaved edits in the open note.
@@ -299,7 +299,7 @@ project folder and use the platform separator, as Jot uses them internally.
 
 A "note" here means any file of the project the user works with in Jot (Markdown notes, but also an imported
 picture or PDF). `NoteOpened` fires for any file the user selects; `FolderOpened` when a folder is selected in the
-tree. `ProjectOpened` fires when the user switches into a project; `ProjectClosed` when they leave it.
+tree. `ProjectOpened` fires when the user opens a project's first tab; `ProjectClosed` when its last one is closed.
 
 ### What counts as each event
 
@@ -364,7 +364,7 @@ These are the places that call the dispatcher. All of them exist today.
 |---|---|
 | `JotStarted` | `MainWindowViewModel.Initialize`, once the window and settings are ready |
 | `JotClosing` | The main window's closing handler |
-| `ProjectOpened` / `ProjectClosed` | When the main window switches to or away from the project page |
+| `ProjectOpened` / `ProjectClosed` | `ProjectTabsViewModel`, when a project's first tab opens and its last one closes |
 | `FolderOpened`, `NoteOpened` / `NoteClosed` | `ProjectViewModel`, where selection changes and `OpenDocument` runs |
 | `NoteSaving` / `NoteUpdated` | `ProjectViewModel.TrySave`, around `content.WriteFile` |
 | `NoteCreating` / `NoteCreated` | `ProjectViewModel` around `content.CreateNote` and `content.Import` |
@@ -385,14 +385,14 @@ synchronous and plugin-free, and the user-facing reason and busy state belong to
 
 - **Startup:** after the notes folder is known, `MainWindowViewModel` finds and loads the plugins at every level (off
   the UI thread; the walk of the project folders is part of this), initializes them, shows the first page, and then
-  raises `JotStarted`, once, to all of them. A plugin that is slow to start holds the spinner up for at most its 5
+  raises `JotStarted`, once, to all of them. The tabs left open last time are reopened after that, which raises
+  `ProjectOpened` and `NoteOpened` for them. A plugin that is slow to start holds the spinner up for at most its 5
   seconds. Walking a very large project can slow startup; the depth limit is there to bound it.
-- **Closing:** the window first asks the open page to save, then raises `ProjectClosed` for the open project and waits
+- **Closing:** the window first asks the open page to save, then raises `ProjectClosed` for each open project and waits
   for `JotClosing` (at most 3 seconds) before it closes.
-- **`ProjectOpened` / `ProjectClosed`:** a project is open from when the user chooses it on the Projects page until they
-  choose another, change the notes folder, or close Jot. Choosing the open project again is a close followed by an open.
-  Leaving the Project page for another page does not close it: the menu still leads back to it. Closing a project does
-  not raise `NoteClosed` for the note that was open in it.
+- **`ProjectOpened` / `ProjectClosed`:** a project is open from when the user chooses it until they close the last tab
+  on it, change the notes folder, or close Jot. Several can be open at once. Choosing an open project again, opening
+  another tab on it, or switching tabs raises neither. Opening Administration closes nothing: the tabs are there on the way back. Closing a project does not raise `NoteClosed` for the note that was open in it.
 - **`NoteOpened` / `NoteClosed`:** raised when the user selects a file in the tree. Opening another file closes the
   previous one first; a note that is closed by a refresh (its file is gone) is closed too.
 - **`FolderOpened`:** raised when the user selects a folder in the tree.

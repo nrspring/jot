@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:styles="using:Jot.App.Support.Styles"
+             mc:Ignorable="d"
+             d:DesignWidth="1400"
+             d:DesignHeight="900"
+             x:CompileBindings="False"
+             x:Class="Jot.App.Sections.Project.ProjectTabsView">
+	<UserControl.Styles>
+		<Style Selector="Border.Tab">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="CornerRadius" Value="8" />
+			<Setter Property="Margin" Value="0,0,6,6" />
+		</Style>
+		<Style Selector="Border.Tab.current">
+			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+		</Style>
+		<Style Selector="Border.Tab.current Button.ghost">
+			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Grid RowDefinitions="Auto,*">
+		<WrapPanel Grid.Row="0" Margin="32,16,32,0">
+			<ItemsControl x:Name="Strip" ItemsSource="{Binding Tabs}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate>
+						<WrapPanel />
+					</ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate>
+						<!-- A middle click closes the tab too; that is handled in the code behind. -->
+						<Border Classes="Tab" Classes.current="{Binding IsSelected}">
+							<StackPanel Orientation="Horizontal">
+								<Button Classes="ghost" Padding="12,6"
+										ToolTip.Tip="{Binding Tip}"
+										Command="{Binding ElementName=Strip, Path=DataContext.SelectCommand}"
+										CommandParameter="{Binding}">
+									<TextBlock Text="{Binding Title}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+								</Button>
+								<Button Classes="ghost" Padding="7,6" Margin="0,0,2,0" VerticalAlignment="Center"
+										ToolTip.Tip="Close this tab"
+										IsVisible="{Binding CanClose}"
+										Command="{Binding ElementName=Strip, Path=DataContext.CloseCommand}"
+										CommandParameter="{Binding}">
+									<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="10" Height="10" />
+								</Button>
+							</StackPanel>
+						</Border>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+			<Button Classes="ghost" Padding="9,7" Margin="0,0,0,6" VerticalAlignment="Center"
+					ToolTip.Tip="New tab"
+					Command="{Binding NewTabCommand}">
+				<PathIcon Data="{x:Static styles:JotIcons.Plus}" Width="12" Height="12" />
+			</Button>
+		</WrapPanel>
+
+		<ContentControl Grid.Row="1" Content="{Binding Selected.View}" />
+	</Grid>
+</UserControl>

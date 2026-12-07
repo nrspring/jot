@@ -9,11 +9,14 @@ public static class AppMessageConstants
     /// </summary>
     public const string SETTINGS_CHANGED = "SettingsChanged";
 
-    /// <summary>A project was chosen on the Projects page. The data is its <c>ProjectInfo</c>.</summary>
+    /// <summary>A project was chosen from the list in a new tab. The data is its <c>ProjectInfo</c>.</summary>
     public const string OPEN_PROJECT = "OpenProject";
 
-    /// <summary>The open project was given a new name. The data is its updated <c>ProjectInfo</c>.</summary>
+    /// <summary>An open project was given a new name. The data is its updated <c>ProjectInfo</c>.</summary>
     public const string PROJECT_RENAMED = "ProjectRenamed";
+
+    /// <summary>A project page wants one of its files in a tab of its own. The data is the file's path relative to the project.</summary>
+    public const string OPEN_IN_NEW_TAB = "OpenInNewTab";
 }
 
 /// <summary>Where to go on a <c>NAVIGATE_TO_PAGE</c> message, and optionally a message for the page once it is showing.</summary>

@@ -9,6 +9,7 @@ using Jot.Mvvm.Models;
 using Jot.Mvvm.Support.Constants;
 using Jot.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
+using Jot.App.Support.Services;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Plugins.Models;
@@ -21,8 +22,8 @@ using Jot.Services.Projects.Models;
 namespace Jot.App.Sections.Project;
 
 /// <summary>
-/// The project the user chose on the Projects page: its folders and files as a tree on the left, and the open
-/// document on the right. A new one is built each time a project is opened.
+/// An open project: its folders and files as a tree on the left, and the open
+/// document on the right. Each project tab has its own.
 /// </summary>
 public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins, IPluginCatalog pluginCatalog) : PageViewModel(mainWindow)
 {
@@ -34,6 +35,21 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public ProjectInfo Project { get; private set; } = project;
 
     public string Name => Project.Name;
+
+    /// <summary>False for a second tab on a project, which doesn't ask again about folders added outside Jot.</summary>
+    public bool LooksForNewFolders { get; init; } = true;
+
+    /// <summary>Takes the project's new name, given in this tab or another one on it.</summary>
+    public void FollowRename(string newName)
+    {
+        if (newName == Project.Name)
+            return;
+
+        Project = Project with { Name = newName };
+        OnPropertyChanged(nameof(Name));
+        _root.Name = newName;
+        UpdateDocumentLocation();
+    }
 
     #region Renaming the project
 
@@ -112,10 +128,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             RenameError = null;
             PageError = null;
 
-            Project = Project with { Name = newName };
-            OnPropertyChanged(nameof(Name));
-            _root.Name = newName;
-            UpdateDocumentLocation();
+            FollowRename(newName);
 
             plugins.ProjectRenamed(new ProjectRenamedArgs(newName, Project.Path, oldName));
             _ = MainWindow.SendMessage(this, AppMessageConstants.PROJECT_RENAMED, Project);
@@ -342,6 +355,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public bool CanStar => DocumentPath is not null;
 
     #endregion
+
+    /// <summary>Asks for a file of the list to be opened in a tab of its own.</summary>
+    public Task OpenInNewTab(FolderNode node) =>
+        MainWindow.SendMessage(this, AppMessageConstants.OPEN_IN_NEW_TAB, node.RelativePath);
 
     /// <summary>Where a file or folder of the list is on this PC.</summary>
     public string FullPathOf(FolderNode node) => FullPathFor(node.RelativePath);
@@ -729,9 +746,35 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     #endregion
 
+    /// <summary>What is open here, to be put back next time.</summary>
+    public TabState CaptureState()
+    {
+        var folders = new List<string>();
+        CollectExpanded(_root, folders);
+        return new TabState(Project.FolderName, DocumentPath, folders, IsEditing && HasDocument);
+    }
+
+    /// <summary>Opens the folders and file that were open last time. Whatever has gone since is passed over.</summary>
+    public void RestoreState(TabState state)
+    {
+        if (state.Document is { } document && FindNode(document) is { IsFile: true } node)
+            SelectedNode = node;
+
+        foreach (var folder in state.Folders ?? [])
+        {
+            if (FindNode(folder) is { IsFolder: true } open)
+                open.IsExpanded = true;
+        }
+
+        if (state.Editing && CanEdit)
+            IsEditing = true;
+    }
+
     public override Task Initialize()
     {
-        ScanForNewFolders();
+        if (LooksForNewFolders)
+            ScanForNewFolders();
+
         BuildTree();
         return Task.CompletedTask;
     }

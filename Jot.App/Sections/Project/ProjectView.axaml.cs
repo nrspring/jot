@@ -270,6 +270,10 @@ public partial class ProjectView : UserControl
         var menu = new ContextMenu();
         if (node.IsFile)
         {
+            var newTab = new MenuItem { Header = "Open in new tab" };
+            newTab.Click += (_, _) => _ = _viewModel?.OpenInNewTab(node);
+            menu.Items.Add(newTab);
+
             var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" };
             star.Click += (_, _) => _viewModel?.ToggleStar(node);
             menu.Items.Add(star);
@@ -285,6 +289,15 @@ public partial class ProjectView : UserControl
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _dragPress = null;
+
+        // A right click on a file only brings up its menu. Selecting it as well would open it here, which is not what
+        // someone choosing "Open in new tab" wants.
+        if (e.GetCurrentPoint(FileTree).Properties.IsRightButtonPressed && ItemAt(e.Source)?.DataContext is FolderNode { IsPlaceholder: false, IsFile: true })
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (!e.GetCurrentPoint(FileTree).Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<ToggleButton>(includeSelf: true) is not null)
             return;
 

@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using Jot.App.Support.Services;
 
 namespace Jot.App.MainWindow;
 
@@ -10,10 +13,73 @@ public partial class MainWindow : Window
     /// <summary>True after a close was held back because the page couldn't save. A second close goes ahead anyway.</summary>
     private bool _closeHeldBack;
 
+    // The window's place when it isn't maximized or minimized, which is what it goes back to.
+    private bool _maximized = true;
+    private Size? _size;
+    private PixelPoint? _position;
+
     public MainWindow()
     {
         InitializeComponent();
         Title = $"Jot - {VersionInfo.VERSION}";
+
+        PositionChanged += (_, _) => NotePlacementSoon();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty || e.Property == ClientSizeProperty)
+                NotePlacementSoon();
+        };
+    }
+
+    // Posted, because a window being maximized reports its new size before it reports that it is maximized.
+    private void NotePlacementSoon() => Dispatcher.UIThread.Post(NotePlacement);
+
+    private void NotePlacement()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+            return;
+
+        _maximized = WindowState != WindowState.Normal;
+        if (_maximized)
+            return;
+
+        _size = ClientSize;
+        _position = Position;
+    }
+
+    /// <summary>Where the window is now, to be put back next time.</summary>
+    public WindowPlacement Placement
+    {
+        get
+        {
+            NotePlacement();
+            return new WindowPlacement(_maximized, _size?.Width, _size?.Height, _position?.X, _position?.Y);
+        }
+    }
+
+    /// <summary>Puts the window where it was left. Call before it is shown. With nothing saved it opens maximized.</summary>
+    public void RestorePlacement(WindowPlacement? saved)
+    {
+        if (saved is null)
+            return;
+
+        _maximized = saved.Maximized;
+        if (saved is { Width: { } width, Height: { } height } && width >= MinWidth && height >= MinHeight)
+        {
+            Width = width;
+            Height = height;
+            _size = new Size(width, height);
+        }
+
+        // Only a place that is still on a screen: the one it was on may have been unplugged.
+        if (saved is { X: { } x, Y: { } y } && Screens.All.Any(s => s.WorkingArea.Contains(new PixelPoint(x + 100, y + 20))))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            _position = new PixelPoint(x, y);
+            Position = _position.Value;
+        }
+
+        WindowState = saved.Maximized ? WindowState.Maximized : WindowState.Normal;
     }
 
     // Closing the window is leaving the page too, so the page gets the same chance to save as when navigating away.
@@ -43,6 +109,8 @@ public partial class MainWindow : Window
             viewModel.CancelRestart();
             return;
         }
+
+        viewModel.SaveSession(Placement);
 
         // Plugins are told last, so what they hear is what happened. They are waited for, but only briefly.
         await viewModel.AnnounceClosingAsync();

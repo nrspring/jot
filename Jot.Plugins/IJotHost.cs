@@ -34,13 +34,13 @@ public interface IJotHost
     void Notify(string message);
 
     /// <summary>
-    /// Re-reads the open project's folder tree, so files the plugin just made or changed appear. Does nothing if
+    /// Re-reads the open projects' folder trees, so files the plugin just made or changed appear. Does nothing if
     /// no project is open. Safe to call from any thread.
     /// </summary>
     void RefreshProject();
 
     /// <summary>
-    /// Re-reads one folder of the open project. Does nothing if the folder isn't inside the open project.
+    /// Re-reads one folder of an open project. Does nothing if the folder isn't inside an open project.
     /// Safe to call from any thread.
     /// </summary>
     /// <param name="fullPath">The folder's full path.</param>

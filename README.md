@@ -47,18 +47,20 @@ backed up or synced on many PCs. The folder is created if it doesn't exist, and 
 
 ## User guide
 
-Jot has three screens, listed down the left: **Projects**, **Project** (the one you have open) and **Administration**.
-**Collapse** at the bottom folds the list down to icons.
+The first time, Jot opens to a single tab showing your projects; after that it opens as you left it. Everything happens
+in tabs; the gear button in the bottom right corner
+opens **Administration**, and pressing it again takes you back to your tabs.
 
 ### Projects
 
 ![The Projects screen, with three projects](docs/images/projects.png)
 
-A project is a folder of notes. The Projects screen shows every folder in your notes folder as a card.
+A project is a folder of notes. The Projects screen, which every new tab starts on, shows every folder in your notes
+folder as a card.
 
 - **New project** asks for a name, such as "Home Renovation", and makes a folder for it. Folder names are lowercase
   letters, numbers and hyphens (`home-renovation`); Jot keeps what you typed as the project's title.
-- Click a card to open the project.
+- Click a card to open the project in that tab.
 - The circular arrow looks for projects added outside Jot. If you drop a folder into your notes folder, press it and
   Jot asks about the folder it didn't create: rename it to a folder name Jot likes (the original name is kept as the
   project's title), keep its current name, or decide later.
@@ -66,6 +68,16 @@ A project is a folder of notes. The Projects screen shows every folder in your n
 ### Working in a project
 
 ![A note in a project](docs/images/note.png)
+
+Tabs run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
+opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and
+choose **Open in new tab** for another tab on the same project with that file open. Close a tab with its **×** or a
+middle click; Jot saves it first, and leaves it open if it can't.
+
+When you close Jot it remembers the window's size and place, your tabs and which one was showing, and in each tab the
+open file, whether you were editing it and which folders were open. It is kept in `session.json` beside the settings
+file. Tabs are not reopened if you have since changed the notes folder, and a project or file that has gone is left
+out.
 
 The left panel is the project's files and folders. The right panel shows whatever you select.
 

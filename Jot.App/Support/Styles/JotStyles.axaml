@@ -190,7 +190,7 @@
 	<!-- ===== Buttons ===== -->
 	<!-- One simple template for all of Jot's buttons, so hover and disabled colours are set on the button itself. -->
 
-	<Style Selector="Button.accent, Button.subtle, Button.ghost, Button.nav">
+	<Style Selector="Button.accent, Button.subtle, Button.ghost">
 		<Setter Property="Cursor" Value="Hand" />
 		<Setter Property="CornerRadius" Value="8" />
 		<Setter Property="Padding" Value="16,9" />
@@ -221,7 +221,7 @@
 			</Transitions>
 		</Setter>
 	</Style>
-	<Style Selector="Button.accent PathIcon, Button.subtle PathIcon, Button.ghost PathIcon, Button.nav PathIcon">
+	<Style Selector="Button.accent PathIcon, Button.subtle PathIcon, Button.ghost PathIcon">
 		<Setter Property="Width" Value="16" />
 		<Setter Property="Height" Value="16" />
 	</Style>
@@ -278,6 +278,11 @@
 	<Style Selector="Button.ghost:pressed">
 		<Setter Property="Background" Value="#0DFFFFFF" />
 	</Style>
+	<!-- A toggle that is on, such as the Administration button while that page is showing. -->
+	<Style Selector="Button.ghost.current">
+		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
 	<Style Selector="Button.ghost.link">
 		<Setter Property="Padding" Value="0" />
 		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -285,41 +290,6 @@
 	<Style Selector="Button.ghost.link:pointerover">
 		<Setter Property="Background" Value="Transparent" />
 		<Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
-	</Style>
-
-	<!-- Sidebar items. "current" marks the page being shown. -->
-	<Style Selector="Button.nav">
-		<Setter Property="Background" Value="Transparent" />
-		<Setter Property="BorderBrush" Value="Transparent" />
-		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-		<Setter Property="HorizontalAlignment" Value="Stretch" />
-		<Setter Property="HorizontalContentAlignment" Value="Left" />
-		<Setter Property="Padding" Value="12,10" />
-		<Setter Property="FontWeight" Value="Medium" />
-		<Setter Property="FontSize" Value="14" />
-	</Style>
-	<Style Selector="Button.nav PathIcon">
-		<Setter Property="Width" Value="20" />
-		<Setter Property="Height" Value="20" />
-	</Style>
-	<Style Selector="Button.nav:pointerover">
-		<Setter Property="Background" Value="#12FFFFFF" />
-		<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
-	</Style>
-	<!-- A menu item that only shows where the user is: dimmed, and not clickable. -->
-	<Style Selector="Button.nav.locked">
-		<Setter Property="Opacity" Value="0.45" />
-		<Setter Property="Cursor" Value="Arrow" />
-		<Setter Property="IsHitTestVisible" Value="False" />
-	</Style>
-	<Style Selector="Button.nav.locked.current">
-		<Setter Property="Opacity" Value="1" />
-	</Style>
-	<Style Selector="Button.nav.current">
-		<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
-		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-		<Setter Property="FontWeight" Value="SemiBold" />
-		<Setter Property="Cursor" Value="Arrow" />
 	</Style>
 
 	<!-- A whole card that acts as one button, such as a project on the Projects page. -->

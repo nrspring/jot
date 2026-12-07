@@ -9,6 +9,7 @@ using Jot.Mvvm.Support.Constants;
 using Jot.Mvvm.ViewModels;
 using Jot.App.Sections.Administration;
 using Jot.App.Sections.PluginApproval;
+using Jot.App.Sections.Project;
 using Jot.App.Support.Constants;
 using Jot.App.Support.Services;
 using Jot.Plugins;
@@ -16,9 +17,9 @@ using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Plugins.Models;
 using Jot.Services.Interfaces;
 using Jot.Services.Logging;
+using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
 using Jot.Services.Settings.Interfaces;
-using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 
 namespace Jot.App.MainWindow;
@@ -27,7 +28,6 @@ public partial class MainWindowViewModel(
     IPageFactory pageFactory,
     ISettingsService settingsService,
     IFolderPickerService folderPickerService,
-    IProjectSelection projectSelection,
     IAppConfig appConfig,
     IPluginCatalog pluginCatalog,
     IPluginDispatcher plugins,
@@ -36,7 +36,9 @@ public partial class MainWindowViewModel(
     IPluginRemovals pluginRemovals,
     IAppRestarter restarter,
     IUserNotices notices,
-    IAppLog log) : SpinningViewModelBase, ISendMessage
+    IAppLog log,
+    ISessionStore sessionStore,
+    IProjectService projectService) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
 
@@ -46,13 +48,14 @@ public partial class MainWindowViewModel(
     [ObservableProperty]
     private Control? currentView;
 
+    /// <summary>True while Administration is showing instead of the tabs.</summary>
     [ObservableProperty]
-    private ObservableCollection<PageFactoryCatalogItem> pageCatalog = [];
+    private bool isAdministrationOpen;
 
-    [ObservableProperty]
-    private bool isMenuOpen = true;
+    /// <summary>The page of tabs, which is what Jot opens to.</summary>
+    private ProjectTabsViewModel? _projectTabs;
 
-    /// <summary>Shown at the foot of the sidebar.</summary>
+    /// <summary>Shown in the footer.</summary>
     public string Version => VersionInfo.VERSION;
 
     /// <summary>True while Jot is asking where to keep the notes. Nothing else works until that is answered.</summary>
@@ -99,15 +102,58 @@ public partial class MainWindowViewModel(
         {
             await StartPluginsAsync();
             await _pageFactory.PopulatePageViewModelFactories(this);
-            PopulatePageCatalog();
-            await LoadPage(SectionConstants.HOME);
+            _projectTabs = (ProjectTabsViewModel)(await _pageFactory.GetPage(this, SectionConstants.PROJECT)).PageViewModel;
+            await LoadPage(SectionConstants.PROJECT);
             AnnounceStarted();
+
+            // After the plugins hear Jot has started, so they hear about the projects and notes reopened here.
+            await RestoreSessionAsync();
         }
         finally
         {
             IsSpinning = false;
         }
     }
+
+    #region Last time's tabs
+
+    /// <summary>True once last time's tabs are back, or there were none. Until then there is nothing worth saving.</summary>
+    private bool _sessionRestored;
+
+    private async Task RestoreSessionAsync()
+    {
+        if (_projectTabs is null)
+            return;
+
+        IsSpinning = true;
+        try
+        {
+            if (sessionStore.Load() is { Tabs: { Count: > 0 } tabs } session && IsNotesRoot(session.NotesRoot))
+                await _projectTabs.RestoreAsync(tabs, session.Selected, projectService.GetProjects());
+        }
+        catch (Exception ex)
+        {
+            // Whatever went wrong, Jot still has to open.
+            log.Error("Jot couldn't reopen the tabs from last time.", ex);
+        }
+
+        await _projectTabs.EnsureATabAsync();
+        _sessionRestored = true;
+    }
+
+    private bool IsNotesRoot(string? path) => string.Equals(path, settingsService.NotesRoot, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Remembers the tabs and the window for next time. Called as the window closes.</summary>
+    public void SaveSession(WindowPlacement window)
+    {
+        if (!_sessionRestored || _projectTabs is null)
+            return;
+
+        var (tabs, selected) = _projectTabs.Capture();
+        sessionStore.Save(new SessionState(settingsService.NotesRoot, tabs, selected, window));
+    }
+
+    #endregion
 
     private bool _startLogged;
 
@@ -257,14 +303,8 @@ public partial class MainWindowViewModel(
             return;
 
         _closingAnnounced = true;
-        AnnounceProjectClosed();
+        _projectTabs?.AnnounceAllClosed();
         await plugins.JotClosingAsync(new JotClosingArgs(settingsService.NotesRoot ?? string.Empty));
-    }
-
-    private void AnnounceProjectClosed()
-    {
-        if (projectSelection.Current is { } open)
-            plugins.ProjectClosed(new ProjectArgs(open.Name, open.Path));
     }
 
     #endregion
@@ -302,20 +342,18 @@ public partial class MainWindowViewModel(
     public void ExitApplication() =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
 
+    /// <summary>The footer's button: to Administration, and back to the tabs.</summary>
     [RelayCommand]
-    public void HandleHamburgerClicked() => IsMenuOpen = !IsMenuOpen;
-
-    [RelayCommand]
-    public async Task HandleMenuItemClicked(string pageName)
+    public async Task ToggleAdministration()
     {
-        // The Project item can't be clicked until a project has been opened from the Projects page.
-        if (PageCatalog.FirstOrDefault(x => x.Name == pageName) is { IsNavigable: false })
+        // Nothing to show until the notes folder is chosen.
+        if (_projectTabs is null)
             return;
 
         if (CurrentViewModel is not null && !await CurrentViewModel.CanNavigateAwayAsync())
             return;
 
-        await LoadPage(pageName);
+        await LoadPage(IsAdministrationOpen ? SectionConstants.PROJECT : SectionConstants.ADMINISTRATION);
     }
 
     public async Task SendMessage(object parent, string message, object? data = null)
@@ -323,50 +361,26 @@ public partial class MainWindowViewModel(
         if (message == MessageConstants.NAVIGATE_TO_PAGE && data is PageNavigation navigation)
             await NavigateTo(navigation);
         else if (message == AppMessageConstants.OPEN_PROJECT && data is ProjectInfo project)
-            await OpenProject(project);
+        {
+            // The list of projects is only ever shown in a new tab, and the project opens in that tab.
+            if (_projectTabs?.ChooserTab(parent) is { } chooser)
+                await _projectTabs.ChooseAsync(chooser, project);
+        }
+        else if (message == AppMessageConstants.OPEN_IN_NEW_TAB && parent is ProjectViewModel source && data is string relativePath)
+        {
+            if (_projectTabs is not null)
+                await _projectTabs.OpenInNewTabAsync(source, relativePath);
+        }
         else if (message == AppMessageConstants.PROJECT_RENAMED && data is ProjectInfo renamed)
         {
-            // The menu's label follows the new name, and the Projects page (built once and kept) is rebuilt to show it.
-            ShowSelectedProject(renamed);
-            await _pageFactory.GetPage(this, SectionConstants.HOME, useNew: true);
+            // Other tabs on the project follow the new name. A list of projects is read again when its tab is shown.
+            _projectTabs?.FollowRename(renamed);
         }
         else if (message == AppMessageConstants.SETTINGS_CHANGED)
         {
-            // The open project may belong to the old notes folder.
-            AnnounceProjectClosed();
-            ShowSelectedProject(null);
-
-            // Pages are cached once built, so rebuild the one that shows the notes folder's projects.
-            await _pageFactory.GetPage(this, SectionConstants.HOME, useNew: true);
-        }
-    }
-
-    /// <summary>Opens the Project page for the chosen project, built fresh so it never shows the previous one.</summary>
-    private async Task OpenProject(ProjectInfo project)
-    {
-        if (CurrentViewModel is not null && !await CurrentViewModel.CanNavigateAwayAsync())
-            return;
-
-        // The page is built fresh, so opening the open project again is leaving it and coming back.
-        AnnounceProjectClosed();
-        ShowSelectedProject(project);
-        await _pageFactory.GetPage(this, SectionConstants.PROJECT, useNew: true);
-        await LoadPage(SectionConstants.PROJECT);
-        plugins.ProjectOpened(new ProjectArgs(project.Name, project.Path));
-    }
-
-    /// <summary>
-    /// Remembers the open project and shows its name under the Project item in the menu. While there is one, the item
-    /// leads back to it as it was left: the page is kept until another project is opened.
-    /// </summary>
-    private void ShowSelectedProject(ProjectInfo? project)
-    {
-        projectSelection.Current = project;
-
-        if (PageCatalog.FirstOrDefault(x => x.Name == SectionConstants.PROJECT) is { } item)
-        {
-            item.SubLabel = project?.Name;
-            item.IsNavigable = project is not null;
+            // The open projects may belong to the old notes folder.
+            if (_projectTabs is not null)
+                await _projectTabs.CloseAll();
         }
     }
 
@@ -382,16 +396,6 @@ public partial class MainWindowViewModel(
             await CurrentViewModel.SendMessage(this, navigation.Message, navigation.Data);
     }
 
-    private void PopulatePageCatalog()
-    {
-        var catalog = _pageFactory.GetPageCatalog(this);
-        PageCatalog.Clear();
-        foreach (var catalogItem in catalog)
-        {
-            PageCatalog.Add(catalogItem);
-        }
-    }
-
     private async Task LoadPage(string pageName)
     {
         IsSpinning = true;
@@ -402,10 +406,7 @@ public partial class MainWindowViewModel(
             CurrentViewModel = item.PageViewModel;
             CurrentView = item.Control;
 
-            foreach (var catalogItem in PageCatalog)
-            {
-                catalogItem.IsCurrent = catalogItem.Name == pageName;
-            }
+            IsAdministrationOpen = pageName == SectionConstants.ADMINISTRATION;
         }
         finally
         {

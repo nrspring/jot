@@ -53,7 +53,7 @@
 	</UserControl.Styles>
 
 	<Panel>
-	<Grid RowDefinitions="Auto,*" Margin="32,28,32,32" RowSpacing="22">
+	<Grid RowDefinitions="Auto,*" Margin="32,12,32,32" RowSpacing="22">
 		<!-- Header: the project's name and where it lives, refresh. -->
 		<StackPanel Grid.Row="0" Spacing="14">
 		<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

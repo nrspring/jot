@@ -62,6 +62,13 @@ public partial class HomeViewModel(
         Scan();
     }
 
+    /// <summary>Looks again on coming back to the list, which may be out of date. A question that is open is left as it is.</summary>
+    public void Reload()
+    {
+        if (!IsReviewVisible && !IsNewProjectVisible)
+            Scan();
+    }
+
     /// <summary>
     /// Lists the projects, and deals with any folders made outside Jot: a folder that already follows the naming
     /// rules just gets its settings file, and one that doesn't is queued so the user can decide about a rename.

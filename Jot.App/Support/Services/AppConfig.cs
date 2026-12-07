@@ -13,7 +13,7 @@ public class AppConfig : IAppConfig
 
     public string SettingsFilePath => Path.Combine(DataLocation, "settings.json");
 
-    /// <summary>The version shown in the menu, as a <see cref="System.Version"/> ("V0.1.0" is 0.1.0).</summary>
+    /// <summary>The version shown in the footer, as a <see cref="System.Version"/> ("V0.1.0" is 0.1.0).</summary>
     public Version Version { get; } = Version.TryParse(VersionInfo.VERSION.TrimStart('V', 'v'), out var version) ? version : new Version(0, 0);
 
     // Documents rather than AppData: these are the user's own files, so they belong where they
