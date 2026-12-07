@@ -281,7 +281,7 @@ public partial class ProjectView : UserControl
         return item;
     }
 
-    /// <summary>Right-clicking a file or folder in the list offers to copy where it is on this PC.</summary>
+    /// <summary>Right-clicking a file or folder in the list offers what can be done with it.</summary>
     private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (ItemAt(e.Source) is not { DataContext: FolderNode { IsPlaceholder: false } node } item || _viewModel is null)
@@ -311,6 +311,10 @@ public partial class ProjectView : UserControl
         }
 
         menu.Items.Add(copy);
+        menu.Items.Add(new Separator());
+        var delete = new MenuItem { Header = "Delete…" };
+        delete.Click += (_, _) => _viewModel?.AskToDelete(node);
+        menu.Items.Add(delete);
         menu.Open(item);
         e.Handled = true;
     }
@@ -723,7 +727,7 @@ public partial class ProjectView : UserControl
             CloseOverlays();
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)
-            or nameof(ProjectViewModel.ReviewFolderName))
+            or nameof(ProjectViewModel.ReviewFolderName) or nameof(ProjectViewModel.IsDeleteVisible))
             FocusOpenDialog();
 
         else if (e.PropertyName == nameof(ProjectViewModel.IsRenaming) && DataContext is ProjectViewModel { IsRenaming: true })
@@ -763,6 +767,8 @@ public partial class ProjectView : UserControl
             FocusAndSelect(ReviewBox);
         else if (vm.IsNewItemVisible)
             FocusAndSelect(NewItemBox);
+        else if (vm.IsDeleteVisible)
+            Dispatcher.UIThread.Post(() => CancelDeleteButton.Focus(), DispatcherPriority.Input);
     }
 
     // Posted, because the box only becomes focusable once the dialog has been laid out as visible.

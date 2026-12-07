@@ -94,9 +94,15 @@ out.
 | Move a file or folder | Drag it onto another folder in the list. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
+| Delete a file or folder | Right-click it and choose **Delete…**, then confirm. |
 | Pick up changes made by another program | The circular arrow above the file list. |
 
-Jot has no delete command. To delete a note, delete the file in your file manager and press the circular arrow.
+**Deleting** asks first, naming what will go. A note takes its pictures folder (`plan.assets`) with it, and a folder
+takes everything in it. If any of that is open in a tab, the tab closes it. On Windows it goes to the Recycle Bin;
+where there is none to use (macOS, Linux, a network or removable drive) it is deleted for good, and the question says
+so. Pictures that had already been moved to `.trash` stay there until they are cleared out (see [Notes](#notes)). A
+folder holding a plugin that Jot is using can't be deleted until the plugin is removed in
+[Administration](#administration).
 
 ### Notes
 
@@ -693,7 +699,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links, exporting, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, exporting, deleting, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

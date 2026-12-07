@@ -6,7 +6,7 @@ namespace Jot.Services.Logging;
 
 /// <summary>
 /// Wraps the project content service and writes what it does to the app log: notes and folders made, saved, renamed,
-/// moved and imported, and each thing that didn't work and why. Lines start with the project's folder name and give
+/// moved, imported and deleted, and each thing that didn't work and why. Lines start with the project's folder name and give
 /// paths from the project, never what a note says. Reading is only logged when it fails.
 /// </summary>
 internal sealed class LoggedProjectContentService(IProjectContentService inner, IAppLog log) : IProjectContentService
@@ -93,6 +93,17 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath) =>
         Operation(projectPath, $"move {relativePath} to {Place(targetFolderRelativePath)}",
             $"Moved {relativePath} to {Place(targetFolderRelativePath)}", () => inner.Move(projectPath, relativePath, targetFolderRelativePath));
+
+    public DeletePreview PreviewDelete(string projectPath, string relativePath) =>
+        Guard(projectPath, $"look at {relativePath} before deleting it", () => inner.PreviewDelete(projectPath, relativePath));
+
+    public OperationResult Delete(string projectPath, string relativePath)
+    {
+        var result = Operation(projectPath, $"delete {relativePath}", $"Deleted {relativePath}", () => inner.Delete(projectPath, relativePath));
+        if (result is { Succeeded: true, Reason: { } left })
+            log.Warning($"{Tag(projectPath)} {left}");
+        return result;
+    }
 
     public IReadOnlyList<ProjectEntry> FindUnregisteredFolders(string projectPath) => inner.FindUnregisteredFolders(projectPath);
 

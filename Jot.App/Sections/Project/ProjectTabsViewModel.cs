@@ -75,6 +75,31 @@ public partial class ProjectTabsViewModel(
         tab.Project!.OpenProjectFile(Path.GetFullPath(Path.Combine(source.Project.Path, relativePath)));
     }
 
+    /// <summary>
+    /// Deletes a file or folder of a project. Any tab on it may have what is going open, so each one holds off saving
+    /// while it is deleted, and closes it afterwards rather than writing it back.
+    /// </summary>
+    public async Task DeleteAsync(ProjectViewModel source, string relativePath)
+    {
+        var pages = TabsOf(source.Project.Path).Select(x => x.Project!).ToList();
+        var held = new List<ProjectViewModel>();
+        try
+        {
+            foreach (var page in pages)
+            {
+                if (await page.HoldForDeleteAsync(relativePath))
+                    held.Add(page);
+            }
+
+            source.Delete(relativePath);
+        }
+        finally
+        {
+            foreach (var page in pages)
+                page.FinishDelete(relativePath, held.Contains(page));
+        }
+    }
+
     /// <summary>Brings up a tab showing the projects when there are none at all.</summary>
     public Task EnsureATabAsync() => Tabs.Count == 0 ? NewTab() : Task.CompletedTask;
 

@@ -502,6 +502,36 @@
 			</StackPanel>
 		</Border>
 	</Border>
+	<!-- Asking before something is deleted. -->
+		<Border IsVisible="{Binding IsDeleteVisible}" ZIndex="6" Background="#D90E0F11">
+			<Border.KeyBindings>
+				<KeyBinding Gesture="Escape" Command="{Binding CancelDeleteCommand}" />
+			</Border.KeyBindings>
+			<Border Classes="Card"
+					Width="480"
+					Padding="22,18"
+					CornerRadius="18"
+					BoxShadow="0 24 64 0 #A6000000"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center">
+				<StackPanel Spacing="14">
+					<StackPanel Spacing="6">
+						<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DeleteTitle}" />
+						<TextBlock Classes="Body" FontWeight="SemiBold" Foreground="{StaticResource StrongTextBrush}" TextWrapping="Wrap" Text="{Binding DeleteName}" />
+						<TextBlock Classes="Path" TextWrapping="Wrap" Text="{Binding DeleteLocation}" />
+					</StackPanel>
+					<TextBlock Classes="Body" TextWrapping="Wrap" Text="{Binding DeleteContents}"
+							   IsVisible="{Binding DeleteContents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+					<TextBlock Classes="Body" TextWrapping="Wrap" Text="{Binding DeleteFate}" />
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+						<!-- Has the cursor when the question opens, so Enter doesn't delete anything. -->
+						<Button x:Name="CancelDeleteButton" Classes="ghost" Content="Cancel" Command="{Binding CancelDeleteCommand}" />
+						<Button Classes="accent" Content="{Binding DeleteButtonText}" Command="{Binding ConfirmDeleteCommand}" />
+					</StackPanel>
+				</StackPanel>
+			</Border>
+		</Border>
+
 		<!-- A table of the note as a grid, over everything while it is open. -->
 		<project:TableEditorView x:Name="TableEditor" ZIndex="6" IsVisible="False" />
 

@@ -1036,7 +1036,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// The page is on screen. The browser view is a window of its own that sits on top of anything Jot draws over it, so
     /// while a dialog is open the page steps out of the way.
     /// </summary>
-    public bool IsHtmlVisible => IsHtmlView && !IsNewItemVisible && !IsReviewVisible;
+    public bool IsHtmlVisible => IsHtmlView && !IsNewItemVisible && !IsReviewVisible && !IsDeleteVisible;
 
     /// <summary>The full path of the page to show, or null when none is open. The browser view reads the file from here, so the pictures and styles beside it load.</summary>
     [ObservableProperty]
@@ -1502,6 +1502,8 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private void CloseDocument()
     {
+        IsRenamingNote = false;
+        NoteRenameError = null;
         AnnounceNoteClosed();
         _autosave?.Stop();
         ClearMedia();
@@ -1793,6 +1795,183 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (added.Count == 1 && FindNode(added[0]) is { } node)
             SelectedNode = node;
     }
+
+    #endregion
+
+    #region Deleting
+
+    /// <summary>What the confirmation is about, relative to the project folder.</summary>
+    private string? _deletePath;
+
+    /// <summary>True while the user is being asked whether to delete something.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
+    private bool isDeleteVisible;
+
+    /// <summary>"Delete this note?", "Delete this file?" or "Delete this folder?".</summary>
+    [ObservableProperty]
+    private string deleteTitle = string.Empty;
+
+    /// <summary>What the list calls the thing to be deleted.</summary>
+    [ObservableProperty]
+    private string deleteName = string.Empty;
+
+    /// <summary>Where it is on disk, from the project folder.</summary>
+    [ObservableProperty]
+    private string deleteLocation = string.Empty;
+
+    /// <summary>What goes with it.</summary>
+    [ObservableProperty]
+    private string deleteContents = string.Empty;
+
+    /// <summary>Whether it can be got back.</summary>
+    [ObservableProperty]
+    private string deleteFate = string.Empty;
+
+    [ObservableProperty]
+    private string deleteButtonText = string.Empty;
+
+    private bool _deleteToRecycleBin;
+
+    /// <summary>Asks the user whether to delete a file or folder of the list. Nothing is touched until they say so.</summary>
+    public void AskToDelete(FolderNode node)
+    {
+        if (node.IsPlaceholder)
+            return;
+
+        // A running plugin's files are locked, so the folder would only be half deleted.
+        if (node.IsFolder && pluginCatalog.Plugins.FirstOrDefault(x => x.Status is PluginStatus.Loaded or PluginStatus.Failed
+                && IsWithin(x.FolderPath, FullPathFor(node.RelativePath))) is { } plugin)
+        {
+            ShowToast($"This folder holds the plugin \"{plugin.Name}\", which Jot is using. Remove it in Administration first.");
+            return;
+        }
+
+        var preview = content.PreviewDelete(Project.Path, node.RelativePath);
+        if (preview.Problem is not null)
+        {
+            ShowToast(preview.Problem);
+            return;
+        }
+
+        var isNote = !preview.IsFolder && node.RelativePath.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase);
+        var kind = preview.IsFolder ? "folder" : isNote ? "note" : "file";
+        _deletePath = node.RelativePath;
+        _deleteToRecycleBin = preview.ToRecycleBin;
+        DeleteTitle = $"Delete this {kind}?";
+        DeleteName = node.Name;
+        DeleteLocation = node.RelativePath.Replace('\\', '/');
+        DeleteContents = DescribeContents(preview);
+        DeleteFate = preview.ToRecycleBin
+            ? "It goes to the Recycle Bin, so you can get it back from there."
+            : "It is deleted for good. This can't be undone.";
+        DeleteButtonText = $"Delete {kind}";
+        IsDeleteVisible = true;
+    }
+
+    private static string DescribeContents(DeletePreview preview)
+    {
+        static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
+
+        if (!preview.IsFolder)
+        {
+            return preview.AssetsFolder is null
+                ? string.Empty
+                : $"Its pictures folder, {preview.AssetsFolder} ({Count(preview.Pictures, "file")}), is deleted with it.";
+        }
+
+        var parts = new List<string>();
+        if (preview.Files > 0)
+            parts.Add(Count(preview.Files, "file"));
+        if (preview.Folders > 0)
+            parts.Add(Count(preview.Folders, "folder"));
+        if (preview.Pictures > 0)
+            parts.Add($"{Count(preview.Pictures, "picture")} belonging to notes");
+
+        var list = parts.Count switch
+        {
+            0 => null,
+            1 => parts[0],
+            _ => $"{string.Join(", ", parts.Take(parts.Count - 1))} and {parts[^1]}",
+        };
+
+        return list is null ? "There are no files in it." : $"Everything in it is deleted too: {list}.";
+    }
+
+    [RelayCommand]
+    public void CancelDelete()
+    {
+        IsDeleteVisible = false;
+        _deletePath = null;
+    }
+
+    /// <summary>The user said yes. The tabs do the deleting, since another tab on this project may have the file open.</summary>
+    [RelayCommand]
+    public Task ConfirmDelete()
+    {
+        if (_deletePath is not { } path)
+            return Task.CompletedTask;
+
+        CancelDelete();
+        return MainWindow.SendMessage(this, AppMessageConstants.DELETE_ITEM, path);
+    }
+
+    /// <summary>
+    /// Gets ready for a file or folder to be deleted. If the open document is part of it, what was typed is saved (so the
+    /// copy in the Recycle Bin is up to date) and nothing more is saved until <see cref="FinishDelete"/>.
+    /// </summary>
+    /// <returns>True if saving is now held, which <see cref="FinishDelete"/> must be told.</returns>
+    public async Task<bool> HoldForDeleteAsync(string relativePath)
+    {
+        if (DocumentPath is not { } open || !IsWithin(open, relativePath))
+            return false;
+
+        // If it can't be saved it is deleted all the same: the user has said they don't want it.
+        await TrySaveAsync(force: false);
+        _autosave?.Stop();
+        await _saveLock.WaitAsync();
+        return true;
+    }
+
+    /// <summary>Deletes, and says how it went. Every page on the project must have been held first.</summary>
+    public void Delete(string relativePath)
+    {
+        var name = Path.GetFileName(relativePath);
+        var result = content.Delete(Project.Path, relativePath);
+        if (!result.Succeeded)
+            ShowToast(result.Reason ?? "Jot couldn't delete that.");
+        else if (result.Reason is not null)
+            ShowToast(result.Reason);
+        else
+            ShowToast(_deleteToRecycleBin ? $"Moved \"{name}\" to the Recycle Bin." : $"Deleted \"{name}\".", good: true);
+
+        if (result.Succeeded)
+            PageError = null;
+    }
+
+    /// <summary>
+    /// After a delete, whether or not it worked: closes the open document if its file has gone, lets saving carry on
+    /// otherwise, and reads the list again.
+    /// </summary>
+    public void FinishDelete(string relativePath, bool held)
+    {
+        // Closed before saving is let go, so nothing still waiting to save writes the file back.
+        if (DocumentPath is { } open && IsWithin(open, relativePath) && !File.Exists(FullPathFor(open)))
+            CloseDocument();
+
+        if (held)
+        {
+            _saveLock.Release();
+            if (IsDirty && IsEditing)
+                RestartAutosave();
+        }
+
+        RebuildTree(keepEdits: true);
+    }
+
+    /// <summary>True if <paramref name="path"/> is <paramref name="folder"/> or is inside it.</summary>
+    private static bool IsWithin(string path, string folder) =>
+        path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     #endregion
 

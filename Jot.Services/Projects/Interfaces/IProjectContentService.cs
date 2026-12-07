@@ -136,6 +136,24 @@ public interface IProjectContentService
     OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath);
 
     /// <summary>
+    /// Says what <see cref="Delete"/> would take away, to ask the user about it first. Changes nothing.
+    /// <see cref="DeletePreview.Problem"/> says why it can't be deleted, when it can't.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder or file, relative to the project folder.</param>
+    DeletePreview PreviewDelete(string projectPath, string relativePath);
+
+    /// <summary>
+    /// Deletes a file, or a folder and everything in it. A note takes its picture folder ("plan.assets") with it. On
+    /// Windows they go to the Recycle Bin; elsewhere they are deleted for good. Jot's settings files, links to somewhere
+    /// else and the project's own folder are refused. Pictures already moved to the project's trash stay there until the
+    /// clean-up deletes them. On success <see cref="OperationResult.Reason"/> says what was left behind, if anything.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder or file, relative to the project folder.</param>
+    OperationResult Delete(string projectPath, string relativePath);
+
+    /// <summary>
     /// Finds every folder in the project, however deep, that has no settings file: ones made outside Jot.
     /// Each comes before the folders inside it. Hidden, system and dot-prefixed folders, and folders that are
     /// links to somewhere else, are left out, along with everything inside them.

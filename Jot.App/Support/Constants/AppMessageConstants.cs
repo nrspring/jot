@@ -17,6 +17,9 @@ public static class AppMessageConstants
 
     /// <summary>A project page wants one of its files in a tab of its own. The data is the file's path relative to the project.</summary>
     public const string OPEN_IN_NEW_TAB = "OpenInNewTab";
+
+    /// <summary>The user has confirmed a delete on a project page. The data is the path, relative to the project.</summary>
+    public const string DELETE_ITEM = "DeleteItem";
 }
 
 /// <summary>Where to go on a <c>NAVIGATE_TO_PAGE</c> message, and optionally a message for the page once it is showing.</summary>

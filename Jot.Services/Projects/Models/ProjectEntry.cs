@@ -36,5 +36,15 @@ public record FileSaveResult(bool Succeeded, string? Reason = null, bool Conflic
 /// <param name="RelativeLink">Where the picture is, relative to the note's folder and written with forward slashes, ready for a Markdown link.</param>
 public record ImageSaveResult(bool Succeeded, string? Reason = null, string? RelativeLink = null);
 
+/// <summary>What deleting a file or folder would take with it.</summary>
+/// <param name="Problem">Why it can't be deleted, or null when it can.</param>
+/// <param name="IsFolder">True for a folder.</param>
+/// <param name="Files">For a folder: how many files it holds, however deep, not counting notes' pictures.</param>
+/// <param name="Folders">For a folder: how many folders are inside it.</param>
+/// <param name="AssetsFolder">For a note: the name of its pictures folder, which goes with it. Null when it has none.</param>
+/// <param name="Pictures">How many files are in the pictures folders that go.</param>
+/// <param name="ToRecycleBin">True when it can be got back from the Recycle Bin.</param>
+public record DeletePreview(string? Problem, bool IsFolder = false, int Files = 0, int Folders = 0, string? AssetsFolder = null, int Pictures = 0, bool ToRecycleBin = false);
+
 /// <summary>What is directly inside a folder of a project, or why it couldn't be read.</summary>
 public record FolderListing(IReadOnlyList<ProjectEntry> Entries, string? Error = null);

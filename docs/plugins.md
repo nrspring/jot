@@ -837,7 +837,7 @@ that project.
 - Plugins adding menus, buttons or panels (a file type plugin adds entries to the new-file menu, and a viewer plugin fills the web view, and nothing else)
 - Event arguments that carry file content
 - Reacting to changes made outside Jot (a file watcher)
-- Delete hooks. Jot has no delete today; the hooks can be added later without breaking existing plugin DLLs
+- Delete hooks. Deleting a file or folder raises only `NoteClosed`, for one that was open; the hooks can be added later without breaking existing plugin DLLs
 - Per-plugin enable/disable, or fail-closed behaviour for a plugin that wants it
 - Any sandbox. Plugins are fully trusted code
 - Loading plugins found after startup, such as a new project's, or the new notes folder's after it is changed
