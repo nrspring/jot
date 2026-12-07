@@ -72,6 +72,9 @@ public partial class ProjectView : ICellInserts
         if (_viewModel is not { IsMarkdownDocument: true })
             return;
 
+        // For when copied cells shouldn't become a table.
+        menu.Items.Add(InsertItem("Paste as plain text", EditorBox.Paste, new KeyGesture(Key.V, KeyModifiers.Control | KeyModifiers.Shift)));
+
         menu.Items.Add(new Separator());
         foreach (var item in InsertItems())
             menu.Items.Add(item);

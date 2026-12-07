@@ -614,6 +614,13 @@ public partial class ProjectView : UserControl
             return;
         }
 
+        if (e.Key == Key.V && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            EditorBox.Paste();
+            return;
+        }
+
         var isPaste = (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)
                       || (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift);
         if (!isPaste)
@@ -625,8 +632,9 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>
-    /// Pastes text as usual. A picture with no text goes into the project as a file, and a link to it goes into the note.
-    /// Text wins when there is both: copying from a web page or spreadsheet brings text and a picture of it together.
+    /// Pastes text as usual, except that cells copied from a spreadsheet become a table. A picture with no text goes into
+    /// the project as a file, and a link to it goes into the note. Text wins when there is both: copying from a web page or
+    /// spreadsheet brings text and a picture of it together.
     /// </summary>
     private async Task PasteAsync()
     {
@@ -634,13 +642,23 @@ public partial class ProjectView : UserControl
         if (clipboard is null || _viewModel is null)
             return;
 
-        if (_viewModel.IsMarkdownDocument && string.IsNullOrEmpty(await clipboard.TryGetTextAsync()))
+        if (_viewModel.IsMarkdownDocument)
         {
-            var pictures = await ClipboardPictures();
-            if (pictures.Count > 0)
+            var text = await clipboard.TryGetTextAsync();
+            if (string.IsNullOrEmpty(text))
             {
-                InsertPictureText(pictures);
-                return;
+                var pictures = await ClipboardPictures();
+                if (pictures.Count > 0)
+                {
+                    InsertPictureText(pictures);
+                    return;
+                }
+            }
+            else
+            {
+                var formats = await clipboard.GetDataFormatsAsync();
+                if (PasteCells(text, formats.Any(x => CopiedCells.IsSpreadsheetFormat(x.Identifier))))
+                    return;
             }
         }
 

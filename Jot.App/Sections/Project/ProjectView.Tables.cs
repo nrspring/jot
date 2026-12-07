@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ColorTextBlock.Avalonia;
 using AvaloniaEdit.Document;
+using Jot.Services.Export;
 using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
@@ -285,13 +286,36 @@ public partial class ProjectView
         if (_viewModel is not { IsMarkdownDocument: true })
             return;
 
+        var headings = Enumerable.Range(1, columns).Select(i => $"Column {i}").ToArray();
+        var widths = headings.Select(h => h.Length).ToArray();
+        var lines = new List<string>
+        {
+            "| " + string.Join(" | ", headings) + " |",
+            "| " + string.Join(" | ", widths.Select(w => new string('-', w))) + " |"
+        };
+
+        for (var i = 1; i < rows; i++)
+            lines.Add("| " + string.Join(" | ", widths.Select(w => new string(' ', w))) + " |");
+
+        // A new table opens straight in the grid, with the first heading selected to be typed over.
+        EditorBox.CaretOffset = PlaceTable(lines) + 2;
+        EditorBox.TextArea.Caret.BringCaretToView();
+        if (TableAtCaret() is { } table)
+            OpenTableEditor(table);
+    }
+
+    /// <summary>
+    /// Puts a table's lines into the note by the cursor, with the blank line a table needs before and after it: on an empty
+    /// line it goes there, otherwise after the line the cursor is on. Gives where the table starts.
+    /// </summary>
+    private int PlaceTable(IReadOnlyList<string> lines)
+    {
         var document = EditorBox.Document;
         var newline = Newline();
         var line = document.GetLineByOffset(EditorBox.CaretOffset);
 
         bool IsBlank(DocumentLine l) => string.IsNullOrWhiteSpace(document.GetText(l.Offset, l.Length));
 
-        // A table needs a blank line before it and after it. On an empty line it goes there; otherwise after the line the caret is on.
         int offset, replace;
         string before;
         if (IsBlank(line))
@@ -308,25 +332,73 @@ public partial class ProjectView
         }
 
         var after = line.NextLine is { } next && !IsBlank(next) ? newline : string.Empty;
-
-        var headings = Enumerable.Range(1, columns).Select(i => $"Column {i}").ToArray();
-        var widths = headings.Select(h => h.Length).ToArray();
-        var lines = new List<string>
-        {
-            "| " + string.Join(" | ", headings) + " |",
-            "| " + string.Join(" | ", widths.Select(w => new string('-', w))) + " |"
-        };
-
-        for (var i = 1; i < rows; i++)
-            lines.Add("| " + string.Join(" | ", widths.Select(w => new string(' ', w))) + " |");
-
         document.Replace(offset, replace, before + string.Join(newline, lines) + after);
+        return offset + before.Length;
+    }
 
-        // A new table opens straight in the grid, with the first heading selected to be typed over.
-        EditorBox.CaretOffset = offset + before.Length + 2;
+    /// <summary>
+    /// Pastes cells copied from a spreadsheet: into the cells of the table the cursor is in, from that cell on, or as a new
+    /// table, the first row being its headings. A single cell is just its text. One step to undo. False when the text isn't
+    /// cells, or the cursor is in code, and so it should be pasted as it is.
+    /// </summary>
+    private bool PasteCells(string text, bool fromSpreadsheet)
+    {
+        if (CopiedCells.Read(text, fromSpreadsheet) is not { } cells)
+            return false;
+
+        var document = EditorBox.Document;
+        var lines = document.Lines.Select(x => document.GetText(x.Offset, x.Length)).ToList();
+        // Whether what follows this line is code: so on the line that opens a block, but not on the one that closes it.
+        if (MarkdownSelection.FenceAt(lines, document.GetLineByOffset(EditorBox.SelectionStart).LineNumber) is not null)
+            return false;
+
+        if (cells is [[var only]])
+        {
+            InsertText(only);
+            return true;
+        }
+
+        using (document.RunUpdate())
+        {
+            if (TableAtCaret() is { } found)
+            {
+                PasteIntoTable(found, cells);
+            }
+            else
+            {
+                if (EditorBox.SelectionLength > 0)
+                    EditorBox.TextArea.Selection.ReplaceSelectionWithText(string.Empty);
+
+                var table = MarkdownTable.FromCells(cells).Write();
+                var start = PlaceTable(table);
+                EditorBox.Select(start + string.Join(Newline(), table).Length, 0);
+            }
+        }
+
+        EditorBox.TextArea.Focus();
         EditorBox.TextArea.Caret.BringCaretToView();
-        if (TableAtCaret() is { } table)
-            OpenTableEditor(table);
+        UpdateTableButton();
+        return true;
+    }
+
+    private void PasteIntoTable(TableInNote found, List<List<string>> cells)
+    {
+        var document = EditorBox.Document;
+        var caret = document.GetLocation(EditorBox.SelectionStart);
+
+        // The row of dashes counts as the first row under the headings.
+        var line = caret.Line - 1 - found.FirstLine;
+        var row = line == 0 ? 0 : Math.Max(line - 1, 1);
+        var column = TableCells(document, document.GetLineByNumber(caret.Line))?.FindLastIndex(c => c.Start <= caret.Column - 1) ?? 0;
+        found.Table.Paste(row, Math.Max(column, 0), cells);
+
+        var first = document.GetLineByNumber(found.FirstLine + 1);
+        var last = document.GetLineByNumber(found.FirstLine + found.LineCount);
+        var written = string.Join(Newline(), found.Table.Write());
+        var offset = first.Offset;
+        EditorBox.Select(offset, 0);
+        document.Replace(offset, last.EndOffset - offset, written);
+        EditorBox.Select(offset + written.Length, 0);
     }
 
     /// <summary>

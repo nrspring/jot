@@ -61,10 +61,10 @@ public static class MarkdownSelection
     }
 
     /// <summary>The opening line of the block of code that line <paramref name="number"/> is inside, or null.</summary>
-    private static string? FenceAt(string[] lines, int number)
+    public static string? FenceAt(IReadOnlyList<string> lines, int number)
     {
         string? open = null;
-        for (var i = 0; i < number && i < lines.Length; i++)
+        for (var i = 0; i < number && i < lines.Count; i++)
         {
             var trimmed = lines[i].TrimStart();
             if (open is null && (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal)))

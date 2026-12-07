@@ -68,6 +68,26 @@ public sealed partial class MarkdownTable
             across.Select(c => _alignments[c]).ToList());
     }
 
+    /// <summary>
+    /// A table of these cells, the first row being the headings. A column with nothing but numbers under its heading is
+    /// lined up on the right, as a spreadsheet shows them.
+    /// </summary>
+    public static MarkdownTable FromCells(IReadOnlyList<IReadOnlyList<string>> cells)
+    {
+        var columns = Math.Max(1, cells.Max(x => x.Count));
+        var rows = cells
+            .Select(row => Enumerable.Range(0, columns).Select(i => i < row.Count ? row[i].ReplaceLineEndings("\n").Trim() : string.Empty).ToList())
+            .ToList();
+
+        var alignments = Enumerable.Range(0, columns).Select(column =>
+        {
+            var filled = rows.Skip(1).Select(x => x[column]).Where(x => x.Length > 0).ToList();
+            return filled.Count > 0 && filled.All(x => TryNumber(x, out _)) ? ColumnAlignment.Right : ColumnAlignment.None;
+        }).ToList();
+
+        return new MarkdownTable(string.Empty, rows, alignments);
+    }
+
     // ----- Rows and columns. The heading row stays where it is: only the rows under it are added, moved and taken away. -----
 
     /// <summary>Puts an empty row at <paramref name="index"/>, which is 1 or more.</summary>

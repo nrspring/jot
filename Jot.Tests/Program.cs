@@ -405,5 +405,26 @@ Equal("headings alone are still a table", "| a | b |\n|---|---|", Chosen(source,
 Equal("code stays code", "```\ncode two\n```", Chosen(source, "code two", "two"));
 Equal("windows line ends", "| a |\n|---|\n| 2 |", Chosen("| a |\r\n|---|\r\n| 1 |\r\n| 2 |", "2", "2"));
 
+// ----- Pasting cells into a note. -----
+
+static string Pasted(string text, bool fromSpreadsheet) =>
+    CopiedCells.Read(text, fromSpreadsheet) is { } rows ? string.Join(';', rows.Select(r => string.Join(',', r))) : "(text)";
+
+Equal("a spreadsheet's block", "Name,Qty;Nut,2", Pasted("Name\tQty\r\nNut\t2\r\n", true));
+Equal("a spreadsheet's one column", "Name;Nut", Pasted("Name\r\nNut\r\n", true));
+Equal("a spreadsheet's one cell", "Nut", Pasted("Nut\r\n", true));
+Equal("empty ends left off", "a,b;,c", Pasted("a\tb\t\r\n\tc\t\r\n\t\t\r\n", true));
+Equal("an even block from elsewhere", "a,b;c,d", Pasted("a\tb\nc\td", false));
+Equal("one line from elsewhere", "(text)", Pasted("a\tb\n", false));
+Equal("uneven lines from elsewhere", "(text)", Pasted("a\tb\nc\td\te\n", false));
+Equal("indented code", "(text)", Pasted("\tif (x)\n\treturn;\n", false));
+Equal("prose", "(text)", Pasted("one\ntwo\n", false));
+Equal("Excel's formats", true, CopiedCells.IsSpreadsheetFormat("XML Spreadsheet"));
+Equal("other formats", false, CopiedCells.IsSpreadsheetFormat("HTML Format"));
+
+var made = MarkdownTable.FromCells(CopiedCells.Read("Item\tCost\tNote\r\nNut\t$1,200.50\t\"two\nlines\"\r\nBolt\t\ta|b\r\n", true)!);
+Equal("the table written", "| Item | Cost      | Note         |;| ---- | --------: | ------------ |;| Nut  | $1,200.50 | two<br>lines |;| Bolt |           | a\\|b         |",
+    string.Join(';', made.Write()));
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

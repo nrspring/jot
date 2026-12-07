@@ -133,6 +133,11 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 
   Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
   inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
+- **Pasting from a spreadsheet.** Copy cells in Excel (or another spreadsheet) and paste them into a note: they become
+  a table, with the first row as its headings and columns of numbers lined up on the right. With the cursor already in
+  a table they fill its cells from there instead, and a single cell pastes as plain words. Use `Ctrl+Shift+V`, or
+  **Paste as plain text** on the right-click menu, to paste the text as it was copied. Only the cells' text comes
+  across, not their colours or fonts.
 - **Links.** **Link** (`Ctrl+K`) asks where to: type a web address, or pick a note or file in the project. Any text
   you had selected becomes the link's words.
 - **Links between notes.** You can also type them: type `[[` and Jot offers the project's notes.
