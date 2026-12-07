@@ -35,7 +35,7 @@ internal static partial class NoteTitles
     public static string RenameLinks(string text, string oldTitle, string newTitle, out int changed)
     {
         var count = 0;
-        var link = new Regex(@"(\[\[(?:[^\]|#\r\n]*/)?)" + Regex.Escape(oldTitle) + @"(?=[#|\]])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var link = new Regex(@"(\[\[(?:[^\]|#\r\n]*/)?)" + Regex.Escape(oldTitle) + @"(?=\\?\||[#\]])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         var lines = text.Split('\n');
         var inFence = false;

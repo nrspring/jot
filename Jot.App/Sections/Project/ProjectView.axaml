@@ -202,13 +202,13 @@
 							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
 										IsVisible="{Binding CanEdit}">
 								<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding SaveStatus}" />
-								<!-- Its pop-up, a grid to pick a size from, is built in the code behind. -->
+								<!-- In a table it opens the grid editor; elsewhere its pop-up, a grid to pick a size from, offers a new one. Both are in the code behind. -->
 								<Button x:Name="TableButton" Classes="subtle compact"
 										IsVisible="{Binding CanInsertTable}"
-										ToolTip.Tip="Insert a table. Tab then moves between its cells.">
+										ToolTip.Tip="Insert a table">
 									<StackPanel Orientation="Horizontal" Spacing="8">
 										<PathIcon Data="{x:Static styles:JotIcons.Table}" />
-										<TextBlock Text="Table" />
+										<TextBlock x:Name="TableButtonText" Text="Table" />
 									</StackPanel>
 								</Button>
 								<Button Classes="subtle compact"
@@ -484,6 +484,9 @@
 			</StackPanel>
 		</Border>
 	</Border>
+		<!-- A table of the note as a grid, over everything while it is open. -->
+		<project:TableEditorView x:Name="TableEditor" ZIndex="6" IsVisible="False" />
+
 		<!-- A toast: something that went wrong in passing, over the bottom corner for a few seconds. -->
 		<Border x:Name="Toast" Classes.beside-page="{Binding IsHtmlVisible}"
 				IsVisible="{Binding ToastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

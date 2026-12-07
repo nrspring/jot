@@ -4,12 +4,14 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AvaloniaEdit.Document;
+using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
 
 /// <summary>
-/// Tables in a note being edited: a button that offers a grid to pick a size from and writes out the Markdown for it, and
-/// Tab / Shift+Tab to move between the cells of a table (Tab in the last cell adds a row), so it isn't typed out by hand.
+/// Tables in a note being edited, so they aren't typed out by hand: a button that offers a grid to pick a size from for a new
+/// table, or opens the table the cursor is in as a grid of boxes (<see cref="TableEditorView"/>), and Tab / Shift+Tab to move
+/// between the cells of a table in the text (Tab in the last cell adds a row).
 /// </summary>
 public partial class ProjectView
 {
@@ -74,7 +76,121 @@ public partial class ProjectView
             Content = new StackPanel { Children = { _pickerLabel, grid } }
         };
 
-        TableButton.Flyout = _tableFlyout;
+        TableButton.Click += (_, _) => OnTableButton();
+        EditorBox.TextArea.Caret.PositionChanged += (_, _) => UpdateTableButton();
+        TableEditor.Changed += table => WriteTable(string.Join(Newline(), table.Write()));
+        TableEditor.Closed += OnTableEditorClosed;
+    }
+
+    // ----- The grid editor, and where in the note the table it is changing is. -----
+
+    private int _tableAt;
+    private string _tableAsFound = string.Empty;
+    private string _tableAsInNote = string.Empty;
+    private string _tableUnchanged = string.Empty;
+    private bool _tableWritten;
+
+    private string Newline() => EditorBox.Document is { LineCount: > 1 } document && document.GetLineByNumber(1).DelimiterLength == 2 ? "\r\n" : "\n";
+
+    /// <summary>The table the cursor is in, or null.</summary>
+    private TableInNote? TableAtCaret()
+    {
+        if (_viewModel is not { IsMarkdownDocument: true })
+            return null;
+
+        var document = EditorBox.Document;
+        var line = document.GetLineByOffset(EditorBox.CaretOffset);
+
+        // Most lines have no bar, and then there is no need to look through the note.
+        if (!document.GetText(line.Offset, line.Length).Contains('|'))
+            return null;
+
+        var lines = document.Lines.Select(x => document.GetText(x.Offset, x.Length)).ToList();
+        return MarkdownTable.Find(lines, line.LineNumber - 1);
+    }
+
+    private void UpdateTableButton()
+    {
+        var inTable = TableAtCaret() is not null;
+        TableButtonText.Text = inTable ? "Edit table" : "Table";
+        ToolTip.SetTip(TableButton, inTable ? "Edit this table as a grid" : "Insert a table");
+    }
+
+    private void OnTableButton()
+    {
+        if (TableAtCaret() is { } table)
+            OpenTableEditor(table);
+        else
+            _tableFlyout?.ShowAt(TableButton);
+    }
+
+    private void OpenTableEditor(TableInNote found)
+    {
+        var document = EditorBox.Document;
+        var caret = document.GetLocation(EditorBox.CaretOffset);
+        var first = document.GetLineByNumber(found.FirstLine + 1);
+        var last = document.GetLineByNumber(found.FirstLine + found.LineCount);
+
+        _tableAt = first.Offset;
+        _tableAsFound = _tableAsInNote = document.GetText(first.Offset, last.EndOffset - first.Offset);
+        _tableUnchanged = string.Join(Newline(), found.Table.Write());
+        _tableWritten = false;
+
+        // The cell the cursor was in is the one it starts in. The row of dashes counts as the headings.
+        var line = caret.Line - 1 - found.FirstLine;
+        var cells = TableCells(document, document.GetLineByNumber(caret.Line));
+        var column = cells?.FindLastIndex(c => c.Start <= caret.Column - 1) ?? 0;
+        TableEditor.Open(found.Table, Math.Max(line - 1, 0), Math.Max(column, 0));
+    }
+
+    /// <summary>
+    /// Puts the table as it now is in place of the one in the note. Done at every change, so it is saved like anything typed, and
+    /// all of it is one step to the editor's own undo.
+    /// </summary>
+    private void WriteTable(string text)
+    {
+        // Back to how it was opened: the note's own text, however it was spaced.
+        if (text == _tableUnchanged)
+            text = _tableAsFound;
+
+        if (text == _tableAsInNote)
+            return;
+
+        var document = EditorBox.Document;
+        if (_tableAt + _tableAsInNote.Length > document.TextLength || document.GetText(_tableAt, _tableAsInNote.Length) != _tableAsInNote)
+        {
+            TableEditor.Dismiss();
+            _viewModel?.ShowToast("The note changed under the table, so the grid has closed. The note is as it now is.");
+            return;
+        }
+
+        if (_tableWritten)
+            document.UndoStack.StartContinuedUndoGroup();
+        else
+            document.UndoStack.StartUndoGroup();
+
+        try
+        {
+            document.Replace(_tableAt, _tableAsInNote.Length, text);
+        }
+        finally
+        {
+            document.UndoStack.EndUndoGroup();
+        }
+
+        _tableAsInNote = text;
+        _tableWritten = true;
+    }
+
+    private void OnTableEditorClosed(bool keep)
+    {
+        if (!keep)
+            WriteTable(_tableAsFound);
+
+        EditorBox.TextArea.Focus();
+        EditorBox.CaretOffset = Math.Min(_tableAt, EditorBox.Document.TextLength);
+        EditorBox.TextArea.Caret.BringCaretToView();
+        UpdateTableButton();
     }
 
     /// <summary>Lights the cells from the top-left to (<paramref name="row"/>, <paramref name="column"/>) and says what size that is.</summary>
@@ -98,7 +214,7 @@ public partial class ProjectView
             return;
 
         var document = EditorBox.Document;
-        var newline = document.LineCount > 1 && document.GetLineByNumber(1).DelimiterLength == 2 ? "\r\n" : "\n";
+        var newline = Newline();
         var line = document.GetLineByOffset(EditorBox.CaretOffset);
 
         bool IsBlank(DocumentLine l) => string.IsNullOrWhiteSpace(document.GetText(l.Offset, l.Length));
@@ -134,10 +250,11 @@ public partial class ProjectView
 
         document.Replace(offset, replace, before + string.Join(newline, lines) + after);
 
-        // The first heading is selected, ready to be typed over.
-        EditorBox.TextArea.Focus();
-        EditorBox.Select(offset + before.Length + 2, headings[0].Length);
+        // A new table opens straight in the grid, with the first heading selected to be typed over.
+        EditorBox.CaretOffset = offset + before.Length + 2;
         EditorBox.TextArea.Caret.BringCaretToView();
+        if (TableAtCaret() is { } table)
+            OpenTableEditor(table);
     }
 
     /// <summary>

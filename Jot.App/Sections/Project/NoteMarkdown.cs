@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Jot.Services.Notes;
 using Jot.Services.Projects.Models;
 
 namespace Jot.App.Sections.Project;
@@ -45,7 +46,7 @@ public static partial class NoteMarkdown
     private static partial Regex AngleAddress();
 
     // A web address typed as plain text: "https://example.com/a?b=1" or "www.example.com".
-    [GeneratedRegex(@"(?<![\w/@.=""'<])(?:https?://|www\.)[^\s<>]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<![\w/@.=""'<])(?:https?://|www\.)[^\s<>\uE000]+", RegexOptions.IgnoreCase)]
     private static partial Regex BareAddress();
 
     /// <summary>
@@ -71,6 +72,16 @@ public static partial class NoteMarkdown
     // "2. item" and later: a list carrying on, which anything put before it would start again from 1.
     [GeneratedRegex(@"^(?!1\.)\d+\.\s")]
     private static partial Regex LaterNumber();
+
+    /// <summary>
+    /// Stands for a bar that is part of a table cell, "\|" in the file: the renderer divides a row at every bar, escaped or not,
+    /// so the bar is hidden from it and put back as the cell is drawn.
+    /// </summary>
+    public const string CellBar = "\uE000";
+
+    // A bar with an odd number of backslashes before it; the last of them is what escapes it.
+    [GeneratedRegex(@"(?<!\\)((?:\\\\)*)\\\|")]
+    private static partial Regex EscapedBar();
 
     /// <summary>How many notes deep an embed is followed: a note shown in a note shown in a note.</summary>
     private const int MaxEmbedDepth = 3;
@@ -134,6 +145,7 @@ public static partial class NoteMarkdown
         var elsewhere = !SamePlace(sourceFolder, context.HostFolder);
         var blanks = 0;
         var started = false;
+        var rows = MarkdownTable.FindAll(lines).SelectMany(x => Enumerable.Range(x.FirstLine, x.LineCount)).ToHashSet();
         for (var number = 0; number < lines.Length; number++)
         {
             var line = lines[number];
@@ -194,6 +206,10 @@ public static partial class NoteMarkdown
 
             if (context.Links is not null && line.Contains("[[", StringComparison.Ordinal))
                 line = OutsideCode(line, part => WikiLink().Replace(part, m => Wiki(m, sourceFolder, context)));
+
+            // After the links, which have a bar of their own in "[[Note\|text]]".
+            if (rows.Contains(number))
+                line = EscapedBar().Replace(line, "$1" + CellBar);
 
             // The box is a link, so it can be clicked. Not in an embedded note (depth above 0): its lines are another file's.
             line = TaskItem().Replace(line, m =>
@@ -381,7 +397,8 @@ public static partial class NoteMarkdown
         if (bar >= 0)
         {
             label = inner[(bar + 1)..].Trim();
-            inner = inner[..bar];
+            // In a table the bar is written escaped.
+            inner = inner[..bar].TrimEnd('\\');
             if (label.Length == 0)
                 label = null;
         }

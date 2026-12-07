@@ -114,7 +114,16 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   way to get two lines in a table cell. Both are shown as typed inside code.
 - **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
   Many other Markdown tools show any number of blank lines as one gap.
-- **Tables.** **Table** inserts one, and `Tab` moves between its cells. Tables are ordinary Markdown pipe tables.
+- **Tables.** While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and
+  opens it as a grid:
+  - `Tab`, `Enter` and the arrow keys move between cells, and `Shift+Enter` starts a new line in a cell.
+  - The letter over a column and the number beside a row open menus to insert, move, duplicate and delete. A column's
+    menu also aligns and sorts it.
+  - Cells copied from a spreadsheet can be pasted in, and the table grows to fit them.
+  - **Done** keeps the changes and **Cancel** puts the table back as it was.
+
+  Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
+  inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
 - **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
   with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading
   (`[[Kitchen plan#Open questions]]`) or your own wording (`[[Kitchen plan|the plan]]`). If two notes have the same
@@ -654,6 +663,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
+| `Jot.Tests` | Checks for reading and writing tables. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

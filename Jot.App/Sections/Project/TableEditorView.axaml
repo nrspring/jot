@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:styles="using:Jot.App.Support.Styles"
+             x:Class="Jot.App.Sections.Project.TableEditorView">
+	<!-- A table of a note as a grid of boxes. The cells themselves are built in the code behind. -->
+
+	<UserControl.Resources>
+		<!-- A thicker border on the focused box would move its text, and the row with it. -->
+		<Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+	</UserControl.Resources>
+
+	<UserControl.Styles>
+		<Style Selector="TextBox.cell">
+			<Setter Property="CornerRadius" Value="0" />
+			<Setter Property="Padding" Value="8,5" />
+			<Setter Property="MinHeight" Value="30" />
+			<Setter Property="MinWidth" Value="110" />
+			<Setter Property="MaxWidth" Value="320" />
+			<Setter Property="Margin" Value="0,0,-1,-1" />
+			<Setter Property="FontSize" Value="13" />
+			<Setter Property="TextWrapping" Value="Wrap" />
+			<Setter Property="VerticalContentAlignment" Value="Top" />
+		</Style>
+		<Style Selector="TextBox.cell:focus">
+			<Setter Property="ZIndex" Value="1" />
+		</Style>
+		<Style Selector="TextBox.cell.heading">
+			<Setter Property="FontWeight" Value="SemiBold" />
+		</Style>
+		<Style Selector="TextBox.cell.heading /template/ Border#PART_BorderElement">
+			<Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
+		</Style>
+		<!-- The letters over the columns and the numbers beside the rows, which open their menus. -->
+		<Style Selector="Button.ghost.edge">
+			<Setter Property="Padding" Value="8,3" />
+			<Setter Property="FontSize" Value="11" />
+			<Setter Property="CornerRadius" Value="4" />
+			<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="VerticalAlignment" Value="Stretch" />
+		</Style>
+		<Style Selector="Button.ghost.edge:pointerover">
+			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Border Background="#D90E0F11" Padding="16">
+		<Border Classes="Card" Padding="12" CornerRadius="12" BoxShadow="0 24 64 0 #A6000000">
+			<Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+					<WrapPanel ItemSpacing="6" LineSpacing="6">
+						<Button x:Name="AddRowButton" Classes="subtle compact" ToolTip.Tip="Add a row below this one">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<PathIcon Data="{x:Static styles:JotIcons.Plus}" />
+								<TextBlock Text="Row" />
+							</StackPanel>
+						</Button>
+						<Button x:Name="AddColumnButton" Classes="subtle compact" ToolTip.Tip="Add a column to the right of this one">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<PathIcon Data="{x:Static styles:JotIcons.Plus}" />
+								<TextBlock Text="Column" />
+							</StackPanel>
+						</Button>
+						<Button x:Name="AlignButton" Classes="subtle compact" Content="Align ▾" ToolTip.Tip="Line up this column" />
+						<Button x:Name="UndoButton" Classes="ghost compact" Content="Undo" ToolTip.Tip="Undo (Ctrl+Z)" />
+						<Button x:Name="RedoButton" Classes="ghost compact" Content="Redo" ToolTip.Tip="Redo (Ctrl+Y)" />
+					</WrapPanel>
+					<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+						<Button x:Name="CancelButton" Classes="ghost compact" Content="Cancel" ToolTip.Tip="Leave the table as it was (Esc)" />
+						<Button x:Name="DoneButton" Classes="accent compact" Content="Done" ToolTip.Tip="Keep the changes (Ctrl+Enter)" />
+					</StackPanel>
+				</Grid>
+
+				<ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+					<Grid x:Name="Cells" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,12,12" />
+				</ScrollViewer>
+
+				<TextBlock Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
+						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted." />
+			</Grid>
+		</Border>
+	</Border>
+</UserControl>

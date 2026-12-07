@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using ColorTextBlock.Avalonia;
 using Markdown.Avalonia;
 using Markdown.Avalonia.Parsers;
@@ -18,6 +19,30 @@ public sealed partial class NoteInlines : IMdAvPlugin
     {
         info.Register(new Highlight());
         info.Register(new LineBreak());
+    }
+
+    /// <summary>
+    /// Draws the bars that were hidden in a table's cells (see <see cref="NoteMarkdown.CellBar"/>). It is done to the text once
+    /// it is drawn, not by a parser, which would cut "**bold**" or code with a bar in it into pieces.
+    /// </summary>
+    public static void ShowCellBars(CTextBlock block) => ShowCellBars(block.Content);
+
+    private static void ShowCellBars(IEnumerable<CInline> inlines)
+    {
+        foreach (var inline in inlines)
+        {
+            if (inline is CSpan span)
+            {
+                ShowCellBars(span.Content);
+            }
+            else if (inline is CRun run && run.Text?.Contains(NoteMarkdown.CellBar, StringComparison.Ordinal) == true)
+            {
+                run.Text = run.Text.Replace(NoteMarkdown.CellBar, "|");
+
+                // New text alone isn't measured or drawn again, but a new size is. Taking the size straight back leaves it as it was.
+                run.SetValue(CInline.FontSizeProperty, run.FontSize + 1, BindingPriority.Animation)?.Dispose();
+            }
+        }
     }
 
     // Nothing but the "=" pairs is taken: "a == b" has spaces inside them, and the "==" ending a web address's code follows a letter.

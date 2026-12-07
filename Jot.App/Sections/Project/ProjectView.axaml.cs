@@ -32,7 +32,11 @@ public partial class ProjectView : UserControl
     private bool _syncing;
 
     // The viewer redraws a note for more than a change of its text, so each piece is also styled as it appears.
-    static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) => StyleTaskBox(block));
+    static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) =>
+    {
+        NoteInlines.ShowCellBars(block);
+        StyleTaskBox(block);
+    });
 
     public ProjectView()
     {
@@ -501,6 +505,7 @@ public partial class ProjectView : UserControl
                 engine.HyperlinkCommand = _viewModel.OpenLinkCommand;
         }
 
+        TableEditor.Dismiss();
         PushDocumentText();
         FocusOpenDialog();
     }
@@ -511,6 +516,9 @@ public partial class ProjectView : UserControl
         var text = _viewModel?.DocumentText ?? string.Empty;
         if (EditorBox.Text == text)
             return;
+
+        // The note was changed from outside the editor, so a table open in the grid is no longer there to change.
+        TableEditor.Dismiss();
 
         _syncing = true;
         EditorBox.Text = text;
@@ -664,6 +672,10 @@ public partial class ProjectView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // The grid goes with the note it was opened on, and with editing it.
+        if (e.PropertyName == nameof(ProjectViewModel.DocumentPath) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
+            TableEditor.Dismiss();
+
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)
             or nameof(ProjectViewModel.ReviewFolderName))
             FocusOpenDialog();

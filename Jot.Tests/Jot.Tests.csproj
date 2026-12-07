@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Checks with no test framework, so there is nothing to download. Run them with dotnet run, giving this folder as the project. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<IsPublishable>false</IsPublishable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Jot.Services\Jot.Services.csproj" />
+	</ItemGroup>
+
+</Project>
