@@ -74,6 +74,7 @@ public partial class ProjectView : UserControl
         DownloadButton.Click += OnDownloadClick;
         SetUpHtmlView();
         SetUpTablePicker();
+        SetUpInserts();
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -397,7 +398,7 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>The files being dragged in from outside Jot (from Explorer, say), as paths on this computer.</summary>
-    private static List<string> DraggedFilePaths(DragEventArgs e) =>
+    internal static List<string> DraggedFilePaths(DragEventArgs e) =>
         (e.DataTransfer.TryGetFiles() ?? [])
             .Select(x => x.TryGetLocalPath())
             .OfType<string>()
@@ -505,7 +506,7 @@ public partial class ProjectView : UserControl
                 engine.HyperlinkCommand = _viewModel.OpenLinkCommand;
         }
 
-        TableEditor.Dismiss();
+        CloseOverlays();
         PushDocumentText();
         FocusOpenDialog();
     }
@@ -518,7 +519,7 @@ public partial class ProjectView : UserControl
             return;
 
         // The note was changed from outside the editor, so a table open in the grid is no longer there to change.
-        TableEditor.Dismiss();
+        CloseOverlays();
 
         _syncing = true;
         EditorBox.Text = text;
@@ -584,11 +585,20 @@ public partial class ProjectView : UserControl
         if (OnTableKey(e))
             return;
 
+        // Only a note has pictures and links. Anything else pastes as it always did.
+        if (_viewModel is not { IsMarkdownDocument: true })
+            return;
+
+        if (e.Key == Key.K && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            _ = InsertLinkAsync();
+            return;
+        }
+
         var isPaste = (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control)
                       || (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift);
-
-        // Only a note has pictures. Anything else pastes as it always did.
-        if (!isPaste || _viewModel is not { IsMarkdownDocument: true })
+        if (!isPaste)
             return;
 
         // The clipboard can only be read asynchronously, so take the key now and finish the paste once it is known.
@@ -606,24 +616,17 @@ public partial class ProjectView : UserControl
         if (clipboard is null || _viewModel is null)
             return;
 
-        if (!string.IsNullOrEmpty(await clipboard.TryGetTextAsync()))
+        if (_viewModel.IsMarkdownDocument && string.IsNullOrEmpty(await clipboard.TryGetTextAsync()))
         {
-            EditorBox.Paste();
-            return;
+            var pictures = await ClipboardPictures();
+            if (pictures.Count > 0)
+            {
+                InsertPictureText(pictures);
+                return;
+            }
         }
 
-        using var bitmap = await clipboard.TryGetBitmapAsync();
-        if (bitmap is null)
-        {
-            EditorBox.Paste();
-            return;
-        }
-
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-
-        if (_viewModel.AddPastedImage(stream.ToArray()) is { } markdown)
-            EditorBox.TextArea.Selection.ReplaceSelectionWithText(markdown);
+        EditorBox.Paste();
     }
 
     private void EnsureEditorReady()
@@ -670,11 +673,18 @@ public partial class ProjectView : UserControl
 
     private void OnWindowActivated(object? sender, EventArgs e) => _viewModel?.ReloadIfChangedOnDisk();
 
+    /// <summary>Takes away the table grid and the link box, because what they were for has gone.</summary>
+    private void CloseOverlays()
+    {
+        LinkPicker.Dismiss();
+        TableEditor.Dismiss();
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // The grid goes with the note it was opened on, and with editing it.
         if (e.PropertyName == nameof(ProjectViewModel.DocumentPath) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
-            TableEditor.Dismiss();
+            CloseOverlays();
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)
             or nameof(ProjectViewModel.ReviewFolderName))

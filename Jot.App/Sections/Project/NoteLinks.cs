@@ -63,6 +63,13 @@ public sealed class NoteLinks(IProjectContentService content, string projectPath
         .OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase)
         .ToList();
 
+    /// <summary>Every file of the project, notes first, each kind by title.</summary>
+    public IReadOnlyList<Target> Files() => Items()
+        .Select(x => x.Target)
+        .OrderBy(x => x.Kind != FileKind.Note)
+        .ThenBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
     /// <summary>A note's text, or null when it can't be read.</summary>
     public string? Read(Target target) =>
         content.ReadFile(projectPath, target.RelativePath).Text;

@@ -73,14 +73,15 @@ public interface IProjectContentService
     FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc);
 
     /// <summary>
-    /// Saves a picture pasted into a note, as a PNG in a folder named for the note, next to it: "plan.md" keeps its
-    /// pictures in "plan.assets". The folder is the note's own, so listings and the review of folders made outside Jot
-    /// leave it out. The picture is named for the time it was pasted.
+    /// Saves a picture put into a note (pasted, dragged in or chosen) in a folder named for the note, next to it: "plan.md"
+    /// keeps its pictures in "plan.assets". The folder is the note's own, so listings and the review of folders made outside
+    /// Jot leave it out.
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
     /// <param name="documentRelativePath">The note the picture is for, relative to the project folder.</param>
-    /// <param name="png">The picture, as a PNG.</param>
-    ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png);
+    /// <param name="picture">The picture file's bytes: a PNG, JPG, GIF, WebP or BMP.</param>
+    /// <param name="name">The name of the file it came from, to name it after. Without one it is named for the time.</param>
+    ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] picture, string? name = null);
 
     /// <summary>
     /// Makes a Markdown note in a folder of the project. The file is named by normalizing <paramref name="title"/>

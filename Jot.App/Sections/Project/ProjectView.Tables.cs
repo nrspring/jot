@@ -80,6 +80,7 @@ public partial class ProjectView
         EditorBox.TextArea.Caret.PositionChanged += (_, _) => UpdateTableButton();
         TableEditor.Changed += table => WriteTable(string.Join(Newline(), table.Write()));
         TableEditor.Closed += OnTableEditorClosed;
+        TableEditor.Inserts = this;
     }
 
     // ----- The grid editor, and where in the note the table it is changing is. -----

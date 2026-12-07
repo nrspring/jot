@@ -114,23 +114,31 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   way to get two lines in a table cell. Both are shown as typed inside code.
 - **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
   Many other Markdown tools show any number of blank lines as one gap.
+- **Insert.** While editing, **Insert** (or right-click in the text) adds a picture, a link, a checklist box, a
+  highlight, today's date or a dividing line.
 - **Tables.** While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and
   opens it as a grid:
   - `Tab`, `Enter` and the arrow keys move between cells, and `Shift+Enter` starts a new line in a cell.
   - The letter over a column and the number beside a row open menus to insert, move, duplicate and delete. A column's
     menu also aligns and sorts it.
   - Cells copied from a spreadsheet can be pasted in, and the table grows to fit them.
+  - **Picture** and **Link** put one in the current cell. Pictures can also be pasted or dragged onto a cell, and are
+    shown small beside their text.
   - **Done** keeps the changes and **Cancel** puts the table back as it was.
 
   Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
   inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
-- **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
-  with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading
-  (`[[Kitchen plan#Open questions]]`) or your own wording (`[[Kitchen plan|the plan]]`). If two notes have the same
+- **Links.** **Link** (`Ctrl+K`) asks where to: type a web address, or pick a note or file in the project. Any text
+  you had selected becomes the link's words.
+- **Links between notes.** You can also type them: type `[[` and Jot offers the project's notes.
+  `[[Contractor contacts]]` links to the note with that title (or file name). `![[Contractor contacts]]` shows that
+  note inside this one. You can add a heading (`[[Kitchen plan#Open questions]]`) or your own wording (`[[Kitchen plan|the plan]]`). If two notes have the same
   title, the one nearest the current note wins, or start the link with folders (`[[quotes/Joinery quote]]`).
 - **Web addresses** in a note are clickable.
-- **Pictures.** Paste a picture (`Ctrl+V`) and Jot saves it beside the note, in a folder named after it
-  (`plan.md` keeps its pictures in `plan.assets`), and links it. Right-click a picture to copy it.
+- **Pictures.** Paste a picture (`Ctrl+V`), drag picture files onto the text, or choose them with **Insert**. Jot
+  copies each into a folder beside the note, named after it (`plan.md` keeps its pictures in `plan.assets`), and shows
+  it there. It takes PNG, JPG, GIF, WebP and BMP. A picture is shown no wider than the page or its table column.
+  Right-click a picture in the preview to copy it.
 - **Selecting text** in the preview works, and so does copying it.
 
 If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
@@ -663,7 +671,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for reading and writing tables. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links and saving pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

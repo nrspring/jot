@@ -66,11 +66,11 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         return result;
     }
 
-    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png)
+    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] picture, string? name = null)
     {
-        var result = Guard(projectPath, $"save a picture for {documentRelativePath}", () => inner.SaveImage(projectPath, documentRelativePath, png));
-        Report(projectPath, result.Succeeded, $"save a pasted picture for {documentRelativePath}",
-            $"Saved a pasted picture for {documentRelativePath} as {result.RelativeLink}", result.Reason);
+        var result = Guard(projectPath, $"save a picture for {documentRelativePath}", () => inner.SaveImage(projectPath, documentRelativePath, picture, name));
+        Report(projectPath, result.Succeeded, $"save a picture for {documentRelativePath}",
+            $"Saved a picture for {documentRelativePath} as {result.RelativeLink}", result.Reason);
         return result;
     }
 

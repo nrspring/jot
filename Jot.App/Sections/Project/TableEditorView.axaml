@@ -62,6 +62,8 @@
 							</StackPanel>
 						</Button>
 						<Button x:Name="AlignButton" Classes="subtle compact" Content="Align ▾" ToolTip.Tip="Line up this column" />
+						<Button x:Name="PictureButton" Classes="subtle compact" Focusable="False" Content="Picture" ToolTip.Tip="Put a picture from a file in this cell" />
+						<Button x:Name="LinkButton" Classes="subtle compact" Focusable="False" Content="Link" ToolTip.Tip="Put a link in this cell (Ctrl+K)" />
 						<Button x:Name="UndoButton" Classes="ghost compact" Content="Undo" ToolTip.Tip="Undo (Ctrl+Z)" />
 						<Button x:Name="RedoButton" Classes="ghost compact" Content="Redo" ToolTip.Tip="Redo (Ctrl+Y)" />
 					</WrapPanel>
@@ -76,7 +78,7 @@
 				</ScrollViewer>
 
 				<TextBlock Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
-						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted." />
+						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in." />
 			</Grid>
 		</Border>
 	</Border>

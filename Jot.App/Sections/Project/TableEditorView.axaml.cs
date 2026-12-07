@@ -4,12 +4,36 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
+
+/// <summary>The pictures and links the grid can't make by itself, because they depend on the note and its project.</summary>
+public interface ICellInserts
+{
+    /// <summary>Asks for picture files, saves them for the note and gives the Markdown for each.</summary>
+    Task<IReadOnlyList<string>> ChoosePictures();
+
+    /// <summary>The same for the pictures on the clipboard.</summary>
+    Task<IReadOnlyList<string>> ClipboardPictures();
+
+    /// <summary>Whether any of these files is a picture.</summary>
+    bool HasPictures(IReadOnlyList<string> paths);
+
+    /// <summary>The same for files dragged in.</summary>
+    IReadOnlyList<string> AddPictures(IReadOnlyList<string> paths);
+
+    /// <summary>Asks where a link should lead and gives its Markdown, or null.</summary>
+    Task<string?> ChooseLink(string words);
+
+    /// <summary>The files of the pictures some Markdown shows.</summary>
+    IReadOnlyList<string> PictureFiles(string markdown);
+}
 
 /// <summary>
 /// A table of a note as a grid of boxes, to change its cells, rows and columns without typing bars and dashes. It works on the
@@ -31,6 +55,9 @@ public partial class TableEditorView : UserControl
     private string _asOpened = string.Empty;
     private bool _confirmingCancel;
 
+    /// <summary>Small copies of the pictures in the cells, by file, kept while the grid is open.</summary>
+    private readonly Dictionary<string, Bitmap?> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
+
     public TableEditorView()
     {
         InitializeComponent();
@@ -42,8 +69,17 @@ public partial class TableEditorView : UserControl
         RedoButton.Click += (_, _) => Step(_redo, _undo);
         CancelButton.Click += (_, _) => Cancel();
         DoneButton.Click += (_, _) => Close(keep: true);
+        PictureButton.Click += (_, _) => _ = AddPictureAsync();
+        LinkButton.Click += (_, _) => _ = AddLinkAsync();
         BuildAlignMenu();
+
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
     }
+
+    /// <summary>Where pictures and links come from. Without it the grid offers neither.</summary>
+    public ICellInserts? Inserts { get; set; }
 
     /// <summary>The table was changed.</summary>
     public event Action<MarkdownTable>? Changed;
@@ -76,6 +112,10 @@ public partial class TableEditorView : UserControl
         IsVisible = false;
         _boxes = new TextBox[0, 0];
         Cells.Children.Clear();
+        foreach (var thumbnail in _thumbnails.Values)
+            thumbnail?.Dispose();
+
+        _thumbnails.Clear();
         _undo.Clear();
         _redo.Clear();
     }
@@ -179,6 +219,7 @@ public partial class TableEditorView : UserControl
         }
 
         _table[row, column] = text;
+        ShowPictures(box);
         Announce();
     }
 
@@ -278,6 +319,7 @@ public partial class TableEditorView : UserControl
         };
 
         _boxes[row, column] = box;
+        ShowPictures(box);
         return box;
     }
 
@@ -408,6 +450,139 @@ public partial class TableEditorView : UserControl
         return menu;
     }
 
+    // ----- Pictures and links. -----
+
+    /// <summary>Whether the box is still the cell it was, after waiting for a dialog during which the grid may have closed or changed.</summary>
+    private bool Still(TextBox box, int row, int column) =>
+        _table is not null && row < _boxes.GetLength(0) && column < _boxes.GetLength(1) && _boxes[row, column] == box;
+
+    private async Task AddPictureAsync()
+    {
+        if (Inserts is null || _table is null)
+            return;
+
+        var (row, column) = _cell;
+        var box = _boxes[row, column];
+        PutPictures(box, row, column, await Inserts.ChoosePictures());
+    }
+
+    /// <summary>Adds pictures at the cursor, or on lines of their own after everything when the whole cell is selected: a picture never replaces what was there.</summary>
+    private void PutPictures(TextBox box, int row, int column, IReadOnlyList<string> pictures)
+    {
+        if (pictures.Count == 0 || !Still(box, row, column))
+            return;
+
+        var text = box.Text ?? string.Empty;
+        var added = string.Join("\n", pictures);
+        var at = Math.Max(box.SelectionStart, box.SelectionEnd);
+        if (box.SelectionStart != box.SelectionEnd || !box.IsFocused)
+        {
+            at = text.Length;
+            added = text.Length > 0 ? "\n" + added : added;
+        }
+
+        Replace(box, Math.Min(at, text.Length), Math.Min(at, text.Length), added);
+    }
+
+    private async Task AddLinkAsync()
+    {
+        if (Inserts is null || _table is null)
+            return;
+
+        var (row, column) = _cell;
+        var box = _boxes[row, column];
+        var length = box.Text?.Length ?? 0;
+        var start = Math.Clamp(Math.Min(box.SelectionStart, box.SelectionEnd), 0, length);
+        var end = Math.Clamp(Math.Max(box.SelectionStart, box.SelectionEnd), 0, length);
+        var selected = (box.Text ?? string.Empty)[start..end];
+
+        // What is already a link or a picture isn't turned into the words of another: the new one goes after it.
+        if (selected.AsSpan().ContainsAny('[', '\n'))
+        {
+            start = end;
+            selected = string.Empty;
+        }
+
+        var link = await Inserts.ChooseLink(selected);
+        if (!Still(box, row, column))
+            return;
+
+        Go(row, column, end);
+        if (link is not null)
+            Replace(box, start, end, link);
+    }
+
+    /// <summary>Puts text over part of a cell, as one step to undo.</summary>
+    private void Replace(TextBox box, int start, int end, string with)
+    {
+        var text = box.Text ?? string.Empty;
+        _typing = null;
+        box.Text = text[..start] + with + text[end..];
+        _typing = null;
+        box.CaretIndex = start + with.Length;
+        box.ClearSelection();
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = Inserts?.HasPictures(ProjectView.DraggedFilePaths(e)) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Pictures dropped on a cell go in it; dropped elsewhere on the grid, in the cell last used.</summary>
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (Inserts is null || _table is null)
+            return;
+
+        var under = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<TextBox>().FirstOrDefault(x => x.Tag is ValueTuple<int, int>);
+        var (row, column) = under?.Tag is ValueTuple<int, int> cell ? cell : _cell;
+        var pictures = Inserts.AddPictures(ProjectView.DraggedFilePaths(e));
+        if (pictures.Count == 0)
+            return;
+
+        Go(row, column);
+        PutPictures(_boxes[row, column], row, column, pictures);
+    }
+
+    /// <summary>Shows a small copy of each picture a cell holds, at the side of its box.</summary>
+    private void ShowPictures(TextBox box)
+    {
+        var files = Inserts?.PictureFiles(box.Text ?? string.Empty) ?? [];
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 4, 6, 4), VerticalAlignment = VerticalAlignment.Top };
+        foreach (var file in files.Take(3))
+        {
+            if (Thumbnail(file) is not { } bitmap)
+                continue;
+
+            var image = new Image { Source = bitmap, MaxWidth = 56, MaxHeight = 42 };
+            ToolTip.SetTip(image, new Image { Source = bitmap, MaxWidth = 260, MaxHeight = 260 });
+            panel.Children.Add(image);
+        }
+
+        box.InnerRightContent = panel.Children.Count > 0 ? panel : null;
+    }
+
+    private Bitmap? Thumbnail(string file)
+    {
+        if (_thumbnails.TryGetValue(file, out var known))
+            return known;
+
+        Bitmap? bitmap = null;
+        try
+        {
+            using var stream = File.OpenRead(file);
+            bitmap = Bitmap.DecodeToWidth(stream, 260);
+        }
+        catch (Exception)
+        {
+            // Not a picture after all, or one that can't be read: the cell shows its text and no more.
+        }
+
+        return _thumbnails[file] = bitmap;
+    }
+
     // ----- Keys and pasting. -----
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -422,6 +597,8 @@ public partial class TableEditorView : UserControl
             Step(_undo, _redo);
         else if (command && (e.Key == Key.Y || (e.Key == Key.Z && shift)))
             Step(_redo, _undo);
+        else if (command && e.Key == Key.K)
+            _ = AddLinkAsync();
         else if (command && e.Key == Key.Enter)
             Close(keep: true);
         else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
@@ -506,8 +683,17 @@ public partial class TableEditorView : UserControl
             return;
 
         var text = await clipboard.TryGetTextAsync();
-        if (string.IsNullOrEmpty(text) || _table is null)
+        if (_table is null)
             return;
+
+        // With no text there may be a picture. Text wins when there is both, as in the note itself.
+        if (string.IsNullOrEmpty(text))
+        {
+            if (Inserts is not null)
+                PutPictures(box, row, column, await Inserts.ClipboardPictures());
+
+            return;
+        }
 
         var cells = MarkdownTable.ParseCopiedCells(text);
         if (cells is null)

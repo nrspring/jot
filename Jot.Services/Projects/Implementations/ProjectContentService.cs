@@ -1,3 +1,4 @@
+using Jot.Services.Notes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -399,18 +400,16 @@ public class ProjectContentService : IProjectContentService
 
     private const int MaxImageBytes = 20 * 1024 * 1024;
 
-    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
-    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] png)
+    public ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] picture, string? name = null)
     {
         if (!TryResolve(projectPath, documentRelativePath, out var root, out var documentPath) || string.Equals(documentPath, root, StringComparison.OrdinalIgnoreCase))
             return new ImageSaveResult(false, "That note is not part of this project.");
 
-        if (png is null || png.Length < PngSignature.Length || !png.AsSpan(0, PngSignature.Length).SequenceEqual(PngSignature))
-            return new ImageSaveResult(false, "That isn't a picture Jot can save.");
+        if (picture is null || NoteInserts.PictureExtension(picture) is not { } extension)
+            return new ImageSaveResult(false, "That isn't a picture Jot can save. It takes PNG, JPG, GIF, WebP and BMP.");
 
-        if (png.Length > MaxImageBytes)
-            return new ImageSaveResult(false, $"That picture is too large to save ({png.Length / 1024 / 1024:N0} MB). Jot saves pictures up to {MaxImageBytes / 1024 / 1024} MB.");
+        if (picture.Length > MaxImageBytes)
+            return new ImageSaveResult(false, $"That picture is too large to save ({picture.Length / 1024 / 1024:N0} MB). Jot saves pictures up to {MaxImageBytes / 1024 / 1024} MB.");
 
         try
         {
@@ -430,17 +429,17 @@ public class ProjectContentService : IProjectContentService
             Directory.CreateDirectory(assets);
 
             // CreateNew, so two pastes in the same second can't overwrite each other.
-            var stem = $"image-{DateTime.Now:yyyyMMdd-HHmmss}";
+            var stem = PictureStem(name) ?? $"image-{DateTime.Now:yyyyMMdd-HHmmss}";
             for (var attempt = 1; attempt <= 100; attempt++)
             {
-                var name = attempt == 1 ? stem + ".png" : $"{stem}-{attempt}.png";
+                var file = attempt == 1 ? stem + extension : $"{stem}-{attempt}{extension}";
                 try
                 {
-                    using var stream = new FileStream(Path.Combine(assets, name), FileMode.CreateNew, FileAccess.Write);
-                    stream.Write(png);
-                    return new ImageSaveResult(true, null, $"{Uri.EscapeDataString(assetsName)}/{name}");
+                    using var stream = new FileStream(Path.Combine(assets, file), FileMode.CreateNew, FileAccess.Write);
+                    stream.Write(picture);
+                    return new ImageSaveResult(true, null, $"{Uri.EscapeDataString(assetsName)}/{Uri.EscapeDataString(file)}");
                 }
-                catch (IOException) when (File.Exists(Path.Combine(assets, name)))
+                catch (IOException) when (File.Exists(Path.Combine(assets, file)))
                 {
                     // Taken: try the next name.
                 }
@@ -452,6 +451,18 @@ public class ProjectContentService : IProjectContentService
         {
             return new ImageSaveResult(false, $"Jot couldn't save the picture: {ex.Message}");
         }
+    }
+
+    /// <summary>The name to save a picture under, from the name of the file it came from: letters, digits, "-" and "_" only. Null when that leaves nothing.</summary>
+    private static string? PictureStem(string? name)
+    {
+        var stem = new string((Path.GetFileNameWithoutExtension(name) ?? string.Empty).Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '-').ToArray());
+        stem = string.Join('-', stem.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        if (stem.Length > 60)
+            stem = stem[..60].TrimEnd('-');
+
+        // "image-" keeps clear of the names Windows reserves for devices, such as "con" and "nul".
+        return stem.Length == 0 ? null : stem.Length <= 4 ? "image-" + stem : stem;
     }
 
     public OperationResult CreateNote(string projectPath, string parentRelativePath, string title)
