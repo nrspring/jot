@@ -79,6 +79,14 @@ public static partial class NoteMarkdown
     /// </summary>
     public const string CellBar = "\uE000";
 
+    /// <summary>
+    /// A character put unseen in the first heading of each of the note's own tables, saying which table it is, so that one
+    /// clicked in the formatted view can be found in the text. The first table has this one, the next the one after, and so on.
+    /// </summary>
+    public const char FirstTableMark = '\uE100';
+
+    public const char LastTableMark = '\uE6FF';
+
     // A bar with an odd number of backslashes before it; the last of them is what escapes it.
     [GeneratedRegex(@"(?<!\\)((?:\\\\)*)\\\|")]
     private static partial Regex EscapedBar();
@@ -145,7 +153,13 @@ public static partial class NoteMarkdown
         var elsewhere = !SamePlace(sourceFolder, context.HostFolder);
         var blanks = 0;
         var started = false;
-        var rows = MarkdownTable.FindAll(lines).SelectMany(x => Enumerable.Range(x.FirstLine, x.LineCount)).ToHashSet();
+        var tables = MarkdownTable.FindAll(lines).ToList();
+        var rows = tables.SelectMany(x => Enumerable.Range(x.FirstLine, x.LineCount)).ToHashSet();
+
+        // Not in an embedded note (depth above 0): its tables are another file's.
+        var headings = depth == 0
+            ? tables.Take(LastTableMark - FirstTableMark + 1).Select((x, i) => (x.FirstLine, Table: i)).ToDictionary(x => x.FirstLine, x => x.Table)
+            : [];
         for (var number = 0; number < lines.Length; number++)
         {
             var line = lines[number];
@@ -211,6 +225,9 @@ public static partial class NoteMarkdown
             if (rows.Contains(number))
                 line = EscapedBar().Replace(line, "$1" + CellBar);
 
+            if (headings.TryGetValue(number, out var table))
+                line = MarkTable(line, (char)(FirstTableMark + table));
+
             // The box is a link, so it can be clicked. Not in an embedded note (depth above 0): its lines are another file's.
             line = TaskItem().Replace(line, m =>
             {
@@ -223,6 +240,23 @@ public static partial class NoteMarkdown
         }
 
         return output;
+    }
+
+    /// <summary>Puts the mark in front of what is in a heading row's first cell, after any quote marks, bar and spaces.</summary>
+    private static string MarkTable(string line, char mark)
+    {
+        var at = 0;
+        while (at < line.Length && line[at] is ' ' or '\t' or '>')
+            at++;
+
+        if (at < line.Length && line[at] == '|')
+        {
+            at++;
+            while (at < line.Length && line[at] is ' ' or '\t')
+                at++;
+        }
+
+        return line.Insert(at, mark.ToString());
     }
 
     /// <summary>

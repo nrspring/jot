@@ -3,15 +3,19 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ColorTextBlock.Avalonia;
 using AvaloniaEdit.Document;
 using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
 
 /// <summary>
-/// Tables in a note being edited, so they aren't typed out by hand: a button that offers a grid to pick a size from for a new
+/// Tables in a note, so they aren't typed out by hand: while editing, a button that offers a grid to pick a size from for a new
 /// table, or opens the table the cursor is in as a grid of boxes (<see cref="TableEditorView"/>), and Tab / Shift+Tab to move
-/// between the cells of a table in the text (Tab in the last cell adds a row).
+/// between the cells of a table in the text (Tab in the last cell adds a row). In the formatted view, right-clicking a table
+/// offers to edit it, and the same grid opens.
 /// </summary>
 public partial class ProjectView
 {
@@ -91,6 +95,9 @@ public partial class ProjectView
     private string _tableUnchanged = string.Empty;
     private bool _tableWritten;
 
+    /// <summary>How far down the formatted view was, when the grid was opened from it and so goes back to it. Null otherwise.</summary>
+    private Vector? _previewToReturnTo;
+
     private string Newline() => EditorBox.Document is { LineCount: > 1 } document && document.GetLineByNumber(1).DelimiterLength == 2 ? "\r\n" : "\n";
 
     /// <summary>The table the cursor is in, or null.</summary>
@@ -125,8 +132,65 @@ public partial class ProjectView
             _tableFlyout?.ShowAt(TableButton);
     }
 
-    private void OpenTableEditor(TableInNote found)
+    /// <summary>The table of the note at a place in the formatted view, and the cell of it there, or null.</summary>
+    private (int Table, int Row, int Column)? TableAt(object? source)
     {
+        var ancestors = (source as Visual)?.GetSelfAndVisualAncestors().ToList() ?? [];
+        if (ancestors.OfType<Border>().FirstOrDefault(x => x.Classes.Contains("Table")) is not { } drawn
+            || drawn.GetVisualDescendants().OfType<CTextBlock>().Select(x => x.Tag).OfType<NoteInlines.TableMark>().FirstOrDefault() is not { } mark)
+            return null;
+
+        // Each cell is placed in the table's grid by row, the headings being row 0, and by column.
+        var cell = ancestors.OfType<Control>().FirstOrDefault(x => x.Parent is Grid grid && grid.Classes.Contains("Table"));
+        return (mark.Table, cell is null ? 0 : Grid.GetRow(cell), cell is null ? 0 : Grid.GetColumn(cell));
+    }
+
+    /// <summary>
+    /// Opens a table clicked in the formatted view in the grid. The grid changes the editor's text, so the note is switched to
+    /// editing behind it, and back to the formatted view when the grid is closed.
+    /// </summary>
+    private async Task EditTableFromPreviewAsync(int table, int row, int column)
+    {
+        if (_viewModel is not { IsRenderedView: true } viewModel)
+            return;
+
+        var path = viewModel.DocumentPath;
+        var scrolled = NoteViewer.ScrollValue;
+        ClearNoteSelection();
+        await viewModel.ToggleEdit();
+        if (_viewModel != viewModel || viewModel.DocumentPath != path || !viewModel.IsEditing)
+            return;
+
+        var document = EditorBox.Document;
+        var lines = document.Lines.Select(x => document.GetText(x.Offset, x.Length)).ToList();
+        if (MarkdownTable.FindAll(lines).ElementAtOrDefault(table) is not { } found)
+        {
+            await viewModel.ToggleEdit();
+            return;
+        }
+
+        EditorBox.CaretOffset = document.GetLineByNumber(found.FirstLine + 1).Offset;
+        OpenTableEditor(found, (row, column));
+        _previewToReturnTo = scrolled;
+    }
+
+    private async Task ReturnToPreviewAsync(Vector scrolled)
+    {
+        // Saved on the way. If it can't be, the note stays in the editor with the reason shown.
+        if (_viewModel is not { IsEditing: true } viewModel)
+            return;
+
+        await viewModel.ToggleEdit();
+
+        // Posted, to come after the note has been drawn again.
+        if (!viewModel.IsEditing)
+            Dispatcher.UIThread.Post(() => NoteViewer.ScrollValue = scrolled, DispatcherPriority.Background);
+    }
+
+    /// <param name="cell">The cell to start in. Without it, the one the cursor is in.</param>
+    private void OpenTableEditor(TableInNote found, (int Row, int Column)? cell = null)
+    {
+        _previewToReturnTo = null;
         var document = EditorBox.Document;
         var caret = document.GetLocation(EditorBox.CaretOffset);
         var first = document.GetLineByNumber(found.FirstLine + 1);
@@ -141,7 +205,7 @@ public partial class ProjectView
         var line = caret.Line - 1 - found.FirstLine;
         var cells = TableCells(document, document.GetLineByNumber(caret.Line));
         var column = cells?.FindLastIndex(c => c.Start <= caret.Column - 1) ?? 0;
-        TableEditor.Open(found.Table, Math.Max(line - 1, 0), Math.Max(column, 0));
+        TableEditor.Open(found.Table, cell?.Row ?? Math.Max(line - 1, 0), cell?.Column ?? Math.Max(column, 0));
     }
 
     /// <summary>
@@ -192,6 +256,12 @@ public partial class ProjectView
         EditorBox.CaretOffset = Math.Min(_tableAt, EditorBox.Document.TextLength);
         EditorBox.TextArea.Caret.BringCaretToView();
         UpdateTableButton();
+
+        if (_previewToReturnTo is { } scrolled)
+        {
+            _previewToReturnTo = null;
+            _ = ReturnToPreviewAsync(scrolled);
+        }
     }
 
     /// <summary>Lights the cells from the top-left to (<paramref name="row"/>, <paramref name="column"/>) and says what size that is.</summary>

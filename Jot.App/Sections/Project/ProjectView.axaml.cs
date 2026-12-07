@@ -34,7 +34,7 @@ public partial class ProjectView : UserControl
     // The viewer redraws a note for more than a change of its text, so each piece is also styled as it appears.
     static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) =>
     {
-        NoteInlines.ShowCellBars(block);
+        NoteInlines.ShowHidden(block);
         StyleTaskBox(block);
     });
 
@@ -139,6 +139,15 @@ public partial class ProjectView : UserControl
         all.Click += (_, _) => SelectAllInNote();
 
         var menu = new ContextMenu();
+
+        // On a table, editing it comes first.
+        if (TableAt(e.Source) is var (table, row, column))
+        {
+            var edit = new MenuItem { Header = "Edit table" };
+            edit.Click += (_, _) => _ = EditTableFromPreviewAsync(table, row, column);
+            menu.Items.Add(edit);
+            menu.Items.Add(new Separator());
+        }
 
         // On a picture in the note, copying the picture comes first.
         var pictures = PicturesAt(e.Source);

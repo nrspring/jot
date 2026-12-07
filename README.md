@@ -117,7 +117,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 - **Insert.** While editing, **Insert** (or right-click in the text) adds a picture, a link, a checklist box, a
   highlight, today's date or a dividing line.
 - **Tables.** While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and
-  opens it as a grid:
+  opens it as a grid. In the preview, right-click a table and choose **Edit table** for the same grid; closing it takes
+  you back to the preview. In the grid:
   - `Tab`, `Enter` and the arrow keys move between cells, and `Shift+Enter` starts a new line in a cell.
   - The letter over a column and the number beside a row open menus to insert, move, duplicate and delete. A column's
     menu also aligns and sorts it.

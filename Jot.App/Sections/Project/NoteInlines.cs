@@ -21,27 +21,44 @@ public sealed partial class NoteInlines : IMdAvPlugin
         info.Register(new LineBreak());
     }
 
-    /// <summary>
-    /// Draws the bars that were hidden in a table's cells (see <see cref="NoteMarkdown.CellBar"/>). It is done to the text once
-    /// it is drawn, not by a parser, which would cut "**bold**" or code with a bar in it into pieces.
-    /// </summary>
-    public static void ShowCellBars(CTextBlock block) => ShowCellBars(block.Content);
+    /// <summary>Which of the note's tables a heading belongs to, kept on the block of text it was drawn in.</summary>
+    public sealed record TableMark(int Table);
 
-    private static void ShowCellBars(IEnumerable<CInline> inlines)
+    /// <summary>
+    /// Sees to what <see cref="NoteMarkdown"/> hid from the renderer in a block of text: draws the bars in a table's cells,
+    /// and takes out a table's mark, remembering it on the block. It is done to the text once it is drawn, not by a parser,
+    /// which would cut "**bold**" or code with a bar in it into pieces.
+    /// </summary>
+    public static void ShowHidden(CTextBlock block) => ShowHidden(block, block.Content);
+
+    private static void ShowHidden(CTextBlock block, IEnumerable<CInline> inlines)
     {
         foreach (var inline in inlines)
         {
             if (inline is CSpan span)
             {
-                ShowCellBars(span.Content);
+                ShowHidden(block, span.Content);
+                continue;
             }
-            else if (inline is CRun run && run.Text?.Contains(NoteMarkdown.CellBar, StringComparison.Ordinal) == true)
-            {
-                run.Text = run.Text.Replace(NoteMarkdown.CellBar, "|");
 
-                // New text alone isn't measured or drawn again, but a new size is. Taking the size straight back leaves it as it was.
-                run.SetValue(CInline.FontSizeProperty, run.FontSize + 1, BindingPriority.Animation)?.Dispose();
+            if (inline is not CRun { Text: { } text } run)
+                continue;
+
+            var shown = text.Replace(NoteMarkdown.CellBar, "|");
+            var mark = shown.AsSpan().IndexOfAnyInRange(NoteMarkdown.FirstTableMark, NoteMarkdown.LastTableMark);
+            if (mark >= 0)
+            {
+                block.Tag = new TableMark(shown[mark] - NoteMarkdown.FirstTableMark);
+                shown = shown.Remove(mark, 1);
             }
+
+            if (shown == text)
+                continue;
+
+            run.Text = shown;
+
+            // New text alone isn't measured or drawn again, but a new size is. Taking the size straight back leaves it as it was.
+            run.SetValue(CInline.FontSizeProperty, run.FontSize + 1, BindingPriority.Animation)?.Dispose();
         }
     }
 
