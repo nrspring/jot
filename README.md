@@ -11,7 +11,9 @@ back them up, sync them or open them in any other program. Next to notes, Jot sh
 - **Tabs** keep several projects and files open, and Jot reopens them next time.
 - **Room for your notes.** A compact layout gives most of the window to what you are reading or writing.
 - **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
-- **Checklists** you can tick, **tables, pictures, stars** and drag and drop.
+- **Checklists** you can tick, **pictures, stars** and drag and drop.
+- **Tables** edited as a grid, or pasted straight from a spreadsheet.
+- **Export** a note, a selection or a table to PDF, a picture or HTML.
 - **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
 
 Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Plugins](#plugins) ·
@@ -104,6 +106,8 @@ so. Pictures that had already been moved to `.trash` stay there until they are c
 folder holding a plugin that Jot is using can't be deleted until the plugin is removed in
 [Administration](#administration).
 
+![The question Jot asks before deleting a folder](docs/images/delete.png)
+
 ### Notes
 
 A note is a Markdown file. It is listed by its first heading, or by its file name (without `.md`) if it doesn't start
@@ -122,28 +126,6 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   Many other Markdown tools show any number of blank lines as one gap.
 - **Insert.** While editing, **Insert** (or right-click in the text) adds a picture, a link, a checklist box, a
   highlight, today's date or a dividing line.
-- **Tables.** While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and
-  opens it as a grid. In the preview, right-click a table and choose **Edit table** for the same grid; closing it takes
-  you back to the preview. In the grid:
-  - `Tab`, `Enter` and the arrow keys move between cells, and `Shift+Enter` starts a new line in a cell.
-  - The letter over a column and the number beside a row open menus to insert, move, duplicate and delete. A column's
-    menu also aligns and sorts it.
-  - Cells copied from a spreadsheet can be pasted in, and the table grows to fit them.
-  - **Picture** and **Link** put one in the current cell. Pictures can also be pasted or dragged onto a cell, and are
-    shown small beside their text.
-  - To export part of a table, select it: drag across cells (or `Shift`+click) for a block, `Ctrl`+click for one
-    cell, or click a column's letter or a row's number, with `Ctrl` or `Shift` for more than one. Then use **Export**
-    over the grid, or right-click the selection. The column headings are always included, and `Esc` clears the
-    selection.
-  - **Done** keeps the changes and **Cancel** puts the table back as it was.
-
-  Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
-  inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
-- **Pasting from a spreadsheet.** Copy cells in Excel (or another spreadsheet) and paste them into a note: they become
-  a table, with the first row as its headings and columns of numbers lined up on the right. With the cursor already in
-  a table they fill its cells from there instead, and a single cell pastes as plain words. Use `Ctrl+Shift+V`, or
-  **Paste as plain text** on the right-click menu, to paste the text as it was copied. Only the cells' text comes
-  across, not their colours or fonts.
 - **Links.** **Link** (`Ctrl+K`) asks where to: type a web address, or pick a note or file in the project. Any text
   you had selected becomes the link's words.
 - **Links between notes.** You can also type them: type `[[` and Jot offers the project's notes.
@@ -162,15 +144,58 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   moved or deleted. After 30 days in `.trash` a file is **deleted for good**. Jot doesn't show `.trash`; to get
   something out of it sooner, use your file manager.
 - **Selecting text** in the preview works, and so does copying it.
-- **Exporting.** **Export** (or right-click) saves a note as a **PDF** file, or copies it to the clipboard as a
-  **picture** or as **HTML**. Copied HTML pastes as formatted text into an email or document, and as the HTML itself
-  into a text editor. With text selected you can export just the selection, and right-clicking a table (or having the
-  cursor in one while editing) exports just the table. Exports are black on white. Links between notes become plain
-  text, since the other notes don't go with them. PDF and picture export need Microsoft Edge or Google Chrome, which
-  Jot runs out of sight to draw them.
 
 If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
 keep: **Keep my version** or **Use the file's version**.
+
+#### Tables
+
+While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and opens it as a
+grid. In the preview, right-click a table and choose **Edit table** for the same grid; closing it takes you back to the
+preview.
+
+![Cells selected in the table grid, with the menu to export them](docs/images/table-editor.png)
+
+In the grid:
+
+- `Tab`, `Enter` and the arrow keys move between cells, and `Shift+Enter` starts a new line in a cell.
+- The letter over a column and the number beside a row open menus to insert, move, duplicate and delete. A column's
+  menu also aligns and sorts it.
+- Cells copied from a spreadsheet can be pasted in, and the table grows to fit them.
+- **Picture** and **Link** put one in the current cell. Pictures can also be pasted or dragged onto a cell, and are
+  shown small beside their text.
+- To export part of a table, select it: drag across cells (or `Shift`+click) for a block, `Ctrl`+click for one cell,
+  or click a column's letter or a row's number, with `Ctrl` or `Shift` for more than one. Then use **Export** over the
+  grid, or right-click the selection. The column headings are always included, and `Esc` clears the selection.
+- **Done** keeps the changes and **Cancel** puts the table back as it was.
+
+**Pasting from a spreadsheet.** Copy cells in Excel (or another spreadsheet) and paste them into a note: they become a
+table, with the first row as its headings and columns of numbers lined up on the right. With the cursor already in a
+table they fill its cells from there instead, and a single cell pastes as plain words. Use `Ctrl+Shift+V`, or **Paste
+as plain text** on the right-click menu, to paste the text as it was copied. Only the cells' text comes across, not
+their colours or fonts. Tab-separated text from anything but a spreadsheet becomes a table only if it has at least two
+rows and two columns, all rows the same length.
+
+Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
+inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
+
+#### Exporting
+
+**Export** above a note, or right-click, offers three things:
+
+| Choice | What you get |
+|---|---|
+| **Save as PDF…** | A PDF file. |
+| **Copy as picture (JPG)** | A picture on the clipboard. |
+| **Copy as HTML** | HTML on the clipboard. It pastes as formatted text into an email or document, and as the HTML itself into a text editor. |
+
+You can export the whole note, the text you have selected, or a table: right-click it in the preview, or put the cursor
+in it while editing.
+
+![Right-clicking a table in a note offers to export it](docs/images/export-menu.png)
+
+Exports are black on white. Links between notes become plain text, since the other notes don't go with them. PDF and
+picture export need Microsoft Edge or Google Chrome, which Jot runs out of sight to draw them.
 
 ### Other kinds of file
 
@@ -694,7 +719,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | Folder | What it is |
 |---|---|
 | `Jot.App` | The Avalonia application: windows, screens and view models. |
-| `Jot.Services` | Everything that isn't screen: projects and files, settings, the plugin runtime, logging. |
+| `Jot.Services` | Everything that isn't screen: projects and files, notes and exporting, settings, the plugin runtime, logging. |
 | `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
