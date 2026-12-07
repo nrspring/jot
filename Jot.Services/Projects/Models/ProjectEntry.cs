@@ -2,7 +2,7 @@ namespace Jot.Services.Projects.Models;
 
 /// <summary>A folder or file inside a project.</summary>
 /// <param name="Name">The file or folder name as it is on disk.</param>
-/// <param name="DisplayName">What to show: for a folder, the name from its settings file when it has one; otherwise the same as <paramref name="Name"/>.</param>
+/// <param name="DisplayName">What to show: for a folder, the name from its settings file when it has one; for a note, its heading, or its file name without the <c>.md</c>; otherwise the same as <paramref name="Name"/>.</param>
 /// <param name="RelativePath">Where it is, relative to the project folder.</param>
 /// <param name="IsFolder">True for a folder.</param>
 /// <param name="LastModified">When it last changed.</param>

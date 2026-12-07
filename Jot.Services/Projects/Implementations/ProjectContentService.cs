@@ -567,7 +567,7 @@ public class ProjectContentService : IProjectContentService
         if (!File.Exists(path))
             return OperationResult.Refused("This note no longer exists. Refresh to see what is there now.");
 
-        var oldTitle = ReadNoteTitle(new FileInfo(path));
+        var oldTitle = ReadNoteHeading(new FileInfo(path));
         var read = ReadFile(projectPath, relativePath);
         if (read.Text is null)
             return OperationResult.Refused(read.Error ?? "Jot couldn't read this note.");
@@ -577,7 +577,7 @@ public class ProjectContentService : IProjectContentService
             return OperationResult.Refused(written.Reason ?? "Jot couldn't rename the note.");
 
         // A note with no heading was shown by its file name, which still works as a link, so only a heading's title is followed.
-        if (oldTitle.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase) || oldTitle.Equals(newTitle, StringComparison.CurrentCultureIgnoreCase))
+        if (oldTitle is null || oldTitle.Equals(newTitle, StringComparison.CurrentCultureIgnoreCase))
             return OperationResult.Success();
 
         return UpdateLinks(projectPath, root, path, oldTitle, newTitle);
@@ -970,14 +970,20 @@ public class ProjectContentService : IProjectContentService
     }
 
     /// <summary>
-    /// A note's title: the text of its first line when that is a level-one heading (<c>#</c>). Anything else, or a file
-    /// that isn't a note or can't be read, is shown by its file name.
+    /// What a file is listed as: a note by its heading, or else by its file name without the <c>.md</c>; any other file by
+    /// its file name.
     /// </summary>
     private static string ReadNoteTitle(FileInfo file)
     {
         if (!file.Extension.Equals(NoteExtension, StringComparison.OrdinalIgnoreCase))
             return file.Name;
 
+        return ReadNoteHeading(file) ?? Path.GetFileNameWithoutExtension(file.Name);
+    }
+
+    /// <summary>The text of a note's first line when that is a level-one heading (<c>#</c>), or null when it isn't or the note can't be read.</summary>
+    private static string? ReadNoteHeading(FileInfo file)
+    {
         try
         {
             using var reader = new StreamReader(file.FullName);
@@ -1004,7 +1010,7 @@ public class ProjectContentService : IProjectContentService
             // An unreadable note is shown by its file name.
         }
 
-        return file.Name;
+        return null;
     }
 
     /// <summary>Whether the folder holds anything a listing would show, so a tree knows to offer an expander.</summary>

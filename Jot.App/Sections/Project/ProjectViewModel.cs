@@ -486,7 +486,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     public void LoadFileAsItIs()
     {
         if (DocumentPath is { } path)
-            OpenDocument(path, FindNode(path, expand: false)?.Name ?? Path.GetFileName(path));
+            OpenDocument(path, FindNode(path, expand: false)?.Name ?? FileLabel(path));
     }
 
     private void RestartAutosave()
@@ -806,6 +806,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         CurrentPath = string.Empty;
         _selecting = false;
     }
+
+    /// <summary>What to call a file that isn't in the loaded part of the tree: its file name, without the ".md" for a note.</summary>
+    private static string FileLabel(string path) =>
+        path.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
 
     /// <summary>Reads a file and shows it on the right. Whatever was open before is let go: save it first.</summary>
     private void OpenDocument(string relativePath, string title)
@@ -1347,7 +1351,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
         // Read the document again only if it changed meanwhile, or is a page whose place on disk changed (the browser view
         // reads it from there). Otherwise what is on screen stays as it is: the same sheet, the same pages, the same place.
-        var name = FindNode(DocumentPath, expand: false)?.Name ?? Path.GetFileName(DocumentPath);
+        var name = FindNode(DocumentPath, expand: false)?.Name ?? FileLabel(DocumentPath);
         if (!(keepEdits && IsDirty)
             && (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase))))
         {
