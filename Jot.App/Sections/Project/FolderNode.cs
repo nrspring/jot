@@ -69,7 +69,7 @@ public partial class FolderNode : ObservableObject
             LoadChildren();
     }
 
-    /// <summary>Whether the user starred this file. Starred files are listed first in their folder.</summary>
+    /// <summary>Whether the user starred this. What is starred is listed first in the folder it is in.</summary>
     [ObservableProperty]
     private bool isStarred;
 

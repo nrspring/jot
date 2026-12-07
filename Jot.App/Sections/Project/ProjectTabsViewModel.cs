@@ -89,7 +89,7 @@ public partial class ProjectTabsViewModel(
         {
             foreach (var page in pages)
             {
-                if (await page.HoldForDeleteAsync(relativePaths))
+                if (await page.HoldSavingAsync(relativePaths))
                     held.Add(page);
             }
 
@@ -99,6 +99,35 @@ public partial class ProjectTabsViewModel(
         {
             foreach (var page in pages)
                 page.FinishDelete(relativePaths, held.Contains(page));
+        }
+    }
+
+    /// <summary>
+    /// Renames a folder of a project. Any tab on it may have a file in the folder open, so each one holds off saving
+    /// while it is renamed, and follows it to the new path afterwards.
+    /// </summary>
+    public async Task RenameFolderAsync(ProjectViewModel source, string relativePath, string newName)
+    {
+        if (!await source.MayRenameFolderAsync(relativePath, newName))
+            return;
+
+        var pages = TabsOf(source.Project.Path).Select(x => x.Project!).ToList();
+        var held = new List<ProjectViewModel>();
+        string? newPath = null;
+        try
+        {
+            foreach (var page in pages)
+            {
+                if (await page.HoldSavingAsync([relativePath]))
+                    held.Add(page);
+            }
+
+            newPath = source.RenameFolder(relativePath, newName);
+        }
+        finally
+        {
+            foreach (var page in pages)
+                page.FinishFolderRename(relativePath, newPath, held.Contains(page));
         }
     }
 

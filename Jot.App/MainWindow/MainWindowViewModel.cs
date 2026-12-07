@@ -385,6 +385,11 @@ public partial class MainWindowViewModel(
             if (_projectTabs is not null)
                 await _projectTabs.DeleteAsync(deleting, doomed);
         }
+        else if (message == AppMessageConstants.RENAME_FOLDER && parent is ProjectViewModel renaming && data is FolderRenameRequest rename)
+        {
+            if (_projectTabs is not null)
+                await _projectTabs.RenameFolderAsync(renaming, rename.RelativePath, rename.NewName);
+        }
         else if (message == AppMessageConstants.PROJECT_RENAMED && data is ProjectInfo renamed)
         {
             // Other tabs on the project follow the new name. A list of projects is read again when its tab is shown.

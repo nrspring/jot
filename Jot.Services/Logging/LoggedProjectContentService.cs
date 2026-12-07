@@ -93,6 +93,10 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         Operation(projectPath, $"{(starred ? "star" : "unstar")} {relativePath}",
             $"{(starred ? "Starred" : "Unstarred")} {relativePath}", () => inner.SetStarred(projectPath, relativePath, starred));
 
+    public OperationResult RenameFolder(string projectPath, string relativePath, string newName) =>
+        Operation(projectPath, $"rename folder {relativePath} to \"{newName}\"",
+            $"Renamed folder {relativePath} to \"{newName}\"", () => inner.RenameFolder(projectPath, relativePath, newName));
+
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath) =>
         Operation(projectPath, $"move {relativePath} to {Place(targetFolderRelativePath)}",
             $"Moved {relativePath} to {Place(targetFolderRelativePath)}", () => inner.Move(projectPath, relativePath, targetFolderRelativePath));

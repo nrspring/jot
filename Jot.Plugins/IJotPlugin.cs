@@ -71,7 +71,7 @@ public interface IJotPlugin
     /// <summary>A note is about to be given a new title (its file keeps its name).</summary>
     ValueTask<Veto?> NoteRenamingAsync(NoteRenamingArgs e, CancellationToken ct) => ValueTask.FromResult<Veto?>(null);
 
-    /// <summary>A note or folder is about to be moved to another folder.</summary>
+    /// <summary>A note or folder is about to be moved to another folder, or a folder renamed.</summary>
     ValueTask<Veto?> NoteMovingAsync(NoteMovingArgs e, CancellationToken ct) => ValueTask.FromResult<Veto?>(null);
 
     /// <summary>A folder is about to be made.</summary>
@@ -96,7 +96,7 @@ public interface IJotPlugin
     /// <summary>A note was given a new title.</summary>
     ValueTask NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
 
-    /// <summary>A note or folder was moved to another folder.</summary>
+    /// <summary>A note or folder was moved to another folder, or a folder was renamed.</summary>
     ValueTask NoteMovedAsync(NoteMovedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
 
     /// <summary>A folder was made.</summary>

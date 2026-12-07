@@ -309,7 +309,8 @@ tree. `ProjectOpened` fires when the user opens a project's first tab; `ProjectC
   inside Jot count. A change made by another program, or by a plugin writing a file itself, raises nothing. This is
   also what stops a plugin that writes a file from being called back about its own write.
 - `NoteRenaming` / `NoteRenamed`: giving a note a new title. The file keeps its name; the first heading changes.
-- `NoteMoving` / `NoteMoved`: moving a note or folder to another folder.
+- `NoteMoving` / `NoteMoved`: moving a note or folder to another folder, and renaming a folder, where the target
+  folder is the one it is already in. Changing only a folder's title raises nothing.
 - `FolderCreating` / `FolderCreated`, `ProjectCreating` / `ProjectCreated`, `ProjectRenaming` / `ProjectRenamed`:
   as they say.
 - Starring a note and adopting a folder raise nothing in v1.

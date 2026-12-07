@@ -20,7 +20,13 @@ public static class AppMessageConstants
 
     /// <summary>The user has confirmed a delete on a project page. The data is the path, relative to the project.</summary>
     public const string DELETE_ITEMS = "DeleteItems";
+
+    /// <summary>A project page wants one of its folders renamed. The data is a <c>FolderRenameRequest</c>.</summary>
+    public const string RENAME_FOLDER = "RenameFolder";
 }
 
 /// <summary>Where to go on a <c>NAVIGATE_TO_PAGE</c> message, and optionally a message for the page once it is showing.</summary>
 public record PageNavigation(string PageName, string? Message = null, object? Data = null);
+
+/// <summary>The folder to rename on a <c>RENAME_FOLDER</c> message, relative to the project, and the name the user typed.</summary>
+public record FolderRenameRequest(string RelativePath, string NewName);

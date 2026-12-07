@@ -323,13 +323,18 @@ public partial class ProjectView : UserControl
             var newTab = new MenuItem { Header = "Open in new tab" }.WithIcon(JotIcons.OpenInNew);
             newTab.Click += (_, _) => _ = _viewModel?.OpenInNewTab(node);
             menu.Items.Add(newTab);
-
-            var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" }
-                .WithIcon(node.IsStarred ? JotIcons.Star : JotIcons.StarOutline);
-            star.Click += (_, _) => _viewModel?.ToggleStar(node);
-            menu.Items.Add(star);
+        }
+        else
+        {
+            var rename = new MenuItem { Header = "Rename…" }.WithIcon(JotIcons.Pencil);
+            rename.Click += (_, _) => _viewModel?.ShowRenameFolder(node);
+            menu.Items.Add(rename);
         }
 
+        var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" }
+            .WithIcon(node.IsStarred ? JotIcons.Star : JotIcons.StarOutline);
+        star.Click += (_, _) => _viewModel?.ToggleStar(node);
+        menu.Items.Add(star);
         menu.Items.Add(copy);
         menu.Items.Add(new Separator());
         // On one of several selected items, delete means all of them. The rest of the menu is about the one clicked.
@@ -833,7 +838,7 @@ public partial class ProjectView : UserControl
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // The grid goes with the note it was opened on, and with editing it.
-        if (e.PropertyName == nameof(ProjectViewModel.DocumentPath) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
+        if ((e.PropertyName == nameof(ProjectViewModel.DocumentPath) && _viewModel?.IsFollowingRename != true) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
             CloseOverlays();
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)

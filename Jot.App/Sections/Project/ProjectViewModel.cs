@@ -410,10 +410,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     #region Stars
 
-    /// <summary>Stars a file, or takes its star away. Starred files are listed first in their folder.</summary>
+    /// <summary>Stars a file or folder, or takes its star away. What is starred is listed first in the folder it is in.</summary>
     public void ToggleStar(FolderNode node)
     {
-        if (!node.IsFile)
+        if (node.IsPlaceholder)
             return;
 
         var result = content.SetStarred(Project.Path, node.RelativePath, !node.IsStarred);
@@ -423,7 +423,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             return;
         }
 
-        // The tree is read again so the file moves to its new place in the list; what is open and selected stays so.
+        // The tree is read again so the item moves to its new place in the list; what is open and selected stays so.
         RebuildTree();
         OnPropertyChanged(nameof(IsDocumentStarred));
     }
@@ -1999,8 +1999,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         foreach (var node in nodes.Where(x => !x.IsPlaceholder))
         {
             // A running plugin's files are locked, so the folder would only be half deleted.
-            if (node.IsFolder && pluginCatalog.Plugins.FirstOrDefault(x => x.Status is PluginStatus.Loaded or PluginStatus.Failed
-                    && IsWithin(x.FolderPath, FullPathFor(node.RelativePath))) is { } plugin)
+            if (node.IsFolder && PluginInUseWithin(node.RelativePath) is { } plugin)
             {
                 ShowToast($"{(nodes.Count == 1 ? "This folder" : $"\"{node.Name}\"")} holds the plugin \"{plugin.Name}\", which Jot is using. Remove it in Administration first.");
                 return;
@@ -2140,20 +2139,27 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
     /// <summary>
-    /// Gets ready for files and folders to be deleted. If the open document is among them, what was typed is saved (so the
-    /// copy in the Recycle Bin is up to date) and nothing more is saved until <see cref="FinishDelete"/>.
+    /// Gets ready for files and folders to be deleted or renamed. If the open document is among them, what was typed is
+    /// saved and nothing more is saved until <see cref="ReleaseSaving"/>, so nothing is written to a path that is going.
     /// </summary>
-    /// <returns>True if saving is now held, which <see cref="FinishDelete"/> must be told.</returns>
-    public async Task<bool> HoldForDeleteAsync(IReadOnlyList<string> relativePaths)
+    /// <returns>True if saving is now held, which <see cref="FinishDelete"/> or <see cref="FinishFolderRename"/> must be told.</returns>
+    public async Task<bool> HoldSavingAsync(IReadOnlyList<string> relativePaths)
     {
         if (DocumentPath is not { } open || !relativePaths.Any(x => IsWithin(open, x)))
             return false;
 
-        // If it can't be saved it is deleted all the same: the user has said they don't want it.
+        // If it can't be saved the change goes ahead: a delete wasn't wanted anyway, and a rename keeps what was typed.
         await TrySaveAsync(force: false);
         _autosave?.Stop();
         await _saveLock.WaitAsync();
         return true;
+    }
+
+    private void ReleaseSaving()
+    {
+        _saveLock.Release();
+        if (IsDirty && IsEditing)
+            RestartAutosave();
     }
 
     /// <summary>Deletes, and says how it went. Every page on the project must have been held first.</summary>
@@ -2197,14 +2203,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             CloseDocument();
 
         if (held)
-        {
-            _saveLock.Release();
-            if (IsDirty && IsEditing)
-                RestartAutosave();
-        }
+            ReleaseSaving();
 
         RebuildTree(keepEdits: true);
     }
+
+    /// <summary>A plugin Jot is using whose files are in this folder of the project, or null when there is none.</summary>
+    private PluginInfo? PluginInUseWithin(string relativePath) =>
+        pluginCatalog.Plugins.FirstOrDefault(x => x.Status is PluginStatus.Loaded or PluginStatus.Failed
+            && IsWithin(x.FolderPath, FullPathFor(relativePath)));
 
     /// <summary>True if <paramref name="path"/> is <paramref name="folder"/> or is inside it.</summary>
     private static bool IsWithin(string path, string folder) =>
@@ -2212,10 +2219,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     #endregion
 
-    #region New folder, note or file
+    #region New folder, note or file, and renaming a folder
 
     /// <summary>What the open dialog is making.</summary>
-    private enum NewItemKind { Folder, Note, File }
+    private enum NewItemKind { Folder, Note, File, RenameFolder }
 
     private NewItemKind _newItemKind;
 
@@ -2267,13 +2274,15 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [ObservableProperty]
     private string? newItemError;
 
-    public bool IsNewFolder => _newItemKind == NewItemKind.Folder;
+    /// <summary>True when the dialog is about a folder, which it marks with a folder's icon.</summary>
+    public bool IsNewFolder => _newItemKind is NewItemKind.Folder or NewItemKind.RenameFolder;
 
-    /// <summary>The dialog's heading: "New folder", "New note", or "New" and a plugin's kind of file.</summary>
+    /// <summary>The dialog's heading: "New folder", "New note", "New" and a plugin's kind of file, or "Rename folder".</summary>
     public string NewItemTitle => _newItemKind switch
     {
         NewItemKind.Note => "New note",
         NewItemKind.File => "New " + _newFileType!.Type.Name,
+        NewItemKind.RenameFolder => "Rename folder",
         _ => "New folder",
     };
 
@@ -2287,6 +2296,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     {
         NewItemKind.Note => "Create note",
         NewItemKind.File => "Create " + _newFileType!.Type.Name,
+        NewItemKind.RenameFolder => "Rename folder",
         _ => "Create folder",
     };
 
@@ -2296,7 +2306,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         get
         {
             if (string.IsNullOrWhiteSpace(NewItemName))
-                return _newItemKind == NewItemKind.Folder ? "The folder name will appear here" : "The file name will appear here";
+                return IsNewFolder ? "The folder name will appear here" : "The file name will appear here";
 
             var normalized = ProjectNaming.Normalize(NewItemBaseName());
             var problem = NewItemProblem(normalized);
@@ -2305,7 +2315,11 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
     /// <summary>Where it will go, worded for the dialog: "in kitchen", or "in Home Renovation" at the top.</summary>
-    public string NewItemLocation => $"in {(CurrentPath.Length == 0 ? Project.Name : FindNode(CurrentPath, expand: false)?.Name ?? Path.GetFileName(CurrentPath))}";
+    public string NewItemLocation => _newItemKind == NewItemKind.RenameFolder
+        ? $"\"{_renameFolderTitle}\" {InFolder(Path.GetDirectoryName(_renameFolderPath) ?? string.Empty)}"
+        : InFolder(CurrentPath);
+
+    private string InFolder(string path) => $"in {(path.Length == 0 ? Project.Name : FindNode(path, expand: false)?.Name ?? Path.GetFileName(path))}";
 
     [RelayCommand]
     public void ShowNewFolder() => ShowNewItem(NewItemKind.Folder);
@@ -2326,9 +2340,37 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     [RelayCommand]
     public void CancelNewItem() => IsNewItemVisible = false;
 
+    /// <summary>The folder being renamed, relative to the project folder, and what the list called it when asked.</summary>
+    private string _renameFolderPath = string.Empty;
+
+    private string _renameFolderTitle = string.Empty;
+
+    /// <summary>Opens the dialog to rename a folder of the list, holding the name it has now.</summary>
+    public void ShowRenameFolder(FolderNode node)
+    {
+        if (!node.IsFolder || node.IsPlaceholder)
+            return;
+
+        _renameFolderPath = node.RelativePath;
+        _renameFolderTitle = node.Name;
+        ShowNewItem(NewItemKind.RenameFolder);
+        NewItemName = node.Name;
+    }
+
     [RelayCommand(CanExecute = nameof(CanCreateNewItem))]
     public async Task CreateNewItem()
     {
+        // The tabs do the renaming, since another tab on this project may have a file in the folder open.
+        if (_newItemKind == NewItemKind.RenameFolder)
+        {
+            if (NewItemName.Trim() == _renameFolderTitle)
+                IsNewItemVisible = false;
+            else
+                await MainWindow.SendMessage(this, AppMessageConstants.RENAME_FOLDER, new FolderRenameRequest(_renameFolderPath, NewItemName.Trim()));
+
+            return;
+        }
+
         // The dialog stays open and can change while plugins are asked, so what was chosen is taken now.
         var kind = _newItemKind;
         var isNote = kind == NewItemKind.Note;
@@ -2400,7 +2442,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     /// <summary>Why the name can't be used. A folder can't be called "plugins"; a note or file can, as it is only a file.</summary>
     private string? NewItemProblem(string normalized) =>
-        _newItemKind == NewItemKind.Folder ? ProjectNaming.GetFolderProblem(normalized) : ProjectNaming.GetProblem(normalized);
+        IsNewFolder ? ProjectNaming.GetFolderProblem(normalized) : ProjectNaming.GetProblem(normalized);
 
     /// <summary>What the file's name ends in: ".md" for a note, the plugin's ending for its kind of file (in lowercase), nothing for a folder.</summary>
     private string NewItemExtension() => _newItemKind switch
@@ -2416,6 +2458,111 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var name = NewItemName.Trim();
         var ending = _newItemKind switch { NewItemKind.Note => ProjectContentService.NoteExtension, NewItemKind.File => _newFileType!.Type.Extension, _ => string.Empty };
         return ending.Length > 0 && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase) ? name[..^ending.Length] : name;
+    }
+
+    #endregion
+
+    #region Renaming a folder
+
+    /// <summary>True while the open document's path is changing because a folder it is in was renamed: it is the same document.</summary>
+    public bool IsFollowingRename { get; private set; }
+
+    /// <summary>Where a folder will be once it has the name typed.</summary>
+    private static string RenamedPath(string relativePath, string newName) =>
+        Path.Combine(Path.GetDirectoryName(relativePath) ?? string.Empty, ProjectNaming.Normalize(newName));
+
+    /// <summary>
+    /// Asks the plugins whether a folder may be renamed, which to them is a move to the same folder under another name.
+    /// Only the title changing is no move, so they aren't asked. False if one refuses, which is reported.
+    /// </summary>
+    public async Task<bool> MayRenameFolderAsync(string relativePath, string newName)
+    {
+        if (string.Equals(RenamedPath(relativePath, newName), relativePath, StringComparison.Ordinal))
+            return true;
+
+        // A running plugin's files are locked, so its folder can't be renamed from under it.
+        if (PluginInUseWithin(relativePath) is { } plugin)
+        {
+            ReportRenameProblem($"This folder holds the plugin \"{plugin.Name}\", which Jot is using. Remove it in Administration first.");
+            return false;
+        }
+
+        var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, relativePath, FullPathFor(relativePath), Path.GetDirectoryName(relativePath) ?? string.Empty));
+        if (veto is not null)
+            ReportRenameProblem(veto.Message);
+
+        return veto is null;
+    }
+
+    /// <summary>Renames a folder. Every page on the project must have held saving first.</summary>
+    /// <returns>Where the folder is now, or null if it couldn't be renamed, which is reported.</returns>
+    public string? RenameFolder(string relativePath, string newName)
+    {
+        var result = content.RenameFolder(Project.Path, relativePath, newName);
+        if (!result.Succeeded)
+        {
+            ReportRenameProblem(result.Reason ?? "Jot couldn't rename the folder.");
+            return null;
+        }
+
+        IsNewItemVisible = false;
+        PageError = null;
+        if (result.Reason is not null)
+            ShowToast(result.Reason);
+
+        var newPath = RenamedPath(relativePath, newName);
+        if (!string.Equals(newPath, relativePath, StringComparison.Ordinal))
+            plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), relativePath));
+
+        return newPath;
+    }
+
+    /// <summary>Says why a folder wasn't renamed: in the dialog, or in passing if the user has closed it.</summary>
+    private void ReportRenameProblem(string reason)
+    {
+        if (IsNewItemVisible && _newItemKind == NewItemKind.RenameFolder)
+            NewItemError = reason;
+        else
+            ShowToast(reason);
+    }
+
+    /// <summary>
+    /// After a rename, whether or not it worked. If it did, the open document, the open folders and the selection are
+    /// followed to the new path, keeping anything typed and not yet saved. Then saving carries on.
+    /// </summary>
+    /// <param name="newPath">Where the folder is now, or null if it wasn't renamed.</param>
+    public void FinishFolderRename(string oldPath, string? newPath, bool held)
+    {
+        string Remap(string path) => newPath is not null && IsWithin(path, oldPath) ? newPath + path[oldPath.Length..] : path;
+
+        if (DocumentPath is { } document)
+        {
+            IsFollowingRename = true;
+            DocumentPath = Remap(document);
+            IsFollowingRename = false;
+        }
+
+        if (_announcedNote is { } announced)
+            _announcedNote = Remap(announced);
+
+        // Moved before saving is let go, so what is waiting to be saved goes to the new place.
+        if (held)
+            ReleaseSaving();
+
+        if (newPath is null)
+            return;
+
+        RebuildTree(Remap, keepEdits: true);
+        if (DocumentPath is not { } open)
+            return;
+
+        // The folder it is in may not be open in the list, which is where the title would otherwise come from.
+        if (IsMarkdownDocument)
+            UpdateTitleFromFile(open);
+
+        // A link naming the folder may now lead somewhere else, or nowhere.
+        if (IsRenderedView)
+            RenderedText = ForDisplay(DocumentText);
     }
 
     #endregion

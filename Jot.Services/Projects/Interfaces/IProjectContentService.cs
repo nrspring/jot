@@ -127,13 +127,25 @@ public interface IProjectContentService
     OperationResult RenameNote(string projectPath, string relativePath, string newTitle);
 
     /// <summary>
-    /// Stars or unstars a file. Starred files are listed first in their folder (<see cref="ProjectEntry.IsStarred"/>). Stars
-    /// are kept in the project's settings file, by path, and follow a file when it is moved.
+    /// Stars or unstars a file or folder. What is starred is listed first in the folder it is in
+    /// (<see cref="ProjectEntry.IsStarred"/>). Stars are kept in the project's settings file, by path, and follow what
+    /// they are on when it is moved.
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
-    /// <param name="relativePath">The file, relative to the project folder.</param>
+    /// <param name="relativePath">The file or folder, relative to the project folder.</param>
     /// <param name="starred">True to star it, false to remove its star.</param>
     OperationResult SetStarred(string projectPath, string relativePath, bool starred);
+
+    /// <summary>
+    /// Gives a folder a new name. The folder is renamed to the normalized form of <paramref name="newName"/>, and its
+    /// settings file holds the name as the user wrote it. Stars on the folder and on what is in it follow. As when a
+    /// folder is moved, links in notes are not rewritten. Nothing is replaced: a name already in use is refused.
+    /// On success <see cref="OperationResult.Reason"/> says if the title couldn't be saved.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The folder, relative to the project folder. The project folder itself is refused.</param>
+    /// <param name="newName">The name the user typed.</param>
+    OperationResult RenameFolder(string projectPath, string relativePath, string newName);
 
     /// <summary>
     /// Moves a folder or a file into another folder of the project, keeping its name. A note takes its picture folder

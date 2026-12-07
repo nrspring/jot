@@ -30,11 +30,11 @@ public static class JotIcons
     public static readonly Geometry FilePlus = Geometry.Parse(
         "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z M11,11H13V13H15V15H13V17H11V15H9V13H11V11Z");
 
-    /// <summary>A solid star: a starred note.</summary>
+    /// <summary>A solid star: something starred.</summary>
     public static readonly Geometry Star = Geometry.Parse(
         "M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z");
 
-    /// <summary>A star drawn as an outline: a note that can be starred.</summary>
+    /// <summary>A star drawn as an outline: something that can be starred.</summary>
     public static readonly Geometry StarOutline = Geometry.Parse(
         "M12,15.39L8.24,17.66L9.23,13.38L5.91,10.5L10.29,10.13L12,6.09L13.71,10.13L18.09,10.5L14.77,13.38L15.76,17.66M22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27L18.18,21L16.54,13.97L22,9.24Z");
 

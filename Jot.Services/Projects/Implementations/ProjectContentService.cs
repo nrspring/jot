@@ -52,10 +52,10 @@ public class ProjectContentService : IProjectContentService
                     continue;
 
                 var relative = Path.GetRelativePath(root, item.FullName);
+                var isStarred = starred.Contains(StarKey(relative));
                 entries.Add(item is DirectoryInfo directory
-                    ? new ProjectEntry(item.Name, ReadDisplayName(directory), relative, true, item.LastWriteTime, 0, HasVisibleChildren(directory))
-                    : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false,
-                        starred.Contains(StarKey(relative))));
+                    ? new ProjectEntry(item.Name, ReadDisplayName(directory), relative, true, item.LastWriteTime, 0, HasVisibleChildren(directory), isStarred)
+                    : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false, isStarred));
             }
 
             return new FolderListing(entries
@@ -729,13 +729,13 @@ public class ProjectContentService : IProjectContentService
 
     #region Stars
 
-    /// <summary>The key in the project's settings file that holds the starred files' paths.</summary>
+    /// <summary>The key in the project's settings file that holds the paths of the starred files and folders.</summary>
     private const string StarredKey = "Starred";
 
     /// <summary>How a path is written in the settings file: forward slashes, so the file reads the same wherever it goes.</summary>
     private static string StarKey(string relativePath) => relativePath.Replace('\\', '/');
 
-    /// <summary>The paths of the starred files (as <see cref="StarKey"/> writes them). Empty when there are none or the settings can't be read.</summary>
+    /// <summary>The paths of the starred files and folders (as <see cref="StarKey"/> writes them). Empty when there are none or the settings can't be read.</summary>
     private static HashSet<string> ReadStarred(string root)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -813,25 +813,25 @@ public class ProjectContentService : IProjectContentService
 
     public OperationResult SetStarred(string projectPath, string relativePath, bool starred)
     {
-        if (!TryResolve(projectPath, relativePath, out var root, out var file)
-            || string.Equals(file, root, StringComparison.OrdinalIgnoreCase)
-            || !File.Exists(file))
-            return OperationResult.Refused("That file is no longer there. Refresh and try again.");
+        if (!TryResolve(projectPath, relativePath, out var root, out var item)
+            || string.Equals(item, root, StringComparison.OrdinalIgnoreCase)
+            || !(File.Exists(item) || Directory.Exists(item)))
+            return OperationResult.Refused("That is no longer there. Refresh and try again.");
 
-        var key = StarKey(Path.GetRelativePath(root, file));
+        var key = StarKey(Path.GetRelativePath(root, item));
         return ChangeStarred(root, set => starred ? set.Add(key) : set.Remove(key));
     }
 
-    /// <summary>Drops the stars of what has been deleted: a file's own, or those of the files that were in a folder.</summary>
+    /// <summary>Drops the stars of what has been deleted: its own, and for a folder those of what was in it.</summary>
     private static void ForgetStars(string root, string relative)
     {
         var key = StarKey(relative);
         ChangeStarred(root, set => set.RemoveWhere(x =>
             (x.Equals(key, StringComparison.OrdinalIgnoreCase) || x.StartsWith(key + "/", StringComparison.OrdinalIgnoreCase))
-            && !File.Exists(Path.Combine(root, x))) > 0);
+            && !File.Exists(Path.Combine(root, x)) && !Directory.Exists(Path.Combine(root, x))) > 0);
     }
 
-    /// <summary>Moves the stars of what was moved with it: a file's own, or those of every file inside a folder.</summary>
+    /// <summary>Moves the stars of what was moved with it: its own, and for a folder those of everything inside.</summary>
     private static void MoveStars(string root, string oldRelative, string newRelative)
     {
         var from = StarKey(oldRelative);
@@ -851,6 +851,105 @@ public class ProjectContentService : IProjectContentService
     }
 
     #endregion
+
+    public OperationResult RenameFolder(string projectPath, string relativePath, string newName)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            return OperationResult.Refused("That folder is not part of this project.");
+
+        var folder = new DirectoryInfo(path);
+        if (!folder.Exists)
+            return OperationResult.Refused("That folder no longer exists. Refresh and try again.");
+
+        if (IsLinkElsewhere(folder))
+            return OperationResult.Refused($"\"{folder.Name}\" is a link to somewhere else, so it can't be renamed.");
+
+        newName = (newName ?? string.Empty).Trim();
+        if (newName.Length > ProjectNaming.MaxDisplayNameLength)
+            return OperationResult.Refused($"Keep the name to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
+
+        var folderName = ProjectNaming.Normalize(newName);
+        if (ProjectNaming.GetFolderProblem(folderName) is { } problem)
+            return OperationResult.Refused(problem);
+
+        // The path as it is on disk, whatever case it was asked for in.
+        var parent = folder.Parent!;
+        var current = parent.EnumerateDirectories().FirstOrDefault(x => x.Name.Equals(folder.Name, StringComparison.OrdinalIgnoreCase))?.Name ?? folder.Name;
+        var from = Path.Combine(parent.FullName, current);
+        var to = Path.Combine(parent.FullName, folderName);
+        var moves = !string.Equals(current, folderName, StringComparison.Ordinal);
+        if (!string.Equals(current, folderName, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(to) || File.Exists(to)))
+            return OperationResult.Refused($"There is already something named \"{folderName}\" here.");
+
+        var moved = false;
+        try
+        {
+            // Read before anything moves: a settings file that can't be read is not written over.
+            var settingsPath = Path.Combine(from, FolderSettingsFileName);
+            var settings = new JsonObject();
+            if (File.Exists(settingsPath))
+            {
+                try
+                {
+                    settings = JsonNode.Parse(ReadShared(settingsPath)) as JsonObject
+                        ?? throw new JsonException("The settings file isn't a JSON object.");
+                }
+                catch (JsonException)
+                {
+                    return OperationResult.Refused("The folder's settings file can't be read, so Jot hasn't renamed the folder.");
+                }
+            }
+
+            if (moves)
+            {
+                var renamed = FolderRename.Move(from, to, "this folder");
+                if (!renamed.Succeeded)
+                    return renamed;
+
+                moved = true;
+            }
+
+            // What was typed is the folder's title, whatever its name on disk had to become.
+            settings[nameof(FolderSettings.Name)] = newName;
+            settingsPath = Path.Combine(to, FolderSettingsFileName);
+            var temp = settingsPath + ".jot-tmp";
+            try
+            {
+                File.WriteAllText(temp, settings.ToJsonString(JsonOptions));
+                Replace(temp, settingsPath);
+            }
+            finally
+            {
+                TryDelete(temp);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // All or nothing: a folder with its old title under a new name would be neither.
+            if (moved)
+            {
+                try
+                {
+                    FolderRename.Move(to, from, "this folder");
+                }
+                catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+                {
+                    MoveStars(root, Path.GetRelativePath(root, from), Path.GetRelativePath(root, to));
+                    return OperationResult.Success($"The folder is now \"{folderName}\", but Jot couldn't save its title: {ex.Message}");
+                }
+            }
+
+            return OperationResult.Refused(IsInUse(ex, isFolder: true)
+                ? $"Jot couldn't rename \"{current}\": something in it is open in another program. Close it there and try again."
+                : $"Jot couldn't rename \"{current}\": {ex.Message}");
+        }
+
+        // Stars are kept by path, so those of the folder and of everything in it are moved to the new one.
+        if (moves)
+            MoveStars(root, Path.GetRelativePath(root, from), Path.GetRelativePath(root, to));
+
+        return OperationResult.Success();
+    }
 
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath)
     {
@@ -1185,6 +1284,8 @@ public class ProjectContentService : IProjectContentService
                 if (!renamed.Succeeded)
                     return renamed;
 
+                // A folder can be starred before it is renamed, and so can what is in it.
+                MoveStars(root, Path.GetRelativePath(root, path), Path.GetRelativePath(root, target));
                 path = target;
             }
 

@@ -461,6 +461,10 @@ try
     Make("kitchen/ideas/folder.json", "{}");
     Make("kitchen/ideas/tiles.md");
     Make("kitchen-two/stays.md");
+    Make("attic/box.md");
+    content.SetStarred(notes, "kitchen", true);
+    content.SetStarred(notes, "kitchen/ideas", true);
+    content.SetStarred(notes, "kitchen-two", true);
     content.SetStarred(notes, "plan.md", true);
     content.SetStarred(notes, "kitchen/ideas/tiles.md", true);
     content.SetStarred(notes, "kitchen-two/stays.md", true);
@@ -485,8 +489,24 @@ try
 
     result = content.Delete(notes, "kitchen");
     Equal("a folder is deleted with everything in it", true, result.Succeeded && !Has("kitchen"));
-    Equal("the stars of what was in it go", false, Starred("kitchen/ideas/tiles.md"));
+    Equal("the stars of what was in it go", false, Starred("kitchen/ideas/tiles.md") || Starred("kitchen/ideas"));
+    Equal("and the folder's own", false, Starred("kitchen"));
     Equal("a folder with a like name is left alone", true, Has("kitchen-two/stays.md") && Starred("kitchen-two/stays.md"));
+    Equal("another folder keeps its star", true, Starred("kitchen-two"));
+    Equal("a starred folder is listed first", "kitchen-two True", content.List(notes, "").Entries.Select(x => $"{x.Name} {x.IsStarred}").First());
+
+    content.Move(notes, "kitchen-two", "attic");
+    Equal("a folder's star moves with it", true, Starred("attic/kitchen-two") && !Starred("kitchen-two"));
+    Equal("and so do those inside it", true, Starred("attic/kitchen-two/stays.md"));
+    content.SetStarred(notes, "attic/kitchen-two", false);
+    Equal("a folder's star can be taken away, leaving those inside", true, !Starred("attic/kitchen-two") && Starred("attic/kitchen-two/stays.md"));
+
+    Make("Loft Space/beam.md");
+    content.SetStarred(notes, "Loft Space", true);
+    content.SetStarred(notes, "Loft Space/beam.md", true);
+    content.AdoptFolder(notes, "Loft Space", "loft-space");
+    Equal("stars follow a folder renamed when it is adopted", true, Starred("loft-space") && Starred("loft-space/beam.md"));
+    Equal("nothing missing can be starred", false, content.SetStarred(notes, "gone", true).Succeeded);
 
     Equal("saving what was deleted doesn't make it again", false, content.WriteFile(notes, "plan.md", "typed", null).Succeeded || Has("plan.md"));
     Equal("what has gone is refused", false, content.Delete(notes, "plan.md").Succeeded);
@@ -508,6 +528,90 @@ try
 finally
 {
     Directory.Delete(doomed, recursive: true);
+}
+
+// ----- Renaming folders. -----
+
+var renaming = Directory.CreateTempSubdirectory("jot-tests-").FullName;
+try
+{
+    var content = new ProjectContentService(useRecycleBin: false);
+    string Full(string path) => Path.Combine(renaming, path);
+    void Make(string path, string text = "x")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Full(path))!);
+        File.WriteAllText(Full(path), text);
+    }
+
+    bool Has(string path) => File.Exists(Full(path)) || Directory.Exists(Full(path));
+    bool Starred(string path) => File.ReadAllText(Full("project.json")).Contains($"\"{path}\"");
+    string Listed(string folder) => string.Join(';', content.List(renaming, folder).Entries.Select(x => $"{x.Name}={x.DisplayName}"));
+
+    Make("project.json", "{ \"Name\": \"Project\" }");
+    Make("house/kitchen/folder.json", "{ \"Name\": \"Kitchen\", \"Other\": 1 }");
+    Make("house/kitchen/quote.md", "# Quote");
+    Make("house/kitchen/quote.assets/a.png");
+    Make("house/kitchen/ideas/tiles.md");
+    Make("house/kitchen-two/stays.md");
+    Make("house/taken.txt");
+    Make("links.md", "[[kitchen/Quote]] [q](house/kitchen/quote.md)");
+    content.SetStarred(renaming, "house/kitchen", true);
+    content.SetStarred(renaming, "house/kitchen/ideas/tiles.md", true);
+    content.SetStarred(renaming, "house/kitchen-two/stays.md", true);
+    var written = File.GetLastWriteTimeUtc(Full("house/kitchen/quote.md"));
+
+    var result = content.RenameFolder(renaming, "house/kitchen", "  The Galley! ");
+    Equal("a folder is renamed", "True ", $"{result.Succeeded} {result.Reason}");
+    Equal("to a name that follows the rules", true, !Has("house/kitchen") && Has("house/the-galley/ideas/tiles.md") && Has("house/the-galley/quote.assets/a.png"));
+    Equal("and is called what was typed", true, Listed("house").Contains("the-galley=The Galley!"));
+    Equal("other settings of the folder are kept", true, File.ReadAllText(Full("house/the-galley/folder.json")).Contains("\"Other\": 1"));
+    Equal("its star follows", true, Starred("house/the-galley") && !Starred("house/kitchen"));
+    Equal("and the stars inside", true, Starred("house/the-galley/ideas/tiles.md"));
+    Equal("a folder with a like name keeps its own", true, Starred("house/kitchen-two/stays.md"));
+    Equal("what is inside isn't rewritten, so an open note can still be saved", written, File.GetLastWriteTimeUtc(Full("house/the-galley/quote.md")));
+    Equal("links are left as they are, as when a folder is moved", "[[kitchen/Quote]] [q](house/kitchen/quote.md)", File.ReadAllText(Full("links.md")));
+
+    Equal("only the title changing", true, content.RenameFolder(renaming, "house/the-galley", "the galley").Succeeded);
+    Equal("keeps the folder where it is", true, Listed("house").Contains("the-galley=the galley") && Starred("house/the-galley"));
+
+    result = content.RenameFolder(renaming, "house/the-galley", "Kitchen two");
+    Equal("another folder's name is refused", "False There is already something named \"kitchen-two\" here.", $"{result.Succeeded} {result.Reason}");
+    Make("house/notes", "a file with no ending");
+    Equal("and a file's", false, content.RenameFolder(renaming, "house/the-galley", "Notes").Succeeded);
+    Equal("a name with no letters or numbers", "Use at least one letter or number.", content.RenameFolder(renaming, "house/the-galley", " !! ").Reason);
+    Equal("a name Windows keeps", false, content.RenameFolder(renaming, "house/the-galley", "CON").Succeeded);
+    Equal("the plugins folder's name", false, content.RenameFolder(renaming, "house/the-galley", "Plugins").Succeeded);
+    Equal("a name too long", false, content.RenameFolder(renaming, "house/the-galley", new string('a', 101)).Succeeded);
+    Equal("a refused folder is as it was", true, Listed("house").Contains("the-galley=the galley"));
+    Equal("a file isn't renamed this way", false, content.RenameFolder(renaming, "house/taken.txt", "New").Succeeded);
+    Equal("nor the project", false, content.RenameFolder(renaming, "", "New").Succeeded);
+    Equal("nor anything outside it", false, content.RenameFolder(renaming, "..", "New").Succeeded);
+    Equal("nor what has gone", false, content.RenameFolder(renaming, "house/kitchen", "New").Succeeded);
+
+    Make("Recipes/soup.md");
+    content.SetStarred(renaming, "Recipes/soup.md", true);
+    Equal("a folder made outside Jot can be renamed in case only", true, content.RenameFolder(renaming, "Recipes", "recipes").Succeeded);
+    Equal("which changes it on disk", true, new DirectoryInfo(renaming).EnumerateDirectories().Any(x => x.Name == "recipes"));
+    Equal("with its star", true, Starred("recipes/soup.md"));
+
+    Make("broken/folder.json", "{ not json");
+    Equal("a settings file that can't be read stops it", false, content.RenameFolder(renaming, "broken", "Mended").Succeeded);
+    Equal("and is left alone", "{ not json", File.ReadAllText(Full("broken/folder.json")));
+
+    if (OperatingSystem.IsWindows())
+    {
+        using (new FileStream(Full("house/the-galley/quote.md"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            result = content.RenameFolder(renaming, "house/the-galley", "Scullery");
+            Equal("a folder with a file in use is refused", true, !result.Succeeded && result.Reason!.Contains("open in another program"));
+        }
+
+        Equal("and stays", true, Has("house/the-galley/quote.md") && !Has("house/scullery") && Starred("house/the-galley"));
+    }
+}
+finally
+{
+    Directory.Delete(renaming, recursive: true);
 }
 
 // ----- Noticing changes made by other programs. -----

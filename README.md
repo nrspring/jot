@@ -96,8 +96,9 @@ out.
 | Make a note, or another kind of file | The new-file button above the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. It is made inside the selected folder. |
 | Make a folder | The new-folder button, next to it. It is made inside the selected folder. |
 | Rename the project | Click its name above the file list, type, and press `Enter` (`Esc` cancels). |
+| Rename a folder | Right-click it in the list and choose **Rename…**. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files and stars follow. As when a folder is moved, links to what is in it are not rewritten. |
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
-| Star a file | The star beside its name, or right-click it in the list. Starred files are listed first in their folder. |
+| Star a file or folder | Right-click it in the list, or for an open file use the star beside its name. What is starred is listed first in the folder it is in. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
 | Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
@@ -733,7 +734,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links, exporting, deleting, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, exporting, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

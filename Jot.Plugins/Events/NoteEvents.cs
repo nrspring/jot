@@ -62,16 +62,16 @@ public sealed record NoteRenamingArgs(string ProjectName, string ProjectPath, st
 public sealed record NoteRenamedArgs(string ProjectName, string ProjectPath, string RelativePath, string FullPath, string OldTitle, string NewTitle)
     : NoteArgs(ProjectName, ProjectPath, RelativePath, FullPath);
 
-/// <summary>A note or folder about to be moved to another folder.</summary>
+/// <summary>A note or folder about to be moved to another folder, or a folder about to be renamed.</summary>
 /// <param name="ProjectName">The project's display name.</param>
 /// <param name="ProjectPath">The project folder's full path.</param>
 /// <param name="RelativePath">What is being moved, as it is now.</param>
 /// <param name="FullPath">Its full path as it is now.</param>
-/// <param name="TargetFolderRelativePath">The folder it is going to, relative to the project folder. Empty for the project folder itself.</param>
+/// <param name="TargetFolderRelativePath">The folder it is going to, relative to the project folder. Empty for the project folder itself. For a rename, the folder it is already in.</param>
 public sealed record NoteMovingArgs(string ProjectName, string ProjectPath, string RelativePath, string FullPath, string TargetFolderRelativePath)
     : NoteArgs(ProjectName, ProjectPath, RelativePath, FullPath);
 
-/// <summary>A note or folder that has been moved.</summary>
+/// <summary>A note or folder that has been moved, or a folder that has been renamed.</summary>
 /// <param name="ProjectName">The project's display name.</param>
 /// <param name="ProjectPath">The project folder's full path.</param>
 /// <param name="RelativePath">Its new path.</param>
