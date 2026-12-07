@@ -874,7 +874,7 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     partial void OnSelectedNodeChanged(FolderNode? value)
     {
-        if (_selecting || value is not { IsPlaceholder: false })
+        if (_selecting || IsPickingSeveral || value is not { IsPlaceholder: false })
             return;
 
         var opensAnotherFile = value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase);
@@ -909,6 +909,18 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             OpenDocument(value.RelativePath, value.Name);
             AnnounceNoteOpened(value.RelativePath);
         }
+    }
+
+    /// <summary>Set by the view while items are being picked out of the list, so that picking one doesn't open it.</summary>
+    public bool IsPickingSeveral { get; set; }
+
+    /// <summary>Selects an item that was clicked on and shows it, even if it was already the selected one.</summary>
+    public void ShowChosen(FolderNode node)
+    {
+        if (SelectedNode != node)
+            SelectedNode = node;
+        else
+            OnSelectedNodeChanged(node);
     }
 
     /// <summary>Puts the selection back on the open document.</summary>
@@ -1793,44 +1805,63 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     #region Moving
 
     /// <summary>
-    /// Moves a folder or file into the folder <paramref name="target"/> is (or, for a file, the folder it is in). A null
-    /// target is the project itself. Does nothing if it would go where it already is.
+    /// Moves folders and files into the folder <paramref name="target"/> is (or, for a file, the folder it is in). A null
+    /// target is the project itself. Whatever is there already is left alone. What can't be moved is named with the
+    /// reason; the rest still go.
     /// </summary>
-    public async Task MoveNodeAsync(FolderNode source, FolderNode? target)
+    /// <returns>What was moved, as it now is in the list.</returns>
+    public async Task<IReadOnlyList<FolderNode>> MoveNodesAsync(IReadOnlyList<FolderNode> sources, FolderNode? target)
     {
-        if (source.IsPlaceholder)
-            return;
-
         var targetFolder = target is null ? string.Empty : FolderOf(target);
         var separator = Path.DirectorySeparatorChar;
         bool Inside(string path, string folder) =>
             path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + separator, StringComparison.OrdinalIgnoreCase);
 
-        if (string.Equals(Path.GetDirectoryName(source.RelativePath) ?? string.Empty, targetFolder, StringComparison.OrdinalIgnoreCase))
-            return;
+        var moving = sources
+            .Where(x => !x.IsPlaceholder && !string.Equals(Path.GetDirectoryName(x.RelativePath) ?? string.Empty, targetFolder, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (moving.Count == 0)
+            return [];
 
-        if (source.IsFolder && Inside(targetFolder, source.RelativePath))
-        {
-            ShowToast("A folder can't be moved into itself.");
-            return;
-        }
-
-        // What is open is written first: to its old place if it is the thing being moved, so the edits come along, and because the tree is read again afterwards.
+        // What is open is written first: to its old place if it is being moved, so the edits come along, and because the tree is read again afterwards.
         if (!await TrySaveAsync(force: false))
-            return;
+            return [];
 
-        var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, source.RelativePath, FullPathFor(source.RelativePath), targetFolder));
-        var result = veto is null ? content.Move(Project.Path, source.RelativePath, targetFolder) : OperationResult.Refused(veto.Message);
-        if (!result.Succeeded)
+        var moves = new List<(string OldPath, string NewPath)>();
+        var problems = new List<string>();
+        foreach (var source in moving)
         {
-            ShowToast(result.Reason ?? "Jot couldn't move that.");
-            return;
+            if (source.IsFolder && Inside(targetFolder, source.RelativePath))
+            {
+                problems.Add("A folder can't be moved into itself.");
+                continue;
+            }
+
+            var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, source.RelativePath, FullPathFor(source.RelativePath), targetFolder));
+            var result = veto is null ? content.Move(Project.Path, source.RelativePath, targetFolder) : OperationResult.Refused(veto.Message);
+            if (result.Succeeded)
+                moves.Add((source.RelativePath, Path.Combine(targetFolder, source.FolderName)));
+            else
+                problems.Add(result.Reason ?? $"Jot couldn't move \"{source.Name}\".");
         }
+
+        if (problems.Count > 0)
+            ShowToast(string.Join(" ", problems));
+
+        if (moves.Count == 0)
+            return [];
 
         PageError = null;
-        var oldPath = source.RelativePath;
-        var newPath = Path.Combine(targetFolder, source.FolderName);
-        string Remap(string path) => Inside(path, oldPath) ? newPath + path[oldPath.Length..] : path;
+        string Remap(string path)
+        {
+            foreach (var (oldPath, newPath) in moves)
+            {
+                if (Inside(path, oldPath))
+                    return newPath + path[oldPath.Length..];
+            }
+
+            return path;
+        }
 
         if (DocumentPath is { } document)
             DocumentPath = Remap(document);
@@ -1838,17 +1869,23 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         if (_announcedNote is { } announced)
             _announcedNote = Remap(announced);
 
-        plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), oldPath));
+        foreach (var (oldPath, newPath) in moves)
+            plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), oldPath));
 
-        // Show it where it is now, and keep the same note open.
+        // Show them where they are now, and keep the same note open.
         RebuildTree(Remap, targetFolder);
-        if (FindNode(newPath) is { } moved)
+        var moved = moves.Select(x => FindNode(x.NewPath)).OfType<FolderNode>().ToList();
+
+        // The open document stays the selected one if it was among them.
+        if ((moved.FirstOrDefault(x => x.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase)) ?? moved.FirstOrDefault()) is { } first)
         {
             _selecting = true;
-            SelectedNode = moved;
-            CurrentPath = FolderOf(moved);
+            SelectedNode = first;
+            CurrentPath = FolderOf(first);
             _selecting = false;
         }
+
+        return moved;
     }
 
     /// <summary>
@@ -1916,23 +1953,23 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     #region Deleting
 
-    /// <summary>What the confirmation is about, relative to the project folder.</summary>
-    private string? _deletePath;
+    /// <summary>What the confirmation is about, relative to the project folder. Empty when nothing is being asked.</summary>
+    private IReadOnlyList<string> _deletePaths = [];
 
     /// <summary>True while the user is being asked whether to delete something.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHtmlVisible))]
     private bool isDeleteVisible;
 
-    /// <summary>"Delete this note?", "Delete this file?" or "Delete this folder?".</summary>
+    /// <summary>"Delete this note?", "Delete this file?", "Delete this folder?" or "Delete these 3 items?".</summary>
     [ObservableProperty]
     private string deleteTitle = string.Empty;
 
-    /// <summary>What the list calls the thing to be deleted.</summary>
+    /// <summary>What the list calls what is to be deleted, one to a line.</summary>
     [ObservableProperty]
     private string deleteName = string.Empty;
 
-    /// <summary>Where it is on disk, from the project folder.</summary>
+    /// <summary>Where it is on disk, from the project folder. Empty for several, whose lines say where each is.</summary>
     [ObservableProperty]
     private string deleteLocation = string.Empty;
 
@@ -1949,31 +1986,52 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
 
     private bool _deleteToRecycleBin;
 
-    /// <summary>Asks the user whether to delete a file or folder of the list. Nothing is touched until they say so.</summary>
-    public void AskToDelete(FolderNode node)
+    /// <summary>How many of several items the question names before it just counts the rest.</summary>
+    private const int DeleteNamesShown = 8;
+
+    /// <summary>
+    /// Asks the user whether to delete files and folders of the list. Nothing is touched until they say so. If any one of
+    /// them can't be deleted, its reason is given and nothing is asked.
+    /// </summary>
+    public void AskToDelete(IReadOnlyList<FolderNode> nodes)
     {
-        if (node.IsPlaceholder)
-            return;
-
-        // A running plugin's files are locked, so the folder would only be half deleted.
-        if (node.IsFolder && pluginCatalog.Plugins.FirstOrDefault(x => x.Status is PluginStatus.Loaded or PluginStatus.Failed
-                && IsWithin(x.FolderPath, FullPathFor(node.RelativePath))) is { } plugin)
+        var doomed = new List<(FolderNode Node, DeletePreview Preview)>();
+        foreach (var node in nodes.Where(x => !x.IsPlaceholder))
         {
-            ShowToast($"This folder holds the plugin \"{plugin.Name}\", which Jot is using. Remove it in Administration first.");
-            return;
+            // A running plugin's files are locked, so the folder would only be half deleted.
+            if (node.IsFolder && pluginCatalog.Plugins.FirstOrDefault(x => x.Status is PluginStatus.Loaded or PluginStatus.Failed
+                    && IsWithin(x.FolderPath, FullPathFor(node.RelativePath))) is { } plugin)
+            {
+                ShowToast($"{(nodes.Count == 1 ? "This folder" : $"\"{node.Name}\"")} holds the plugin \"{plugin.Name}\", which Jot is using. Remove it in Administration first.");
+                return;
+            }
+
+            var preview = content.PreviewDelete(Project.Path, node.RelativePath);
+            if (preview.Problem is not null)
+            {
+                ShowToast(preview.Problem);
+                return;
+            }
+
+            doomed.Add((node, preview));
         }
 
-        var preview = content.PreviewDelete(Project.Path, node.RelativePath);
-        if (preview.Problem is not null)
-        {
-            ShowToast(preview.Problem);
+        if (doomed.Count == 0)
             return;
-        }
 
-        var isNote = !preview.IsFolder && node.RelativePath.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase);
-        var kind = preview.IsFolder ? "folder" : isNote ? "note" : "file";
-        _deletePath = node.RelativePath;
-        _deleteToRecycleBin = preview.ToRecycleBin;
+        _deletePaths = doomed.Select(x => x.Node.RelativePath).ToList();
+        _deleteToRecycleBin = doomed.All(x => x.Preview.ToRecycleBin);
+        if (doomed is [var (only, about)])
+            DescribeDeletingOne(only, about);
+        else
+            DescribeDeletingSeveral(doomed);
+
+        IsDeleteVisible = true;
+    }
+
+    private void DescribeDeletingOne(FolderNode node, DeletePreview preview)
+    {
+        var kind = KindOf(node, preview);
         DeleteTitle = $"Delete this {kind}?";
         DeleteName = node.Name;
         DeleteLocation = node.RelativePath.Replace('\\', '/');
@@ -1982,10 +2040,58 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             ? "It goes to the Recycle Bin, so you can get it back from there."
             : "It is deleted for good. This can't be undone.";
         DeleteButtonText = $"Delete {kind}";
-        IsDeleteVisible = true;
     }
 
-    private static string DescribeContents(DeletePreview preview)
+    private void DescribeDeletingSeveral(IReadOnlyList<(FolderNode Node, DeletePreview Preview)> doomed)
+    {
+        // "3 notes" when they are all one kind, "3 items" when they aren't.
+        var kinds = doomed.Select(x => KindOf(x.Node, x.Preview)).Distinct().ToList();
+        var what = $"{doomed.Count} {(kinds.Count == 1 ? kinds[0] : "item")}s";
+
+        var lines = doomed.Take(DeleteNamesShown)
+            .Select(x => Path.GetDirectoryName(x.Node.RelativePath) is { Length: > 0 } folder ? $"{x.Node.Name}  (in {folder.Replace('\\', '/')})" : x.Node.Name)
+            .ToList();
+        if (doomed.Count > DeleteNamesShown)
+            lines.Add($"and {doomed.Count - DeleteNamesShown} more");
+
+        var previews = doomed.Select(x => x.Preview).ToList();
+        var forGood = previews.Count(x => !x.ToRecycleBin);
+
+        DeleteTitle = $"Delete these {what}?";
+        DeleteName = string.Join(Environment.NewLine, lines);
+        DeleteLocation = string.Empty;
+        DeleteContents = DescribeContents(previews);
+        DeleteFate = forGood == 0 ? "They go to the Recycle Bin, so you can get them back from there."
+            : forGood == previews.Count ? "They are deleted for good. This can't be undone."
+            : $"{forGood} of them can't go to the Recycle Bin and will be deleted for good.";
+        DeleteButtonText = $"Delete {what}";
+    }
+
+    private static string KindOf(FolderNode node, DeletePreview preview) =>
+        preview.IsFolder ? "folder"
+        : node.RelativePath.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) ? "note"
+        : "file";
+
+    /// <summary>What goes with several things: what is in the folders among them, and the pictures of the notes.</summary>
+    private static string DescribeContents(IReadOnlyList<DeletePreview> previews)
+    {
+        var folders = previews.Where(x => x.IsFolder).ToList();
+        var inFolders = new DeletePreview(null, true, folders.Sum(x => x.Files), folders.Sum(x => x.Folders), Pictures: folders.Sum(x => x.Pictures));
+        var withPictures = previews.Where(x => !x.IsFolder && x.AssetsFolder is not null).ToList();
+        var pictures = withPictures.Sum(x => x.Pictures);
+
+        var sentences = new List<string>();
+        if (inFolders.Files + inFolders.Folders + inFolders.Pictures > 0)
+            sentences.Add(DescribeContents(inFolders, folders.Count == 1 ? "in the folder" : "in the folders"));
+        if (withPictures is [var one])
+            sentences.Add($"The pictures folder {one.AssetsFolder} is deleted with its note.");
+        else if (withPictures.Count > 1)
+            sentences.Add($"The notes' pictures folders ({pictures} {(pictures == 1 ? "file" : "files")} in all) are deleted with them.");
+
+        return string.Join(" ", sentences);
+    }
+
+    private static string DescribeContents(DeletePreview preview, string inside = "in it")
     {
         static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 
@@ -2011,35 +2117,36 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             _ => $"{string.Join(", ", parts.Take(parts.Count - 1))} and {parts[^1]}",
         };
 
-        return list is null ? "There are no files in it." : $"Everything in it is deleted too: {list}.";
+        return list is null ? "There are no files in it." : $"Everything {inside} is deleted too: {list}.";
     }
 
     [RelayCommand]
     public void CancelDelete()
     {
         IsDeleteVisible = false;
-        _deletePath = null;
+        _deletePaths = [];
     }
 
-    /// <summary>The user said yes. The tabs do the deleting, since another tab on this project may have the file open.</summary>
+    /// <summary>The user said yes. The tabs do the deleting, since another tab on this project may have a file open.</summary>
     [RelayCommand]
     public Task ConfirmDelete()
     {
-        if (_deletePath is not { } path)
+        var paths = _deletePaths;
+        if (paths.Count == 0)
             return Task.CompletedTask;
 
         CancelDelete();
-        return MainWindow.SendMessage(this, AppMessageConstants.DELETE_ITEM, path);
+        return MainWindow.SendMessage(this, AppMessageConstants.DELETE_ITEMS, paths);
     }
 
     /// <summary>
-    /// Gets ready for a file or folder to be deleted. If the open document is part of it, what was typed is saved (so the
+    /// Gets ready for files and folders to be deleted. If the open document is among them, what was typed is saved (so the
     /// copy in the Recycle Bin is up to date) and nothing more is saved until <see cref="FinishDelete"/>.
     /// </summary>
     /// <returns>True if saving is now held, which <see cref="FinishDelete"/> must be told.</returns>
-    public async Task<bool> HoldForDeleteAsync(string relativePath)
+    public async Task<bool> HoldForDeleteAsync(IReadOnlyList<string> relativePaths)
     {
-        if (DocumentPath is not { } open || !IsWithin(open, relativePath))
+        if (DocumentPath is not { } open || !relativePaths.Any(x => IsWithin(open, x)))
             return false;
 
         // If it can't be saved it is deleted all the same: the user has said they don't want it.
@@ -2050,18 +2157,32 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     }
 
     /// <summary>Deletes, and says how it went. Every page on the project must have been held first.</summary>
-    public void Delete(string relativePath)
+    public void Delete(IReadOnlyList<string> relativePaths)
     {
-        var name = Path.GetFileName(relativePath);
-        var result = content.Delete(Project.Path, relativePath);
-        if (!result.Succeeded)
-            ShowToast(result.Reason ?? "Jot couldn't delete that.");
-        else if (result.Reason is not null)
-            ShowToast(result.Reason);
-        else
-            ShowToast(_deleteToRecycleBin ? $"Moved \"{name}\" to the Recycle Bin." : $"Deleted \"{name}\".", good: true);
+        var problems = new List<string>();
+        var deleted = new List<string>();
+        foreach (var path in relativePaths)
+        {
+            var result = content.Delete(Project.Path, path);
+            if (result.Succeeded)
+                deleted.Add(path);
 
-        if (result.Succeeded)
+            // A delete that worked can still have something to say.
+            if (!result.Succeeded || result.Reason is not null)
+                problems.Add(result.Reason ?? $"Jot couldn't delete \"{Path.GetFileName(path)}\".");
+        }
+
+        if (problems.Count > 0)
+        {
+            ShowToast(string.Join(" ", problems));
+        }
+        else
+        {
+            var what = deleted.Count == 1 ? $"\"{Path.GetFileName(deleted[0])}\"" : $"{deleted.Count} items";
+            ShowToast(_deleteToRecycleBin ? $"Moved {what} to the Recycle Bin." : $"Deleted {what}.", good: true);
+        }
+
+        if (deleted.Count > 0)
             PageError = null;
     }
 
@@ -2069,10 +2190,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     /// After a delete, whether or not it worked: closes the open document if its file has gone, lets saving carry on
     /// otherwise, and reads the list again.
     /// </summary>
-    public void FinishDelete(string relativePath, bool held)
+    public void FinishDelete(IReadOnlyList<string> relativePaths, bool held)
     {
         // Closed before saving is let go, so nothing still waiting to save writes the file back.
-        if (DocumentPath is { } open && IsWithin(open, relativePath) && !File.Exists(FullPathFor(open)))
+        if (DocumentPath is { } open && relativePaths.Any(x => IsWithin(open, x)) && !File.Exists(FullPathFor(open)))
             CloseDocument();
 
         if (held)

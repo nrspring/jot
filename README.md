@@ -99,10 +99,10 @@ out.
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
 | Star a file | The star beside its name, or right-click it in the list. Starred files are listed first in their folder. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
-| Move a file or folder | Drag it onto another folder in the list. |
+| Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
-| Delete a file or folder | Right-click it and choose **Delete…**, then confirm. |
+| Delete files and folders | Right-click one and choose **Delete…**, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |
 | Check at once for changes made by another program | The circular arrow above the file list. |
 
 **Deleting** asks first, naming what will go. A note takes its pictures folder (`plan.assets`) with it, and a folder

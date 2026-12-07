@@ -120,8 +120,11 @@ public partial class ProjectView : UserControl
     private Point _dragOrigin;
     private FolderNode? _pressed;
 
-    /// <summary>The item of this tree being dragged, only while it is. Otherwise what is dragged over comes from outside.</summary>
-    private FolderNode? _dragged;
+    /// <summary>The items of this tree being dragged, only while they are. Otherwise what is dragged over comes from outside.</summary>
+    private IReadOnlyList<FolderNode>? _dragged;
+
+    /// <summary>True if what was pressed was already selected, so letting go without dragging chooses it alone.</summary>
+    private bool _pressedWasSelected;
     private TreeViewItem? _dropHighlight;
 
     private ContextMenu? _treeMenu;
@@ -137,7 +140,9 @@ public partial class ProjectView : UserControl
     {
         FileTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
         FileTree.AddHandler(PointerMovedEvent, OnTreePointerMoved, RoutingStrategies.Tunnel);
-        FileTree.AddHandler(PointerReleasedEvent, (_, _) => _dragPress = null, RoutingStrategies.Tunnel);
+        // Heard after the tree has done its selecting.
+        FileTree.AddHandler(PointerPressedEvent, (_, _) => EndPicking(), RoutingStrategies.Bubble, handledEventsToo: true);
+        FileTree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel);
         FileTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
         FileTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ClearDropHighlight());
         FileTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
@@ -326,8 +331,13 @@ public partial class ProjectView : UserControl
 
         menu.Items.Add(copy);
         menu.Items.Add(new Separator());
-        var delete = new MenuItem { Header = "Delete…" }.WithIcon(JotIcons.Trash).AsDanger();
-        delete.Click += (_, _) => _viewModel?.AskToDelete(node);
+        // On one of several selected items, delete means all of them. The rest of the menu is about the one clicked.
+        var doomed = IsOneOfSeveral(node) ? SelectedItemsToActOn() : [];
+        if (doomed.Count < 2)
+            doomed = [node];
+
+        var delete = new MenuItem { Header = doomed.Count > 1 ? $"Delete {doomed.Count} items…" : "Delete…" }.WithIcon(JotIcons.Trash).AsDanger();
+        delete.Click += (_, _) => _viewModel?.AskToDelete(doomed);
         menu.Items.Add(delete);
         _treeMenu = menu;
         menu.Open(item);
@@ -339,24 +349,71 @@ public partial class ProjectView : UserControl
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _dragPress = null;
+        var button = e.GetCurrentPoint(FileTree).Properties;
+        var node = ItemAt(e.Source)?.DataContext as FolderNode is { IsPlaceholder: false } found ? found : null;
 
         // A right click on a file only brings up its menu. Selecting it as well would open it here, which is not what
-        // someone choosing "Open in new tab" wants.
-        if (e.GetCurrentPoint(FileTree).Properties.IsRightButtonPressed && ItemAt(e.Source)?.DataContext is FolderNode { IsPlaceholder: false, IsFile: true })
+        // someone choosing "Open in new tab" wants. Nor does a right click on one of several selected items undo the rest.
+        if (button.IsRightButtonPressed && node is not null && (node.IsFile || IsOneOfSeveral(node)))
         {
             e.Handled = true;
             return;
         }
 
-        if (!e.GetCurrentPoint(FileTree).Properties.IsLeftButtonPressed || (e.Source as Visual)?.FindAncestorOfType<ToggleButton>(includeSelf: true) is not null)
+        if (!button.IsLeftButtonPressed || node is null || (e.Source as Visual)?.FindAncestorOfType<ToggleButton>(includeSelf: true) is not null)
             return;
 
-        if (ItemAt(e.Source)?.DataContext is FolderNode { IsPlaceholder: false } node)
+        // Ctrl and Shift pick items out to be dragged together, without opening any of them.
+        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Shift)) != 0)
         {
-            _dragPress = e;
-            _pressed = node;
-            _dragOrigin = e.GetPosition(FileTree);
+            _pressedWasSelected = false;
+            if (_viewModel is not null)
+                _viewModel.IsPickingSeveral = true;
         }
+        else
+        {
+            _pressedWasSelected = FileTree.SelectedItems.Contains(node);
+
+            // Pressing one of several selected items must not drop the rest, or they couldn't be dragged.
+            if (IsOneOfSeveral(node))
+                e.Handled = true;
+        }
+
+        _dragPress = e;
+        _pressed = node;
+        _dragOrigin = e.GetPosition(FileTree);
+    }
+
+    private bool IsOneOfSeveral(FolderNode node) => FileTree.SelectedItems.Count > 1 && FileTree.SelectedItems.Contains(node);
+
+    private void EndPicking()
+    {
+        if (_viewModel is not null)
+            _viewModel.IsPickingSeveral = false;
+    }
+
+    /// <summary>A plain click on something already selected, with no drag, chooses it alone and shows it.</summary>
+    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_dragPress is null || !_pressedWasSelected || _pressed is not { } node || _viewModel is null)
+        {
+            _dragPress = null;
+            return;
+        }
+
+        _dragPress = null;
+        var several = IsOneOfSeveral(node);
+        if (several)
+        {
+            _viewModel.IsPickingSeveral = true;
+            FileTree.SelectedItems.Clear();
+            FileTree.SelectedItems.Add(node);
+            EndPicking();
+        }
+
+        // It may be selected without being open, having been picked with Ctrl or Shift.
+        if (several || (node.IsFile && !node.RelativePath.Equals(_viewModel.DocumentPath, StringComparison.OrdinalIgnoreCase)))
+            _viewModel.ShowChosen(node);
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)
@@ -375,9 +432,13 @@ public partial class ProjectView : UserControl
             return;
 
         _dragPress = null;
+        var items = ItemsToDrag(node);
+        if (items.Count == 0)
+            return;
+
         var data = new DataTransfer();
-        data.Add(DataTransferItem.CreateText(node.Name));
-        _dragged = node;
+        data.Add(DataTransferItem.CreateText(string.Join(Environment.NewLine, items.Select(x => x.Name))));
+        _dragged = items;
         try
         {
             await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
@@ -388,6 +449,22 @@ public partial class ProjectView : UserControl
             ClearDropHighlight();
         }
     }
+
+    /// <summary>
+    /// What a drag starting on <paramref name="node"/> takes: everything selected. Ctrl-clicking a selected item and
+    /// dragging takes it out of the selection, which leaves nothing to drag.
+    /// </summary>
+    private List<FolderNode> ItemsToDrag(FolderNode node) => FileTree.SelectedItems.Contains(node) ? SelectedItemsToActOn() : [];
+
+    /// <summary>The selected items. Something inside a selected folder goes with that folder, so it isn't listed again.</summary>
+    private List<FolderNode> SelectedItemsToActOn()
+    {
+        var selected = FileTree.SelectedItems.OfType<FolderNode>().Where(x => !x.IsPlaceholder).ToList();
+        return selected.Where(x => !selected.Any(folder => folder != x && folder.IsFolder && IsInside(x.RelativePath, folder.RelativePath))).ToList();
+    }
+
+    private static bool IsInside(string path, string folder) =>
+        path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The folder a drop would land in: the folder under the pointer, the folder a file is in, or the project itself over
@@ -414,7 +491,7 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>
-    /// Where the item being dragged within the tree would go. False when that is where it already is, or a folder would
+    /// Where the items being dragged within the tree would go. False when they are all there already, or a folder would
     /// go inside itself.
     /// </summary>
     private bool TryGetDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
@@ -427,12 +504,10 @@ public partial class ProjectView : UserControl
         }
 
         var folderPath = folder?.RelativePath ?? string.Empty;
-        var separator = Path.DirectorySeparatorChar;
-        if (string.Equals(Path.GetDirectoryName(dragged.RelativePath) ?? string.Empty, folderPath, StringComparison.OrdinalIgnoreCase))
+        if (dragged.Any(x => x.IsFolder && IsInside(folderPath, x.RelativePath)))
             return false;
 
-        return !(dragged.IsFolder && (folderPath.Equals(dragged.RelativePath, StringComparison.OrdinalIgnoreCase)
-                                      || folderPath.StartsWith(dragged.RelativePath + separator, StringComparison.OrdinalIgnoreCase)));
+        return dragged.Any(x => !string.Equals(Path.GetDirectoryName(x.RelativePath) ?? string.Empty, folderPath, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The files being dragged in from outside Jot (from Explorer, say), as paths on this computer.</summary>
@@ -500,7 +575,7 @@ public partial class ProjectView : UserControl
             if (allowed)
             {
                 // The move rebuilds the tree, so let the drag finish first.
-                Dispatcher.UIThread.Post(() => _ = viewModel.MoveNodeAsync(dragged, folder), DispatcherPriority.Input);
+                Dispatcher.UIThread.Post(() => _ = MoveAndSelectAsync(viewModel, dragged, folder), DispatcherPriority.Input);
             }
 
             return;
@@ -512,6 +587,18 @@ public partial class ProjectView : UserControl
         if (found && paths.Count > 0)
             Dispatcher.UIThread.Post(() => _ = viewModel.ImportFilesAsync(paths, target), DispatcherPriority.Input);
     }
+
+    /// <summary>Moves what was dropped, and leaves all of it selected where it now is.</summary>
+    private async Task MoveAndSelectAsync(ProjectViewModel viewModel, IReadOnlyList<FolderNode> items, FolderNode? folder)
+    {
+        var moved = await viewModel.MoveNodesAsync(items, folder);
+        if (_viewModel != viewModel)
+            return;
+
+        foreach (var node in moved.Where(x => !FileTree.SelectedItems.Contains(x)))
+            FileTree.SelectedItems.Add(node);
+    }
+
     private void ClearDropHighlight()
     {
         _dropHighlight?.Classes.Set("drop-target", false);

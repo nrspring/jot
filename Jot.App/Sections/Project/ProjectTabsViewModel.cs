@@ -78,10 +78,10 @@ public partial class ProjectTabsViewModel(
     }
 
     /// <summary>
-    /// Deletes a file or folder of a project. Any tab on it may have what is going open, so each one holds off saving
+    /// Deletes files and folders of a project. Any tab on it may have what is going open, so each one holds off saving
     /// while it is deleted, and closes it afterwards rather than writing it back.
     /// </summary>
-    public async Task DeleteAsync(ProjectViewModel source, string relativePath)
+    public async Task DeleteAsync(ProjectViewModel source, IReadOnlyList<string> relativePaths)
     {
         var pages = TabsOf(source.Project.Path).Select(x => x.Project!).ToList();
         var held = new List<ProjectViewModel>();
@@ -89,16 +89,16 @@ public partial class ProjectTabsViewModel(
         {
             foreach (var page in pages)
             {
-                if (await page.HoldForDeleteAsync(relativePath))
+                if (await page.HoldForDeleteAsync(relativePaths))
                     held.Add(page);
             }
 
-            source.Delete(relativePath);
+            source.Delete(relativePaths);
         }
         finally
         {
             foreach (var page in pages)
-                page.FinishDelete(relativePath, held.Contains(page));
+                page.FinishDelete(relativePaths, held.Contains(page));
         }
     }
 

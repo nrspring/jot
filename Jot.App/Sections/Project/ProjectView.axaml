@@ -119,6 +119,7 @@
 					<Border Grid.Row="1" Classes="Divider" />
 					<TreeView x:Name="FileTree" Grid.Row="2"
 							  Margin="4"
+							  SelectionMode="Multiple"
 							  DragDrop.AllowDrop="True"
 							  ItemsSource="{Binding Tree}"
 							  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
@@ -518,7 +519,8 @@
 					<StackPanel Spacing="6">
 						<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DeleteTitle}" />
 						<TextBlock Classes="Body" FontWeight="SemiBold" Foreground="{StaticResource StrongTextBrush}" TextWrapping="Wrap" Text="{Binding DeleteName}" />
-						<TextBlock Classes="Path" TextWrapping="Wrap" Text="{Binding DeleteLocation}" />
+						<TextBlock Classes="Path" TextWrapping="Wrap" Text="{Binding DeleteLocation}"
+								   IsVisible="{Binding DeleteLocation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 					</StackPanel>
 					<TextBlock Classes="Body" TextWrapping="Wrap" Text="{Binding DeleteContents}"
 							   IsVisible="{Binding DeleteContents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

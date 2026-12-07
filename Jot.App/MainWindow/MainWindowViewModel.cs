@@ -378,7 +378,7 @@ public partial class MainWindowViewModel(
             if (_projectTabs is not null)
                 await _projectTabs.OpenInNewTabAsync(source, relativePath);
         }
-        else if (message == AppMessageConstants.DELETE_ITEM && parent is ProjectViewModel deleting && data is string doomed)
+        else if (message == AppMessageConstants.DELETE_ITEMS && parent is ProjectViewModel deleting && data is IReadOnlyList<string> doomed)
         {
             if (_projectTabs is not null)
                 await _projectTabs.DeleteAsync(deleting, doomed);
