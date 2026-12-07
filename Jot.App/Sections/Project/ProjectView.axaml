@@ -20,12 +20,13 @@
 		<!-- Tree rows follow the app's colours: a soft amber tint for the selection, a faint one for hover. -->
 		<Style Selector="TreeViewItem">
 			<Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-			<Setter Property="MinHeight" Value="32" />
+			<Setter Property="MinHeight" Value="26" />
+			<Setter Property="FontSize" Value="13" />
 			<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
 		</Style>
 		<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot">
-			<Setter Property="CornerRadius" Value="8" />
-			<Setter Property="Margin" Value="0,1" />
+			<Setter Property="CornerRadius" Value="5" />
+			<Setter Property="Margin" Value="0" />
 		</Style>
 		<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
 			<Setter Property="Background" Value="#12FFFFFF" />
@@ -53,56 +54,8 @@
 	</UserControl.Styles>
 
 	<Panel>
-	<Grid RowDefinitions="Auto,*" Margin="32,12,32,32" RowSpacing="22">
-		<!-- Header: the project's name and where it lives, refresh. -->
-		<StackPanel Grid.Row="0" Spacing="14">
-		<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-			<StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
-				<!-- The title is a button; clicking it turns it into a text box to change the name. -->
-				<Panel HorizontalAlignment="Left">
-					<Button Classes="cardlink" HorizontalAlignment="Left"
-							IsVisible="{Binding !IsRenaming}"
-							ToolTip.Tip="Click to rename this project"
-							Command="{Binding BeginRenameCommand}">
-						<StackPanel Orientation="Horizontal" Spacing="12">
-							<TextBlock Classes="PageTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="900" />
-							<PathIcon Data="{x:Static styles:JotIcons.Pencil}" Width="16" Height="16"
-									  VerticalAlignment="Center"
-									  Foreground="{StaticResource FaintTextBrush}" />
-						</StackPanel>
-					</Button>
-					<TextBox x:Name="RenameBox"
-							 IsVisible="{Binding IsRenaming}"
-							 Text="{Binding RenameText}"
-							 MinWidth="420"
-							 MinHeight="0"
-							 Padding="10,0"
-							 MaxLength="100"
-							 FontSize="26"
-							 FontWeight="Bold">
-						<TextBox.KeyBindings>
-							<KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}" />
-							<KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
-						</TextBox.KeyBindings>
-					</TextBox>
-				</Panel>
-				<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}"
-						   Text="{Binding RenameError}"
-						   IsVisible="{Binding RenameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-				<StackPanel Orientation="Horizontal" Spacing="8">
-					<PathIcon Data="{x:Static styles:JotIcons.Folder}"
-							  Width="13" Height="13"
-							  Foreground="{StaticResource FaintTextBrush}" />
-					<TextBlock Classes="Path" Text="{Binding FolderPath}" ToolTip.Tip="{Binding FolderPath}" />
-				</StackPanel>
-			</StackPanel>
-			<Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center"
-					ToolTip.Tip="Look for changes made outside Jot"
-					Command="{Binding RefreshCommand}">
-				<PathIcon Data="{x:Static styles:JotIcons.Refresh}" />
-			</Button>
-		</Grid>
-		<Border Classes="Banner negative" IsVisible="{Binding PageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+	<Grid RowDefinitions="Auto,*" Margin="6,0,6,6">
+		<Border Grid.Row="0" Classes="Banner negative" Margin="0,0,0,6" IsVisible="{Binding PageError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
 			<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
 				<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
 				<TextBlock Grid.Column="1" Text="{Binding PageError}" TextWrapping="Wrap" />
@@ -113,45 +66,76 @@
 				</Button>
 			</Grid>
 		</Border>
-		</StackPanel>
 
-		<!-- Folders and files on the left; the open document, and only that, on the right. -->
-		<Grid Grid.Row="1" ColumnDefinitions="300,Auto,*">
+		<!-- Folders and files on the left, under the project's name; the open document, and only that, on the right. -->
+		<Grid Grid.Row="1" ColumnDefinitions="250,Auto,*">
 			<Border Grid.Column="0" Classes="Card" Padding="0">
 				<Grid RowDefinitions="Auto,Auto,*">
-					<Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="16,8,8,8" ColumnSpacing="2">
-						<TextBlock Classes="Eyebrow" Text="FILES" VerticalAlignment="Center" />
-						<Button Grid.Column="1" Classes="ghost" Padding="8,6"
-								ToolTip.Tip="Make a folder in the selected folder"
-								Command="{Binding ShowNewFolderCommand}">
-							<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
-						</Button>
-						<Button Grid.Column="2" Classes="ghost" Padding="8,6"
-								ToolTip.Tip="Make a new note, or another kind of file, in the selected folder"
-								Click="OnNewFileClick">
-							<PathIcon Data="{x:Static styles:JotIcons.FilePlus}" />
-						</Button>
-					</Grid>
+					<StackPanel Grid.Row="0" Margin="10,3,3,3" Spacing="2">
+						<Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="0">
+							<!-- The project's name is a button; clicking it turns it into a text box to change the name. -->
+							<Panel VerticalAlignment="Center" Margin="0,0,4,0">
+								<Button Classes="cardlink" HorizontalAlignment="Left"
+										IsVisible="{Binding !IsRenaming}"
+										ToolTip.Tip="{Binding FolderPath, StringFormat='Click to rename this project. Its folder is {0}'}"
+										Command="{Binding BeginRenameCommand}">
+									<TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+											   Foreground="{StaticResource StrongTextBrush}" TextTrimming="CharacterEllipsis" />
+								</Button>
+								<TextBox x:Name="RenameBox"
+										 IsVisible="{Binding IsRenaming}"
+										 Text="{Binding RenameText}"
+										 MinHeight="0"
+										 Padding="6,2"
+										 MaxLength="100"
+										 FontSize="13"
+										 FontWeight="SemiBold">
+									<TextBox.KeyBindings>
+										<KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}" />
+										<KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+									</TextBox.KeyBindings>
+								</TextBox>
+							</Panel>
+							<Button Grid.Column="1" Classes="ghost tool"
+									ToolTip.Tip="Make a folder in the selected folder"
+									Command="{Binding ShowNewFolderCommand}">
+								<PathIcon Data="{x:Static styles:JotIcons.FolderPlus}" />
+							</Button>
+							<Button Grid.Column="2" Classes="ghost tool"
+									ToolTip.Tip="Make a new note, or another kind of file, in the selected folder"
+									Click="OnNewFileClick">
+								<PathIcon Data="{x:Static styles:JotIcons.FilePlus}" />
+							</Button>
+							<Button Grid.Column="3" Classes="ghost tool"
+									ToolTip.Tip="Look for changes made outside Jot"
+									Command="{Binding RefreshCommand}">
+								<PathIcon Data="{x:Static styles:JotIcons.Refresh}" />
+							</Button>
+						</Grid>
+						<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}" TextWrapping="Wrap"
+								   Text="{Binding RenameError}"
+								   IsVisible="{Binding RenameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+					</StackPanel>
 					<Border Grid.Row="1" Classes="Divider" />
 					<TreeView x:Name="FileTree" Grid.Row="2"
-							  Margin="10"
+							  Margin="4"
 							  DragDrop.AllowDrop="True"
 							  ItemsSource="{Binding Tree}"
 							  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
 							  Background="Transparent">
 						<TreeView.ItemTemplate>
 							<TreeDataTemplate ItemsSource="{Binding Children}" x:DataType="project:FolderNode">
-								<StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding FolderName}">
-									<Panel Width="16" Height="16">
-										<PathIcon Width="16" Height="16" IsVisible="{Binding IsFolder}"
+								<StackPanel Orientation="Horizontal" Spacing="7" ToolTip.Tip="{Binding FolderName}">
+									<Panel Width="14" Height="14">
+										<PathIcon Width="14" Height="14" IsVisible="{Binding IsFolder}"
 												  Data="{x:Static styles:JotIcons.Folder}"
 												  Foreground="{StaticResource AccentBrush}" />
-										<PathIcon Width="16" Height="16" IsVisible="{Binding !IsFolder}"
+										<PathIcon Width="13" Height="13" IsVisible="{Binding !IsFolder}"
 												  Data="{x:Static styles:JotIcons.File}"
-												  Foreground="{StaticResource MutedTextBrush}" />
+												  Foreground="{StaticResource FaintTextBrush}" />
 									</Panel>
 									<TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-									<PathIcon Width="12" Height="12" VerticalAlignment="Center" IsVisible="{Binding IsStarred}"
+									<PathIcon Width="10" Height="10" VerticalAlignment="Center" IsVisible="{Binding IsStarred}"
 											  Data="{x:Static styles:JotIcons.Star}"
 											  Foreground="{StaticResource AccentBrush}" />
 								</StackPanel>
@@ -161,69 +145,65 @@
 				</Grid>
 			</Border>
 
-			<GridSplitter Grid.Column="1" Width="14" Background="Transparent" ResizeDirection="Columns" />
+			<GridSplitter Grid.Column="1" Width="6" Background="Transparent" ResizeDirection="Columns" />
 
 			<Border Grid.Column="2" Classes="Card" Padding="0">
 				<Grid>
 					<!-- The open document: formatted (or as it is) to read, a text box to edit. -->
 					<Grid RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding HasDocument}">
-						<Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="26,16,16,14">
-							<StackPanel Spacing="4" VerticalAlignment="Center">
+						<Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="12,3,5,3" MinHeight="34">
+							<StackPanel Spacing="1" VerticalAlignment="Center">
 								<!-- A note's title is a button; clicking it turns it into a text box to change the title. The star beside it lists the file first. -->
-									<StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
-								<Panel HorizontalAlignment="Left">
-									<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis"
-											   IsVisible="{Binding IsPlainTitle}" />
-									<Button Classes="cardlink" HorizontalAlignment="Left"
-											IsVisible="{Binding IsNoteTitleButton}"
-											ToolTip.Tip="Click to rename this note"
-											Command="{Binding BeginNoteRenameCommand}">
-										<StackPanel Orientation="Horizontal" Spacing="10">
-											<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" MaxWidth="600" />
-											<PathIcon Data="{x:Static styles:JotIcons.Pencil}" Width="14" Height="14"
-													  VerticalAlignment="Center"
-													  Foreground="{StaticResource FaintTextBrush}" />
-										</StackPanel>
-									</Button>
-									<TextBox x:Name="NoteRenameBox"
-											 IsVisible="{Binding IsRenamingNote}"
-											 Text="{Binding NoteRenameText}"
-											 MinWidth="320"
-											 MinHeight="0"
-											 Padding="8,0"
-											 MaxLength="100"
-											 FontSize="20"
-											 FontWeight="Bold">
-										<TextBox.KeyBindings>
-											<KeyBinding Gesture="Enter" Command="{Binding CommitNoteRenameCommand}" />
-											<KeyBinding Gesture="Escape" Command="{Binding CancelNoteRenameCommand}" />
-										</TextBox.KeyBindings>
-									</TextBox>
-								</Panel>
-								<Button Classes="cardlink" VerticalAlignment="Center" Padding="4"
-												IsVisible="{Binding CanStar}"
-												ToolTip.Tip="Star this to list it first in its folder"
-												Command="{Binding ToggleDocumentStarCommand}">
-											<Panel Width="18" Height="18">
-												<PathIcon Width="18" Height="18" IsVisible="{Binding IsDocumentStarred}"
-														  Data="{x:Static styles:JotIcons.Star}"
-														  Foreground="{StaticResource AccentBrush}" />
-												<PathIcon Width="18" Height="18" IsVisible="{Binding !IsDocumentStarred}"
-														  Data="{x:Static styles:JotIcons.StarOutline}"
-														  Foreground="{StaticResource FaintTextBrush}" />
-											</Panel>
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<Panel VerticalAlignment="Center">
+										<TextBlock Classes="DocTitle" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" MaxWidth="520"
+												   IsVisible="{Binding IsPlainTitle}" />
+										<Button Classes="cardlink" HorizontalAlignment="Left"
+												IsVisible="{Binding IsNoteTitleButton}"
+												ToolTip.Tip="Click to rename this note"
+												Command="{Binding BeginNoteRenameCommand}">
+											<TextBlock Classes="DocTitle" Text="{Binding DocumentTitle}" TextTrimming="CharacterEllipsis" MaxWidth="520" />
 										</Button>
-									</StackPanel>
-									<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}" TextWrapping="Wrap"
+										<TextBox x:Name="NoteRenameBox"
+												 IsVisible="{Binding IsRenamingNote}"
+												 Text="{Binding NoteRenameText}"
+												 MinWidth="280"
+												 MinHeight="0"
+												 Padding="6,2"
+												 MaxLength="100"
+												 FontSize="14"
+												 FontWeight="SemiBold">
+											<TextBox.KeyBindings>
+												<KeyBinding Gesture="Enter" Command="{Binding CommitNoteRenameCommand}" />
+												<KeyBinding Gesture="Escape" Command="{Binding CancelNoteRenameCommand}" />
+											</TextBox.KeyBindings>
+										</TextBox>
+									</Panel>
+									<Button Classes="cardlink" VerticalAlignment="Center" Padding="2"
+											IsVisible="{Binding CanStar}"
+											ToolTip.Tip="Star this to list it first in its folder"
+											Command="{Binding ToggleDocumentStarCommand}">
+										<Panel Width="14" Height="14">
+											<PathIcon Width="14" Height="14" IsVisible="{Binding IsDocumentStarred}"
+													  Data="{x:Static styles:JotIcons.Star}"
+													  Foreground="{StaticResource AccentBrush}" />
+											<PathIcon Width="14" Height="14" IsVisible="{Binding !IsDocumentStarred}"
+													  Data="{x:Static styles:JotIcons.StarOutline}"
+													  Foreground="{StaticResource FaintTextBrush}" />
+										</Panel>
+									</Button>
+									<TextBlock Classes="Caption" FontSize="11" VerticalAlignment="Center" Margin="4,1,0,0"
+											   Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" MaxWidth="360" />
+								</StackPanel>
+								<TextBlock Classes="Caption" Foreground="{StaticResource NegativeBrush}" TextWrapping="Wrap"
 										   Text="{Binding NoteRenameError}"
 										   IsVisible="{Binding NoteRenameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-								<TextBlock Classes="Caption" Text="{Binding DocumentLocation}" TextTrimming="CharacterEllipsis" />
 							</StackPanel>
-							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
 										IsVisible="{Binding CanEdit}">
 								<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding SaveStatus}" />
 								<!-- Its pop-up, a grid to pick a size from, is built in the code behind. -->
-								<Button x:Name="TableButton" Classes="subtle" Padding="12,7"
+								<Button x:Name="TableButton" Classes="subtle compact"
 										IsVisible="{Binding CanInsertTable}"
 										ToolTip.Tip="Insert a table. Tab then moves between its cells.">
 									<StackPanel Orientation="Horizontal" Spacing="8">
@@ -231,7 +211,7 @@
 										<TextBlock Text="Table" />
 									</StackPanel>
 								</Button>
-								<Button Classes="subtle" Padding="12,7"
+								<Button Classes="subtle compact"
 										IsVisible="{Binding IsEditing}"
 										ToolTip.Tip="Save now (Ctrl+S). Jot also saves as you pause."
 										Command="{Binding SaveCommand}">
@@ -240,7 +220,7 @@
 										<TextBlock Text="Save" />
 									</StackPanel>
 								</Button>
-								<Button Classes="accent" Padding="12,7" Command="{Binding ToggleEditCommand}">
+								<Button Classes="accent compact" Command="{Binding ToggleEditCommand}">
 									<StackPanel Orientation="Horizontal" Spacing="8">
 										<PathIcon Data="{x:Static styles:JotIcons.Pencil}" IsVisible="{Binding !IsEditing}" />
 										<PathIcon Data="{x:Static styles:JotIcons.Eye}" IsVisible="{Binding IsEditing}" />
@@ -250,10 +230,10 @@
 							</StackPanel>
 
 								<!-- A picture, PDF, workbook or page can't be edited here. It can be copied to Downloads; a workbook opened in Excel, a page in the browser. -->
-								<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+								<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
 											IsVisible="{Binding CanDownload}">
 									<TextBlock Classes="Caption" VerticalAlignment="Center" Text="{Binding DownloadNotice}" />
-									<Button Classes="accent" Padding="12,7" IsVisible="{Binding IsSpreadsheet}"
+									<Button Classes="accent compact" IsVisible="{Binding IsSpreadsheet}"
 												ToolTip.Tip="Edit this workbook in Excel. Changes show here when you come back."
 												Command="{Binding OpenInExcelCommand}">
 											<StackPanel Orientation="Horizontal" Spacing="8">
@@ -261,7 +241,7 @@
 												<TextBlock Text="Open in Excel" />
 											</StackPanel>
 										</Button>
-										<Button Classes="accent" Padding="12,7" IsVisible="{Binding CanOpenInApp}"
+										<Button Classes="accent compact" IsVisible="{Binding CanOpenInApp}"
 													ToolTip.Tip="Open this file in the program your computer uses for it. Changes show here when you come back."
 													Command="{Binding OpenInAppCommand}">
 												<StackPanel Orientation="Horizontal" Spacing="8">
@@ -269,7 +249,7 @@
 													<TextBlock Text="Open" />
 												</StackPanel>
 											</Button>
-										<Button Classes="accent" Padding="12,7" IsVisible="{Binding IsHtml}"
+										<Button Classes="accent compact" IsVisible="{Binding IsHtml}"
 													ToolTip.Tip="Open this page in your browser, with its scripts and links working"
 													Command="{Binding OpenInBrowserCommand}">
 												<StackPanel Orientation="Horizontal" Spacing="8">
@@ -277,7 +257,7 @@
 													<TextBlock Text="Open in browser" />
 												</StackPanel>
 											</Button>
-											<Button x:Name="DownloadButton" Padding="12,7"
+											<Button x:Name="DownloadButton" Classes="compact"
 												Classes.accent="{Binding IsMedia}" Classes.subtle="{Binding !IsMedia}"
 											ToolTip.Tip="Save a copy in your Downloads folder">
 										<StackPanel Orientation="Horizontal" Spacing="8">
@@ -290,7 +270,7 @@
 						<Border Grid.Row="1" Classes="Divider" />
 
 						<!-- Saving went wrong. Keeps the edits; if the file changed under us, offers the two ways out. -->
-						<Border Grid.Row="2" Classes="Banner negative" Margin="16,12,16,0"
+						<Border Grid.Row="2" Classes="Banner negative" Margin="8,6,8,0"
 								IsVisible="{Binding HasSaveError}">
 							<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
 								<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
@@ -312,7 +292,7 @@
 							<md:MarkdownScrollViewer x:Name="NoteViewer" IsVisible="{Binding IsRenderedView}"
 													 Markdown="{Binding RenderedText}"
 													 AssetPathRoot="{Binding DocumentFolderPath}"
-													 Margin="14,8,14,14">
+													 Margin="18,6,4,4">
 								<md:MarkdownScrollViewer.Styles>
 									<StyleInclude Source="avares://Jot.App/Sections/Project/NoteMarkdownStyles.axaml" />
 								</md:MarkdownScrollViewer.Styles>
@@ -321,7 +301,7 @@
 							<!-- Any other file, as it is in the file. -->
 							<ScrollViewer IsVisible="{Binding IsPlainView}" HorizontalScrollBarVisibility="Disabled">
 								<SelectableTextBlock Text="{Binding DocumentText}"
-													 Margin="26,18,26,26"
+													 Margin="18,10,18,18"
 													 FontFamily="Cascadia Mono,Consolas,monospace"
 													 FontSize="13"
 													 LineHeight="21"
@@ -331,10 +311,10 @@
 
 							<!-- A picture, or the pages of a PDF, one under the other. Wider than the panel shrinks to fit; smaller stays its size. -->
 							<ScrollViewer x:Name="MediaView" IsVisible="{Binding IsMediaView}" HorizontalScrollBarVisibility="Disabled">
-								<ItemsControl ItemsSource="{Binding MediaPages}" Margin="24">
+								<ItemsControl ItemsSource="{Binding MediaPages}" Margin="8">
 									<ItemsControl.ItemsPanel>
 										<ItemsPanelTemplate>
-											<StackPanel Spacing="18" />
+											<StackPanel Spacing="8" />
 										</ItemsPanelTemplate>
 									</ItemsControl.ItemsPanel>
 									<ItemsControl.ItemTemplate>
@@ -349,7 +329,7 @@
 							<!-- A workbook no viewer plugin can show: say so, and offer Excel. -->
 							<StackPanel IsVisible="{Binding HasNoViewer}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="16">
 								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static project:ProjectViewModel.NoViewerMessage}" />
-								<Button Classes="accent" Padding="12,7" HorizontalAlignment="Center"
+								<Button Classes="accent compact" HorizontalAlignment="Center"
 										ToolTip.Tip="Edit this workbook in Excel. Changes show here when you come back."
 										Command="{Binding OpenInExcelCommand}">
 									<StackPanel Orientation="Horizontal" Spacing="8">
@@ -372,13 +352,13 @@
 										   HorizontalScrollBarVisibility="Disabled"
 										   VerticalScrollBarVisibility="Auto"
 										   Background="Transparent"
-										   Padding="26,18,26,26"
+										   Padding="18,10,18,18"
 										   FontFamily="Cascadia Mono,Consolas,monospace"
 										   FontSize="13"
 										   Foreground="{StaticResource StrongTextBrush}" />
 
 							<!-- The file can't be shown. -->
-							<Border Classes="Banner negative" Margin="16" VerticalAlignment="Top"
+							<Border Classes="Banner negative" Margin="8" VerticalAlignment="Top"
 									IsVisible="{Binding DocumentError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
 								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
 									<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
@@ -405,12 +385,12 @@
 	<Border IsVisible="{Binding IsNewItemVisible}" ZIndex="5" Background="#D90E0F11">
 		<Border Classes="Card"
 				Width="480"
-				Padding="32,28"
+				Padding="22,18"
 				CornerRadius="18"
 				BoxShadow="0 24 64 0 #A6000000"
 				HorizontalAlignment="Center"
 				VerticalAlignment="Center">
-			<StackPanel Spacing="22">
+			<StackPanel Spacing="14">
 				<StackPanel Spacing="6">
 					<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding NewItemTitle}" />
 					<TextBlock Classes="Body" Text="{Binding NewItemLocation}" />
@@ -454,12 +434,12 @@
 	<Border IsVisible="{Binding IsReviewVisible}" ZIndex="6" Background="#D90E0F11">
 		<Border Classes="Card"
 				Width="520"
-				Padding="32,28"
+				Padding="22,18"
 				CornerRadius="18"
 				BoxShadow="0 24 64 0 #A6000000"
 				HorizontalAlignment="Center"
 				VerticalAlignment="Center">
-			<StackPanel Spacing="22">
+			<StackPanel Spacing="14">
 				<StackPanel Spacing="6">
 					<Grid ColumnDefinitions="*,Auto">
 						<TextBlock Classes="PageTitle" FontSize="22" Text="Rename this folder?" />
@@ -511,7 +491,7 @@
 				Background="#17181B"
 				CornerRadius="10"
 				BoxShadow="0 12 32 0 #80000000"
-				Margin="32"
+				Margin="12"
 				VerticalAlignment="Bottom">
 			<!-- A web page is a window of its own that covers anything drawn over it, so with one open the toast goes under the file list instead. -->
 			<Border.Styles>

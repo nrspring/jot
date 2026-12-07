@@ -11,13 +11,13 @@
 	<UserControl.Styles>
 		<!-- A row inside a settings card: icon, words, and an optional action on the right. -->
 		<Style Selector="Grid.SettingRow">
-			<Setter Property="Margin" Value="24,20" />
+			<Setter Property="Margin" Value="14,9" />
 			<Setter Property="ColumnSpacing" Value="16" />
 		</Style>
 	</UserControl.Styles>
 
 	<ScrollViewer>
-		<StackPanel Margin="44,40" Spacing="32" MaxWidth="900" HorizontalAlignment="Left">
+		<StackPanel Margin="20,14" Spacing="18" MaxWidth="900" HorizontalAlignment="Left">
 			<StackPanel Spacing="8">
 				<TextBlock Classes="PageTitle" Text="Administration" />
 				<TextBlock Classes="PageSubtitle" Text="Application-wide settings for Jot." />
@@ -40,7 +40,7 @@
 			</Border>
 
 			<!-- A picked notes folder that has folders in it Jot didn't make: asks before touching them. -->
-			<Border Classes="Banner warning" IsVisible="{Binding IsConfirmingNotesRoot}" Padding="18,16">
+			<Border Classes="Banner warning" IsVisible="{Binding IsConfirmingNotesRoot}" Padding="12,10">
 				<StackPanel Spacing="14">
 					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
 						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
@@ -138,11 +138,11 @@
 							</StackPanel>
 						</Grid>
 						<Border Classes="Divider" />
-						<TextBlock Classes="Body" Margin="24,20" Text="No plugins found." IsVisible="{Binding HasNoPlugins}" />
+						<TextBlock Classes="Body" Margin="14,9" Text="No plugins found." IsVisible="{Binding HasNoPlugins}" />
 						<ItemsControl ItemsSource="{Binding Plugins}" IsVisible="{Binding HasPlugins}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
-									<StackPanel Margin="24,16" Spacing="4">
+									<StackPanel Margin="14,9" Spacing="3">
 										<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
 											<TextBlock Classes="CardTitle" Text="{Binding Title}" TextWrapping="Wrap" />
 											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"

@@ -11,14 +11,24 @@
 	<UserControl.Styles>
 		<Style Selector="Border.Tab">
 			<Setter Property="Background" Value="Transparent" />
-			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
-			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="CornerRadius" Value="8" />
-			<Setter Property="Margin" Value="0,0,6,6" />
+			<Setter Property="CornerRadius" Value="6,6,0,0" />
+			<Setter Property="Margin" Value="0,0,2,0" />
 		</Style>
+		<Style Selector="Border.Tab:pointerover">
+			<Setter Property="Background" Value="#0DFFFFFF" />
+		</Style>
+		<Style Selector="Border.Tab Button.ghost">
+			<Setter Property="FontSize" Value="12" />
+			<Setter Property="FontWeight" Value="Medium" />
+		</Style>
+		<Style Selector="Border.Tab Button.ghost:pointerover">
+			<Setter Property="Background" Value="Transparent" />
+		</Style>
+		<!-- The tab showing is the colour of the page, with a line of the accent along its top. -->
 		<Style Selector="Border.Tab.current">
-			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+			<Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
 			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+			<Setter Property="BorderThickness" Value="0,2,0,0" />
 		</Style>
 		<Style Selector="Border.Tab.current Button.ghost">
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
@@ -26,7 +36,8 @@
 	</UserControl.Styles>
 
 	<Grid RowDefinitions="Auto,*">
-		<WrapPanel Grid.Row="0" Margin="32,16,32,0">
+		<Border Grid.Row="0" Background="{StaticResource WindowBrush}" />
+		<WrapPanel Grid.Row="0" Margin="6,5,6,0">
 			<ItemsControl x:Name="Strip" ItemsSource="{Binding Tabs}">
 				<ItemsControl.ItemsPanel>
 					<ItemsPanelTemplate>
@@ -38,28 +49,28 @@
 						<!-- A middle click closes the tab too; that is handled in the code behind. -->
 						<Border Classes="Tab" Classes.current="{Binding IsSelected}">
 							<StackPanel Orientation="Horizontal">
-								<Button Classes="ghost" Padding="12,6"
+								<Button Classes="ghost" Padding="12,5,4,5"
 										ToolTip.Tip="{Binding Tip}"
 										Command="{Binding ElementName=Strip, Path=DataContext.SelectCommand}"
 										CommandParameter="{Binding}">
 									<TextBlock Text="{Binding Title}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
 								</Button>
-								<Button Classes="ghost" Padding="7,6" Margin="0,0,2,0" VerticalAlignment="Center"
+								<Button Classes="ghost tool" Padding="5" Margin="0,0,3,0" VerticalAlignment="Center"
 										ToolTip.Tip="Close this tab"
 										IsVisible="{Binding CanClose}"
 										Command="{Binding ElementName=Strip, Path=DataContext.CloseCommand}"
 										CommandParameter="{Binding}">
-									<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="10" Height="10" />
+									<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="8" Height="8" />
 								</Button>
 							</StackPanel>
 						</Border>
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
 			</ItemsControl>
-			<Button Classes="ghost" Padding="9,7" Margin="0,0,0,6" VerticalAlignment="Center"
+			<Button Classes="ghost tool" Padding="7" Margin="2,0,0,0" VerticalAlignment="Center"
 					ToolTip.Tip="New tab"
 					Command="{Binding NewTabCommand}">
-				<PathIcon Data="{x:Static styles:JotIcons.Plus}" Width="12" Height="12" />
+				<PathIcon Data="{x:Static styles:JotIcons.Plus}" Width="11" Height="11" />
 			</Button>
 		</WrapPanel>
 

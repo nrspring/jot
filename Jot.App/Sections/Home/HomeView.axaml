@@ -10,7 +10,7 @@
              x:Class="Jot.App.Sections.Home.HomeView">
 	<Grid>
 		<ScrollViewer>
-			<StackPanel Margin="44,40" Spacing="28">
+			<StackPanel Margin="20,14" Spacing="14">
 				<!-- Header: title and where the projects live, then the page's actions. -->
 				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
 					<StackPanel Spacing="8">
@@ -57,7 +57,7 @@
 				</Border>
 
 				<!-- One card per project folder. -->
-				<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding !HasNoProjects}" Margin="0,0,-16,0">
+				<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding !HasNoProjects}" Margin="0,0,-8,0">
 					<ItemsControl.ItemsPanel>
 						<ItemsPanelTemplate>
 							<WrapPanel />
@@ -66,21 +66,21 @@
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
 							<Button Classes="cardlink"
-									Margin="0,0,16,16"
+									Margin="0,0,8,8"
 									Command="{Binding $parent[ItemsControl].DataContext.OpenProjectCommand}"
 									CommandParameter="{Binding}">
-							<Border Classes="Card interactive" Width="280" Padding="22,20"
+							<Border Classes="Card interactive" Width="240" Padding="10,8"
 									ToolTip.Tip="{Binding Path}">
-								<StackPanel Spacing="18">
-									<Border Classes="IconBadge" HorizontalAlignment="Left">
+								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+									<Border Classes="IconBadge" VerticalAlignment="Center">
 										<PathIcon Data="{x:Static styles:JotIcons.Folder}" />
 									</Border>
-									<StackPanel Spacing="4">
+									<StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
 										<TextBlock Classes="CardTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
 										<TextBlock Classes="Caption"
 												   Text="{Binding LastModified, Converter={StaticResource RelativeTimeConverter}, ConverterParameter='Modified'}" />
 									</StackPanel>
-								</StackPanel>
+								</Grid>
 							</Border>
 							</Button>
 						</DataTemplate>
@@ -90,7 +90,7 @@
 				<!-- Nothing in the notes folder yet. -->
 				<Border Classes="Card"
 						IsVisible="{Binding HasNoProjects}"
-						Padding="48,56"
+						Padding="32,36"
 						HorizontalAlignment="Stretch">
 					<StackPanel Spacing="16" HorizontalAlignment="Center" MaxWidth="440">
 						<Border Classes="IconBadge large" HorizontalAlignment="Center">
@@ -116,12 +116,12 @@
 		<Border IsVisible="{Binding IsNewProjectVisible}" ZIndex="5" Background="#D90E0F11">
 			<Border Classes="Card"
 					Width="480"
-					Padding="32,28"
+					Padding="22,18"
 					CornerRadius="18"
 					BoxShadow="0 24 64 0 #A6000000"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center">
-				<StackPanel Spacing="22">
+				<StackPanel Spacing="14">
 					<StackPanel Spacing="6">
 						<TextBlock Classes="PageTitle" FontSize="22" Text="New project" />
 						<TextBlock Classes="Body" Text="Give the project a name. Jot makes a folder for it in your notes folder." />
@@ -162,12 +162,12 @@
 		<Border IsVisible="{Binding IsReviewVisible}" ZIndex="6" Background="#D90E0F11">
 			<Border Classes="Card"
 					Width="520"
-					Padding="32,28"
+					Padding="22,18"
 					CornerRadius="18"
 					BoxShadow="0 24 64 0 #A6000000"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center">
-				<StackPanel Spacing="22">
+				<StackPanel Spacing="14">
 					<StackPanel Spacing="6">
 						<Grid ColumnDefinitions="*,Auto">
 							<TextBlock Classes="PageTitle" FontSize="22" Text="Rename this folder?" />
