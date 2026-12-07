@@ -1,2 +1,2 @@
-Version 0.1.0 -
-- Initial scaffold
+Version 0.1.0 - Monday, December 7th, 2026
+- Initial release
