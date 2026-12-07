@@ -39,6 +39,10 @@ public partial class ProjectView
         .Where(x => (x is CTextBlock or SelectableTextBlock || IsCode(x)) && x.IsEffectivelyVisible)
         .ToList();
 
+    // What is selected in each block, by position in its text. The renderer's own idea of the selected text loses line
+    // breaks, and sometimes whole stretches of a paragraph that has styles inside styles.
+    private readonly Dictionary<CTextBlock, (int Start, int End)> _selectedRanges = [];
+
     private static string TextOf(Control block) => block switch
     {
         CTextBlock c => c.Text ?? string.Empty,
@@ -102,6 +106,7 @@ public partial class ProjectView
     private void SelectBetween((int Block, int Index) from, (int Block, int Index) to, List<Control> blocks)
     {
         var (first, last) = from.Block < to.Block || (from.Block == to.Block && from.Index <= to.Index) ? (from, to) : (to, from);
+        _selectedRanges.Clear();
         for (var i = 0; i < blocks.Count; i++)
         {
             var length = TextOf(blocks[i]).Length;
@@ -113,10 +118,16 @@ public partial class ProjectView
             {
                 case CTextBlock c:
                     if (inside)
+                    {
                         c.Select(start == 0 ? c.GetBegin() : c.CalcuatePointerFrom(start), end >= length ? c.GetEnd() : c.CalcuatePointerFrom(end));
+                        _selectedRanges[c] = (start, Math.Min(end, length));
+                    }
                     else
+                    {
                         c.ClearSelection();
+                    }
 
+                    c.InvalidateVisual();
                     break;
 
                 case SelectableTextBlock s:
@@ -150,6 +161,7 @@ public partial class ProjectView
 
     private void ClearNoteSelection()
     {
+        _selectedRanges.Clear();
         foreach (var block in TextBlocks())
         {
             if (block is CTextBlock c)
@@ -225,7 +237,7 @@ public partial class ProjectView
         {
             var text = block switch
             {
-                CTextBlock c => c.GetSelectedText(),
+                CTextBlock c => _selectedRanges.TryGetValue(c, out var range) ? TextOf(c)[range.Start..range.End] : string.Empty,
                 SelectableTextBlock s => s.SelectedText,
                 TextBlock t when IsCode(t) => IsCodeSelected(t) ? t.Text : string.Empty,
                 _ => string.Empty
@@ -248,7 +260,7 @@ public partial class ProjectView
             marker = string.Empty;
         }
 
-        return string.Join(Environment.NewLine, lines);
+        return string.Join(Environment.NewLine, lines).Replace(NoteMarkdown.Spacer, string.Empty).ReplaceLineEndings();
     }
 
     private void SelectAllInNote()

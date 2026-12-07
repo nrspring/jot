@@ -34,7 +34,7 @@ public sealed partial class NoteInlines : IMdAvPlugin
             parseTextBegin = firstMatch.Index;
             parseTextEnd = firstMatch.Index + firstMatch.Length;
 
-            var span = new CSpan(((Markdown.Avalonia.Markdown)engine).RunSpanGamut(firstMatch.Groups[1].Value));
+            var span = new CSpan(((Markdown.Avalonia.Markdown)engine).ParseGamutInline(firstMatch.Groups[1].Value));
             if (Application.Current!.TryGetResource("HighlightBrush", null, out var brush))
                 span.Background = (Avalonia.Media.IBrush?)brush;
 

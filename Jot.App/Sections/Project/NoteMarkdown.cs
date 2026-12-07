@@ -48,6 +48,30 @@ public static partial class NoteMarkdown
     [GeneratedRegex(@"(?<![\w/@.=""'<])(?:https?://|www\.)[^\s<>]+", RegexOptions.IgnoreCase)]
     private static partial Regex BareAddress();
 
+    /// <summary>
+    /// A character that takes no room across but is not white space, so a line holding it is drawn as an empty one. Copying
+    /// from the formatted view takes it out again.
+    /// </summary>
+    public const string Spacer = "\u200B";
+
+    // A line that begins with "<br>", after any quote and list marks. The renderer takes a line starting "<" for a boxed note.
+    [GeneratedRegex(@"^(\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?)(?=<br\s*/?>)", RegexOptions.IgnoreCase)]
+    private static partial Regex LeadingBreak();
+
+    [GeneratedRegex(@"^(?:<br\s*/?>\s*)+", RegexOptions.IgnoreCase)]
+    private static partial Regex LeadingBreaks();
+
+    // A line holding only "<br>"s, in or out of a quote.
+    [GeneratedRegex(@"^(\s*(?:>\s*)*)(?:<br\s*/?>\s*)+$", RegexOptions.IgnoreCase)]
+    private static partial Regex BreakLine();
+
+    [GeneratedRegex(@"<br", RegexOptions.IgnoreCase)]
+    private static partial Regex BreakStart();
+
+    // "2. item" and later: a list carrying on, which anything put before it would start again from 1.
+    [GeneratedRegex(@"^(?!1\.)\d+\.\s")]
+    private static partial Regex LaterNumber();
+
     /// <summary>How many notes deep an embed is followed: a note shown in a note shown in a note.</summary>
     private const int MaxEmbedDepth = 3;
 
@@ -93,7 +117,7 @@ public static partial class NoteMarkdown
     /// <param name="documentPath">Where the note is, relative to the project folder.</param>
     public static string ForDisplay(string markdown, NoteLinks? links = null, string documentPath = "")
     {
-        if (string.IsNullOrEmpty(markdown) || !(markdown.Contains('[') || markdown.Contains("http", StringComparison.OrdinalIgnoreCase) || markdown.Contains("www.", StringComparison.OrdinalIgnoreCase)))
+        if (string.IsNullOrEmpty(markdown))
             return markdown;
 
         var host = Path.GetDirectoryName(documentPath) ?? string.Empty;
@@ -108,10 +132,33 @@ public static partial class NoteMarkdown
         var output = new List<string>(lines.Length);
         var inFence = false;
         var elsewhere = !SamePlace(sourceFolder, context.HostFolder);
+        var blanks = 0;
+        var started = false;
         for (var number = 0; number < lines.Length; number++)
         {
             var line = lines[number];
             var trimmed = line.TrimStart();
+            if (!inFence)
+            {
+                if (trimmed.Length == 0)
+                {
+                    blanks++;
+                    output.Add(line);
+                    continue;
+                }
+
+                // Markdown makes one gap of any number of blank lines; the others are kept as empty lines. Not before an
+                // indented line or a numbered item, which belong to what is above.
+                if (started && blanks > 1 && !char.IsWhiteSpace(line[0]) && !LaterNumber().IsMatch(line))
+                {
+                    for (var extra = 1; extra < blanks; extra++)
+                        output.AddRange([Spacer, string.Empty]);
+                }
+
+                blanks = 0;
+                started = true;
+            }
+
             if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
             {
                 inFence = !inFence;
@@ -123,6 +170,16 @@ public static partial class NoteMarkdown
             if (inFence)
             {
                 output.Add(line);
+                continue;
+            }
+
+            // Each "<br>" on a line of its own is an empty line.
+            if (BreakLine().Match(line) is { Success: true } breaks)
+            {
+                var quote = breaks.Groups[1].Value;
+                output.Add(quote.TrimEnd());
+                for (var i = BreakStart().Count(line); i > 0; i--)
+                    output.AddRange([quote + Spacer, quote.TrimEnd()]);
                 continue;
             }
 
@@ -146,10 +203,46 @@ public static partial class NoteMarkdown
             });
             line = EscapedImageLink().Replace(line, UnescapeLocalImage);
             line = LinkBareAddresses(line);
-            output.Add(line);
+            AddStartingWithBreak(output, line);
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// Adds a line, seeing to one that begins with "&lt;br&gt;". In the middle of a paragraph it is joined to the line before,
+    /// which means the same. A spacer is kept out of a paragraph's text where it can be: it stops the selection being shaded.
+    /// </summary>
+    private static void AddStartingWithBreak(List<string> output, string line)
+    {
+        if (LeadingBreak().Match(line) is not { Success: true } start)
+        {
+            output.Add(line);
+            return;
+        }
+
+        var marks = start.Groups[1].Value;
+        var before = output.Count > 0 ? output[^1].TrimStart(' ', '>') : string.Empty;
+        var isListItem = marks.AsSpan().ContainsAnyExcept(' ', '\t', '>');
+        var isParagraph = before.Length > 0 && before[0] is not ('#' or '|' or '`' or '~') && before.AsSpan().ContainsAnyExcept("-*_= " + Spacer);
+
+        var rest = line[marks.Length..];
+        if (isListItem)
+        {
+            output.Add(marks + Spacer + rest);
+        }
+        else if (isParagraph)
+        {
+            output[^1] += rest;
+        }
+        else
+        {
+            // At the start of a paragraph each one is an empty line of its own, then comes the text.
+            var breaks = LeadingBreaks().Match(rest).Value;
+            for (var i = BreakStart().Count(breaks); i > 0; i--)
+                output.AddRange([marks.TrimEnd(), marks + Spacer]);
+            output.AddRange([marks.TrimEnd(), marks + rest[breaks.Length..]]);
+        }
     }
 
     /// <summary>

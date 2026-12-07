@@ -112,6 +112,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   clicked there.
 - **Highlighting and line breaks.** `==like this==` is shown highlighted, and `<br>` starts a new line, which is the
   way to get two lines in a table cell. Both are shown as typed inside code.
+- **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
+  Many other Markdown tools show any number of blank lines as one gap.
 - **Tables.** **Table** inserts one, and `Tab` moves between its cells. Tables are ordinary Markdown pipe tables.
 - **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
   with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading
