@@ -94,7 +94,7 @@ public static partial class NoteMarkdown
     /// <summary>How many notes deep an embed is followed: a note shown in a note shown in a note.</summary>
     private const int MaxEmbedDepth = 3;
 
-    private sealed record Context(NoteLinks? Links, string HostFolder, HashSet<string> Open);
+    private sealed record Context(NoteLinks? Links, string HostFolder, HashSet<string> Open, bool Export);
 
     private static string UnescapeLocalImage(Match m)
     {
@@ -134,13 +134,23 @@ public static partial class NoteMarkdown
     /// <param name="markdown">The note's text.</param>
     /// <param name="links">Finds the notes that <c>[[links]]</c> and <c>![[embeds]]</c> name. Without it they are left as written.</param>
     /// <param name="documentPath">Where the note is, relative to the project folder.</param>
-    public static string ForDisplay(string markdown, NoteLinks? links = null, string documentPath = "")
+    public static string ForDisplay(string markdown, NoteLinks? links = null, string documentPath = "") =>
+        Prepare(markdown, links, documentPath, export: false);
+
+    /// <summary>
+    /// The note's text ready to be turned into a web page: links between notes, embedded notes, checklist boxes and extra
+    /// blank lines as in the formatted view, without what is only there to get round the view's renderer.
+    /// </summary>
+    public static string ForExport(string markdown, NoteLinks? links = null, string documentPath = "") =>
+        Prepare(markdown, links, documentPath, export: true);
+
+    private static string Prepare(string markdown, NoteLinks? links, string documentPath, bool export)
     {
         if (string.IsNullOrEmpty(markdown))
             return markdown;
 
         var host = Path.GetDirectoryName(documentPath) ?? string.Empty;
-        var context = new Context(links, host, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { documentPath });
+        var context = new Context(links, host, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { documentPath }, export);
         return string.Join('\n', Render(markdown, host, context, 0));
     }
 
@@ -222,18 +232,24 @@ public static partial class NoteMarkdown
                 line = OutsideCode(line, part => WikiLink().Replace(part, m => Wiki(m, sourceFolder, context)));
 
             // After the links, which have a bar of their own in "[[Note\|text]]".
-            if (rows.Contains(number))
+            if (!context.Export && rows.Contains(number))
                 line = EscapedBar().Replace(line, "$1" + CellBar);
 
-            if (headings.TryGetValue(number, out var table))
+            if (!context.Export && headings.TryGetValue(number, out var table))
                 line = MarkTable(line, (char)(FirstTableMark + table));
 
             // The box is a link, so it can be clicked. Not in an embedded note (depth above 0): its lines are another file's.
             line = TaskItem().Replace(line, m =>
             {
                 var box = m.Groups[2].Value == " " ? "□" : "▣";
-                return m.Groups[1].Value + (depth == 0 ? $"[{box}]({TaskLinkPrefix}{number})" : box);
+                return m.Groups[1].Value + (depth == 0 && !context.Export ? $"[{box}]({TaskLinkPrefix}{number})" : box);
             });
+            if (context.Export)
+            {
+                output.Add(LinkBareAddresses(line));
+                continue;
+            }
+
             line = EscapedImageLink().Replace(line, UnescapeLocalImage);
             line = LinkBareAddresses(line);
             AddStartingWithBreak(output, line);

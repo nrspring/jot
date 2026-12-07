@@ -220,6 +220,15 @@
 										<TextBlock x:Name="TableButtonText" Text="Table" />
 									</StackPanel>
 								</Button>
+								<!-- Its menu is built in the code behind. -->
+								<Button x:Name="ExportButton" Classes="subtle compact"
+										IsVisible="{Binding IsMarkdownDocument}"
+										ToolTip.Tip="Export the note, the selection or a table">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.Download}" />
+										<TextBlock Text="Export" />
+									</StackPanel>
+								</Button>
 								<Button Classes="subtle compact"
 										IsVisible="{Binding IsEditing}"
 										ToolTip.Tip="Save now (Ctrl+S). Jot also saves as you pause."

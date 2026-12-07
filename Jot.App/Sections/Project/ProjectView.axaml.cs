@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Jot.Services.Notes;
 using Jot.Services.Projects.Implementations;
 using Avalonia.Media;
 using AvaloniaEdit.CodeCompletion;
@@ -75,6 +76,7 @@ public partial class ProjectView : UserControl
         SetUpHtmlView();
         SetUpTablePicker();
         SetUpInserts();
+        SetUpExport();
 
         EditorBox.Options.ConvertTabsToSpaces = true;
         EditorBox.Options.IndentationSize = 2;
@@ -139,10 +141,13 @@ public partial class ProjectView : UserControl
         all.Click += (_, _) => SelectAllInNote();
 
         var menu = new ContextMenu();
+        TableInNote? clicked = null;
 
         // On a table, editing it comes first.
         if (TableAt(e.Source) is var (table, row, column))
         {
+            clicked = MarkdownTable.FindAll((_viewModel?.DocumentText ?? string.Empty).ReplaceLineEndings("\n").Split('\n')).ElementAtOrDefault(table);
+
             var edit = new MenuItem { Header = "Edit table" };
             edit.Click += (_, _) => _ = EditTableFromPreviewAsync(table, row, column);
             menu.Items.Add(edit);
@@ -156,6 +161,10 @@ public partial class ProjectView : UserControl
 
         menu.Items.Add(copy);
         menu.Items.Add(all);
+        menu.Items.Add(new Separator());
+        foreach (var item in ExportItems(clicked))
+            menu.Items.Add(item);
+
         menu.Open(NoteViewer);
         e.Handled = true;
     }

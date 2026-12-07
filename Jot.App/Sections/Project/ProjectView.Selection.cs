@@ -51,6 +51,35 @@ public partial class ProjectView
         _ => string.Empty
     };
 
+    /// <summary>Part of a block's text, leaving out the words the renderer puts where a picture is.</summary>
+    private static string WordsOf(Control block, int start, int end)
+    {
+        const string picture = "$$Image$$";
+        var text = TextOf(block);
+        if (block is not CTextBlock c || !HasPicture(c.Content))
+            return text[start..end];
+
+        var words = new System.Text.StringBuilder();
+        var next = text.IndexOf(picture, StringComparison.Ordinal);
+        for (var i = 0; i < end; i++)
+        {
+            if (i == next)
+            {
+                i += picture.Length - 1;
+                next = text.IndexOf(picture, i + 1, StringComparison.Ordinal);
+            }
+            else if (i >= start)
+            {
+                words.Append(text[i]);
+            }
+        }
+
+        return words.ToString();
+    }
+
+    private static bool HasPicture(IEnumerable<CInline> inlines) =>
+        inlines.Any(x => x is CImage || (x is CSpan span && HasPicture(span.Content)));
+
     /// <summary>The block nearest the point, and the character in it nearest the point. Blank space counts: it picks the closest text.</summary>
     private (int Block, int Index)? PositionAt(Point point, List<Control> blocks)
     {
@@ -237,7 +266,7 @@ public partial class ProjectView
         {
             var text = block switch
             {
-                CTextBlock c => _selectedRanges.TryGetValue(c, out var range) ? TextOf(c)[range.Start..range.End] : string.Empty,
+                CTextBlock c => _selectedRanges.TryGetValue(c, out var range) ? WordsOf(c, range.Start, range.End) : string.Empty,
                 SelectableTextBlock s => s.SelectedText,
                 TextBlock t when IsCode(t) => IsCodeSelected(t) ? t.Text : string.Empty,
                 _ => string.Empty

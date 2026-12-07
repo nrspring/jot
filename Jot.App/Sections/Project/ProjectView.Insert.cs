@@ -75,6 +75,10 @@ public partial class ProjectView : ICellInserts
         menu.Items.Add(new Separator());
         foreach (var item in InsertItems())
             menu.Items.Add(item);
+
+        menu.Items.Add(new Separator());
+        foreach (var item in ExportItems(TableAtCaret()))
+            menu.Items.Add(item);
     }
 
     /// <summary>A right click moves the cursor to where it was, so what is inserted goes there. One on the selection leaves it selected.</summary>

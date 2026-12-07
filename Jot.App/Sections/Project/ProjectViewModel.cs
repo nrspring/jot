@@ -303,6 +303,10 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
     private string ForDisplay(string text) =>
         NoteMarkdown.ForDisplay(text, new NoteLinks(content, Project.Path), DocumentPath ?? string.Empty);
 
+    /// <summary>Text of the open note as it goes into an exported page.</summary>
+    public string ForExport(string text) =>
+        NoteMarkdown.ForExport(text, new NoteLinks(content, Project.Path), DocumentPath ?? string.Empty);
+
     /// <summary>The notes a link typed into the open note can lead to: all of the project's, except this one.</summary>
     public IReadOnlyList<NoteLinks.Target> NotesToLink() => new NoteLinks(content, Project.Path).Notes()
         .Where(x => !x.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase))

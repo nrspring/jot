@@ -147,6 +147,11 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   moved or deleted. After 30 days in `.trash` a file is **deleted for good**. Jot doesn't show `.trash`; to get
   something out of it sooner, use your file manager.
 - **Selecting text** in the preview works, and so does copying it.
+- **Exporting.** **Export** (or right-click) saves a note as a **PDF** or **HTML** file, or copies it as a **picture**
+  to paste into an email or chat. With text selected you can export just the selection, and right-clicking a table
+  (or having the cursor in one while editing) exports just the table. Exports are black on white. An HTML file holds
+  its pictures, so it can be sent on its own. Links between notes become plain text, since the other notes don't go with
+  it. PDF and picture export need Microsoft Edge or Google Chrome, which Jot runs out of sight to draw them.
 
 If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
 keep: **Keep my version** or **Use the file's version**.
@@ -678,7 +683,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, exporting, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.
