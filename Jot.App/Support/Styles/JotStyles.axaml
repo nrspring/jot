@@ -48,6 +48,23 @@
 			<SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFEDEDEF" />
 			<SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFEDEDEF" />
 			<SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#66F2B544" />
+
+			<!-- Fluent's menu colours, so every menu matches, the ones a TextBox brings with it too. -->
+			<CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+			<SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FF1F2025" />
+			<SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#FF34353C" />
+			<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#12FFFFFF" />
+			<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#1CFFFFFF" />
+			<SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#FFD9D9DE" />
+			<SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#FFFFFFFF" />
+			<SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#FFFFFFFF" />
+			<SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#FF5B5C64" />
+			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#FF71717A" />
+			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#FFA1A1AA" />
+			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" Color="#FF4A4B52" />
+			<SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="#FF71717A" />
+			<SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="#FFEDEDEF" />
+			<SolidColorBrush x:Key="MenuFlyoutSubItemChevronSubMenuOpened" Color="#FFEDEDEF" />
 		</ResourceDictionary>
 	</Styles.Resources>
 
@@ -333,6 +350,62 @@
 								  ContentTemplate="{TemplateBinding ContentTemplate}"
 								  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
 								  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+			</ControlTemplate>
+		</Setter>
+	</Style>
+
+	<!-- ===== Menus ===== -->
+	<!-- Right-click menus and the ones that drop from buttons. Their colours are with the resources above. -->
+
+	<!-- Each choice is a rounded strip inset from the menu's edges. -->
+	<Style Selector="MenuItem">
+		<Setter Property="FontSize" Value="13" />
+		<Setter Property="Padding" Value="9,5,9,6" />
+		<Setter Property="Margin" Value="4,0" />
+		<Setter Property="MinWidth" Value="160" />
+		<Setter Property="CornerRadius" Value="6" />
+	</Style>
+	<Style Selector="MenuItem /template/ TextBlock#PART_InputGestureText">
+		<Setter Property="FontSize" Value="11.5" />
+		<Setter Property="Margin" Value="28,0,0,0" />
+	</Style>
+	<Style Selector="MenuItem /template/ Path#PART_ChevronPath">
+		<Setter Property="RenderTransform" Value="scale(0.65)" />
+		<Setter Property="Margin" Value="16,0,-4,0" />
+	</Style>
+
+	<Style Selector="MenuItem PathIcon">
+		<Setter Property="Width" Value="14" />
+		<Setter Property="Height" Value="14" />
+		<Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+	</Style>
+	<Style Selector="MenuItem:selected > PathIcon">
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
+	<Style Selector="MenuItem:disabled > PathIcon">
+		<Setter Property="Foreground" Value="#FF5B5C64" />
+	</Style>
+
+	<!-- A choice that takes something away. -->
+	<Style Selector="MenuItem.danger">
+		<Setter Property="Foreground" Value="{StaticResource NegativeBrush}" />
+	</Style>
+	<Style Selector="MenuItem.danger:selected /template/ ContentPresenter#PART_HeaderPresenter">
+		<Setter Property="Foreground" Value="{StaticResource NegativeBrush}" />
+	</Style>
+	<Style Selector="MenuItem.danger:selected /template/ Border#PART_LayoutRoot">
+		<Setter Property="Background" Value="{StaticResource NegativeTintBrush}" />
+	</Style>
+	<Style Selector="MenuItem.danger > PathIcon">
+		<Setter Property="Foreground" Value="{StaticResource NegativeBrush}" />
+	</Style>
+
+	<!-- A hairline. Drawn afresh, because Fluent's template sets its own colour over any style's. -->
+	<Style Selector="Separator">
+		<Setter Property="Margin" Value="12,4" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Height="1" Background="#FF303138" />
 			</ControlTemplate>
 		</Setter>
 	</Style>

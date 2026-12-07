@@ -1,5 +1,6 @@
 using System.Text;
 using Avalonia.Controls;
+using Jot.App.Support.Styles;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -71,10 +72,10 @@ public partial class ProjectView
 
     private MenuItem ExportItem(string header, Func<Exported> what)
     {
-        var item = new MenuItem { Header = header };
-        item.Items.Add(InsertItem("Save as PDF…", () => _ = ExportAsync(what, ExportFormat.Pdf)));
-        item.Items.Add(InsertItem("Copy as picture (JPG)", () => _ = ExportAsync(what, ExportFormat.Picture)));
-        item.Items.Add(InsertItem("Copy as HTML", () => _ = ExportAsync(what, ExportFormat.Html)));
+        var item = new MenuItem { Header = header }.WithIcon(JotIcons.Download);
+        item.Items.Add(InsertItem("Save as PDF…", () => _ = ExportAsync(what, ExportFormat.Pdf)).WithIcon(JotIcons.File));
+        item.Items.Add(InsertItem("Copy as picture (JPG)", () => _ = ExportAsync(what, ExportFormat.Picture)).WithIcon(JotIcons.Picture));
+        item.Items.Add(InsertItem("Copy as HTML", () => _ = ExportAsync(what, ExportFormat.Html)).WithIcon(JotIcons.Code));
         return item;
     }
 

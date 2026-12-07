@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Jot.App.Support.Styles;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -134,10 +135,10 @@ public partial class ProjectView : UserControl
     /// <summary>Right-clicking the formatted note offers to copy the text selected in it.</summary>
     private void OnNoteContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        var copy = new MenuItem { Header = "Copy", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) };
+        var copy = new MenuItem { Header = "Copy", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control) }.WithIcon(JotIcons.Copy);
         copy.Click += async (_, _) => await CopyNoteSelectionAsync();
 
-        var all = new MenuItem { Header = "Select all", InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) };
+        var all = new MenuItem { Header = "Select all", InputGesture = new KeyGesture(Key.A, KeyModifiers.Control) }.WithIcon(JotIcons.SelectAll);
         all.Click += (_, _) => SelectAllInNote();
 
         var menu = new ContextMenu();
@@ -148,7 +149,7 @@ public partial class ProjectView : UserControl
         {
             clicked = MarkdownTable.FindAll((_viewModel?.DocumentText ?? string.Empty).ReplaceLineEndings("\n").Split('\n')).ElementAtOrDefault(table);
 
-            var edit = new MenuItem { Header = "Edit table" };
+            var edit = new MenuItem { Header = "Edit table" }.WithIcon(JotIcons.Table);
             edit.Click += (_, _) => _ = EditTableFromPreviewAsync(table, row, column);
             menu.Items.Add(edit);
             menu.Items.Add(new Separator());
@@ -188,7 +189,7 @@ public partial class ProjectView : UserControl
         var flyout = new MenuFlyout();
         foreach (var choice in choices)
         {
-            var item = new MenuItem { Header = choice.Label };
+            var item = new MenuItem { Header = choice.Label }.WithIcon(JotIcons.File);
             item.Click += (_, _) => vm.ShowNewFile(choice);
             flyout.Items.Add(item);
         }
@@ -271,7 +272,7 @@ public partial class ProjectView : UserControl
     /// <summary>A menu item that puts a picture on the clipboard.</summary>
     private MenuItem CopyImageItem(Avalonia.Media.Imaging.Bitmap bitmap, string header)
     {
-        var item = new MenuItem { Header = header };
+        var item = new MenuItem { Header = header }.WithIcon(JotIcons.Picture);
         item.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
@@ -287,7 +288,7 @@ public partial class ProjectView : UserControl
         if (ItemAt(e.Source) is not { DataContext: FolderNode { IsPlaceholder: false } node } item || _viewModel is null)
             return;
 
-        var copy = new MenuItem { Header = "Copy full path" };
+        var copy = new MenuItem { Header = "Copy full path" }.WithIcon(JotIcons.Copy);
         copy.Click += async (_, _) =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
@@ -301,18 +302,19 @@ public partial class ProjectView : UserControl
         var menu = new ContextMenu();
         if (node.IsFile)
         {
-            var newTab = new MenuItem { Header = "Open in new tab" };
+            var newTab = new MenuItem { Header = "Open in new tab" }.WithIcon(JotIcons.OpenInNew);
             newTab.Click += (_, _) => _ = _viewModel?.OpenInNewTab(node);
             menu.Items.Add(newTab);
 
-            var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" };
+            var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" }
+                .WithIcon(node.IsStarred ? JotIcons.Star : JotIcons.StarOutline);
             star.Click += (_, _) => _viewModel?.ToggleStar(node);
             menu.Items.Add(star);
         }
 
         menu.Items.Add(copy);
         menu.Items.Add(new Separator());
-        var delete = new MenuItem { Header = "Delete…" };
+        var delete = new MenuItem { Header = "Delete…" }.WithIcon(JotIcons.Trash).AsDanger();
         delete.Click += (_, _) => _viewModel?.AskToDelete(node);
         menu.Items.Add(delete);
         menu.Open(item);

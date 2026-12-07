@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Jot.App.Support.Styles;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -47,14 +48,14 @@ public partial class ProjectView : ICellInserts
 
     private IEnumerable<Control> InsertItems() =>
     [
-        InsertItem("Picture from a file…", () => _ = InsertPicturesAsync(ChoosePictures)),
-        InsertItem("Picture from the clipboard", () => _ = InsertPicturesAsync(ClipboardPicturesOrSay)),
-        InsertItem("Link…", () => _ = InsertLinkAsync(), new KeyGesture(Key.K, KeyModifiers.Control)),
+        InsertItem("Picture from a file…", () => _ = InsertPicturesAsync(ChoosePictures)).WithIcon(JotIcons.Picture),
+        InsertItem("Picture from the clipboard", () => _ = InsertPicturesAsync(ClipboardPicturesOrSay)).WithIcon(JotIcons.Picture),
+        InsertItem("Link…", () => _ = InsertLinkAsync(), new KeyGesture(Key.K, KeyModifiers.Control)).WithIcon(JotIcons.Link),
         new Separator(),
-        InsertItem("Checklist item", InsertChecklist),
-        InsertItem("Highlight", InsertHighlight),
-        InsertItem("Today's date", () => InsertText(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))),
-        InsertItem("Dividing line", InsertDivider)
+        InsertItem("Checklist item", InsertChecklist).WithIcon(JotIcons.Checkbox),
+        InsertItem("Highlight", InsertHighlight).WithIcon(JotIcons.Highlighter),
+        InsertItem("Today's date", () => InsertText(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).WithIcon(JotIcons.Calendar),
+        InsertItem("Dividing line", InsertDivider).WithIcon(JotIcons.Line)
     ];
 
     private void FillContextMenu(MenuFlyout menu)
@@ -62,18 +63,18 @@ public partial class ProjectView : ICellInserts
         menu.Items.Clear();
         var selected = EditorBox.SelectionLength > 0;
 
-        var cut = InsertItem("Cut", EditorBox.Cut, new KeyGesture(Key.X, KeyModifiers.Control));
-        var copy = InsertItem("Copy", EditorBox.Copy, new KeyGesture(Key.C, KeyModifiers.Control));
+        var cut = InsertItem("Cut", EditorBox.Cut, new KeyGesture(Key.X, KeyModifiers.Control)).WithIcon(JotIcons.Cut);
+        var copy = InsertItem("Copy", EditorBox.Copy, new KeyGesture(Key.C, KeyModifiers.Control)).WithIcon(JotIcons.Copy);
         cut.IsEnabled = copy.IsEnabled = selected;
         menu.Items.Add(cut);
         menu.Items.Add(copy);
-        menu.Items.Add(InsertItem("Paste", () => _ = PasteAsync(), new KeyGesture(Key.V, KeyModifiers.Control)));
+        menu.Items.Add(InsertItem("Paste", () => _ = PasteAsync(), new KeyGesture(Key.V, KeyModifiers.Control)).WithIcon(JotIcons.Paste));
 
         if (_viewModel is not { IsMarkdownDocument: true })
             return;
 
         // For when copied cells shouldn't become a table.
-        menu.Items.Add(InsertItem("Paste as plain text", EditorBox.Paste, new KeyGesture(Key.V, KeyModifiers.Control | KeyModifiers.Shift)));
+        menu.Items.Add(InsertItem("Paste as plain text", EditorBox.Paste, new KeyGesture(Key.V, KeyModifiers.Control | KeyModifiers.Shift)).WithIcon(JotIcons.PlainText));
 
         menu.Items.Add(new Separator());
         foreach (var item in InsertItems())

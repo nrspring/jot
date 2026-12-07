@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Jot.App.Support.Styles;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -420,6 +421,8 @@ public partial class TableEditorView : UserControl
             PickLine(Picked.Columns, column);
             if (ExportSelectionItem() is { } export)
             {
+                // No picture here: these menus have none, and it would push every choice across.
+                export.Icon = null;
                 menu.Items.Add(export);
                 menu.Items.Add(new Separator());
             }
@@ -437,7 +440,7 @@ public partial class TableEditorView : UserControl
             menu.Items.Add(Item("Move right", () => Change(t => t.MoveColumn(column, 1), row, column + 1), column < table.ColumnCount - 1));
             menu.Items.Add(Item("Duplicate column", () => Change(t => t.DuplicateColumn(column), row, column + 1)));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Delete column", () => Change(t => t.DeleteColumn(column), row, column), table.ColumnCount > 1));
+            menu.Items.Add(Item("Delete column", () => Change(t => t.DeleteColumn(column), row, column), table.ColumnCount > 1).AsDanger());
         };
 
         // A flyout with nothing in it doesn't open.
@@ -456,6 +459,8 @@ public partial class TableEditorView : UserControl
             PickLine(Picked.Rows, row);
             if (ExportSelectionItem() is { } export)
             {
+                // No picture here: these menus have none, and it would push every choice across.
+                export.Icon = null;
                 menu.Items.Add(export);
                 menu.Items.Add(new Separator());
             }
@@ -475,7 +480,7 @@ public partial class TableEditorView : UserControl
             if (row > 0)
             {
                 menu.Items.Add(new Separator());
-                menu.Items.Add(Item("Delete row", () => Change(t => t.DeleteRow(row), row, column)));
+                menu.Items.Add(Item("Delete row", () => Change(t => t.DeleteRow(row), row, column)).AsDanger());
             }
         };
 
