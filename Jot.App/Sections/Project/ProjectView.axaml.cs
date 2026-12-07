@@ -59,6 +59,7 @@ public partial class ProjectView : UserControl
 
         SetUpTreeDragging();
         NoteViewer.ContextRequested += OnNoteContextRequested;
+        NoteViewer.Plugins.Plugins.Add(new NoteInlines());
         NoteViewer.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(NoteViewer.Markdown))

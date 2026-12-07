@@ -110,6 +110,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 - **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box. Click the box in
   the preview to tick or untick it; the note is saved at once. Boxes in a note shown inside another note can't be
   clicked there.
+- **Highlighting and line breaks.** `==like this==` is shown highlighted, and `<br>` starts a new line, which is the
+  way to get two lines in a table cell. Both are shown as typed inside code.
 - **Tables.** **Table** inserts one, and `Tab` moves between its cells. Tables are ordinary Markdown pipe tables.
 - **Links between notes.** Type `[[` and Jot offers the project's notes. `[[Contractor contacts]]` links to the note
   with that title (or file name). `![[Contractor contacts]]` shows that note inside this one. You can add a heading

@@ -27,6 +27,8 @@
 			<SolidColorBrush x:Key="AccentHoverBrush" Color="#FFF7C565" />
 			<SolidColorBrush x:Key="AccentPressedBrush" Color="#FFDDA034" />
 			<SolidColorBrush x:Key="AccentTintBrush" Color="#1FF2B544" />
+			<!-- Behind "==highlighted==" text in a note. -->
+			<SolidColorBrush x:Key="HighlightBrush" Color="#66F2B544" />
 			<SolidColorBrush x:Key="OnAccentBrush" Color="#FF1A1306" />
 
 			<!-- Status. -->
