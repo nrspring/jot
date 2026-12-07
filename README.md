@@ -125,6 +125,10 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   - Cells copied from a spreadsheet can be pasted in, and the table grows to fit them.
   - **Picture** and **Link** put one in the current cell. Pictures can also be pasted or dragged onto a cell, and are
     shown small beside their text.
+  - To export part of a table, select it: drag across cells (or `Shift`+click) for a block, `Ctrl`+click for one
+    cell, or click a column's letter or a row's number, with `Ctrl` or `Shift` for more than one. Then use **Export**
+    over the grid, or right-click the selection. The column headings are always included, and `Esc` clears the
+    selection.
   - **Done** keeps the changes and **Cancel** puts the table back as it was.
 
   Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`

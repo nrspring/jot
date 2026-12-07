@@ -85,6 +85,7 @@ public partial class ProjectView
         TableEditor.Changed += table => WriteTable(string.Join(Newline(), table.Write()));
         TableEditor.Closed += OnTableEditorClosed;
         TableEditor.Inserts = this;
+        TableEditor.Exporter = (header, table) => ExportItem(header, () => PartToExport(table()));
     }
 
     // ----- The grid editor, and where in the note the table it is changing is. -----

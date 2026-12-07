@@ -30,6 +30,16 @@
 		<Style Selector="TextBox.cell.heading /template/ Border#PART_BorderElement">
 			<Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
 		</Style>
+		<!-- Cells selected for exporting, and the letters or numbers they were selected by. -->
+		<Style Selector="TextBox.cell.selected /template/ Border#PART_BorderElement">
+			<Setter Property="Background" Value="#55F2B134" />
+		</Style>
+		<Style Selector="TextBox.cell.selected:pointerover /template/ Border#PART_BorderElement">
+			<Setter Property="Background" Value="#55F2B134" />
+		</Style>
+		<Style Selector="TextBox.cell.selected:focus /template/ Border#PART_BorderElement">
+			<Setter Property="Background" Value="#55F2B134" />
+		</Style>
 		<!-- The letters over the columns and the numbers beside the rows, which open their menus. -->
 		<Style Selector="Button.ghost.edge">
 			<Setter Property="Padding" Value="8,3" />
@@ -40,6 +50,10 @@
 			<Setter Property="VerticalAlignment" Value="Stretch" />
 		</Style>
 		<Style Selector="Button.ghost.edge:pointerover">
+			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
+		</Style>
+		<Style Selector="Button.ghost.edge.selected">
+			<Setter Property="Background" Value="#55F2B134" />
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
 	</UserControl.Styles>
@@ -64,6 +78,7 @@
 						<Button x:Name="AlignButton" Classes="subtle compact" Content="Align ▾" ToolTip.Tip="Line up this column" />
 						<Button x:Name="PictureButton" Classes="subtle compact" Focusable="False" Content="Picture" ToolTip.Tip="Put a picture from a file in this cell" />
 						<Button x:Name="LinkButton" Classes="subtle compact" Focusable="False" Content="Link" ToolTip.Tip="Put a link in this cell (Ctrl+K)" />
+						<Button x:Name="ExportButton" Classes="subtle compact" Content="Export ▾" ToolTip.Tip="Export the table, or the cells, rows or columns selected" />
 						<Button x:Name="UndoButton" Classes="ghost compact" Content="Undo" ToolTip.Tip="Undo (Ctrl+Z)" />
 						<Button x:Name="RedoButton" Classes="ghost compact" Content="Redo" ToolTip.Tip="Redo (Ctrl+Y)" />
 					</WrapPanel>
@@ -78,7 +93,7 @@
 				</ScrollViewer>
 
 				<TextBlock Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
-						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in." />
+						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in. To export part of the table, drag across cells, or click a letter or number (Ctrl or Shift for more)." />
 			</Grid>
 		</Border>
 	</Border>

@@ -87,6 +87,13 @@ public partial class ProjectView
         return new Exported(BodyOf(viewModel, string.Join('\n', lines)), $"{viewModel.DocumentTitle} - table", Fit: true);
     }
 
+    /// <summary>A table made from the one open in the grid: all of it, or the rows and columns selected there.</summary>
+    private Exported PartToExport(MarkdownTable table)
+    {
+        var viewModel = _viewModel!;
+        return new Exported(BodyOf(viewModel, string.Join('\n', table.Write())), $"{viewModel.DocumentTitle} - table", Fit: true);
+    }
+
     private Exported SelectionToExport(ProjectViewModel viewModel)
     {
         string body;

@@ -72,6 +72,7 @@ public partial class TableEditorView : UserControl
         PictureButton.Click += (_, _) => _ = AddPictureAsync();
         LinkButton.Click += (_, _) => _ = AddLinkAsync();
         BuildAlignMenu();
+        SetUpSelection();
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -96,6 +97,7 @@ public partial class TableEditorView : UserControl
         _undo.Clear();
         _redo.Clear();
         _typing = null;
+        _picked = Picked.Nothing;
         IsVisible = true;
         Build();
         UpdateButtons();
@@ -111,6 +113,10 @@ public partial class TableEditorView : UserControl
         _table = null;
         IsVisible = false;
         _boxes = new TextBox[0, 0];
+        _rowHeaders = [];
+        _columnHeaders = [];
+        _picked = Picked.Nothing;
+        _dragFrom = null;
         Cells.Children.Clear();
         foreach (var thumbnail in _thumbnails.Values)
             thumbnail?.Dispose();
@@ -219,6 +225,7 @@ public partial class TableEditorView : UserControl
         }
 
         _table[row, column] = text;
+        ClearPicked();
         ShowPictures(box);
         Announce();
     }
@@ -247,13 +254,24 @@ public partial class TableEditorView : UserControl
         for (var i = 0; i < table.ColumnCount + 2; i++)
             Cells.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
 
+        _picked = Picked.Nothing;
+        _columnHeaders = new Button[table.ColumnCount];
+        _rowHeaders = new Button[table.RowCount];
         for (var column = 0; column < table.ColumnCount; column++)
-            Place(Edge(ColumnName(column) + " ▾", "Column " + ColumnName(column), ColumnMenu(column)), 0, column + 1);
+        {
+            var header = Edge(ColumnName(column) + " ▾", "Column " + ColumnName(column), ColumnMenu(column));
+            SetUpHeader(header, Picked.Columns, column);
+            _columnHeaders[column] = header;
+            Place(header, 0, column + 1);
+        }
 
         _boxes = new TextBox[table.RowCount, table.ColumnCount];
         for (var row = 0; row < table.RowCount; row++)
         {
-            Place(Edge(row == 0 ? "▾" : $"{row} ▾", row == 0 ? "Headings" : $"Row {row}", RowMenu(row)), row + 1, 0);
+            var header = Edge(row == 0 ? "▾" : $"{row} ▾", row == 0 ? "Headings" : $"Row {row}", RowMenu(row));
+            SetUpHeader(header, Picked.Rows, row);
+            _rowHeaders[row] = header;
+            Place(header, row + 1, 0);
             for (var column = 0; column < table.ColumnCount; column++)
                 Place(Box(row, column), row + 1, column + 1);
         }
@@ -330,6 +348,8 @@ public partial class TableEditorView : UserControl
             return;
 
         _cell = Within(row, column);
+        _anchor = _cell;
+        ClearPicked();
         var box = _boxes[_cell.Row, _cell.Column];
         box.Focus(NavigationMethod.Tab);
         if (caret is { } at)
@@ -397,6 +417,13 @@ public partial class TableEditorView : UserControl
             var table = _table!;
             var row = _cell.Row;
             menu.Items.Clear();
+            PickLine(Picked.Columns, column);
+            if (ExportSelectionItem() is { } export)
+            {
+                menu.Items.Add(export);
+                menu.Items.Add(new Separator());
+            }
+
             foreach (var item in AlignItems(() => column))
                 menu.Items.Add(item);
 
@@ -426,6 +453,12 @@ public partial class TableEditorView : UserControl
             var table = _table!;
             var column = _cell.Column;
             menu.Items.Clear();
+            PickLine(Picked.Rows, row);
+            if (ExportSelectionItem() is { } export)
+            {
+                menu.Items.Add(export);
+                menu.Items.Add(new Separator());
+            }
 
             // The headings stay where they are.
             if (row > 0)
@@ -601,6 +634,8 @@ public partial class TableEditorView : UserControl
             _ = AddLinkAsync();
         else if (command && e.Key == Key.Enter)
             Close(keep: true);
+        else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _picked != Picked.Nothing)
+            ClearPicked();
         else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
             Cancel();
         else if (e.Source is not TextBox { Tag: ValueTuple<int, int> cell } box || !OnCellKey(e, box, cell.Item1, cell.Item2))

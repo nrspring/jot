@@ -349,6 +349,19 @@ finally
     Directory.Delete(pictures, recursive: true);
 }
 
+// ----- Exporting part of a table. -----
+
+var quoted = Read("> | a | b | c |\n> |:--|--:|---|\n> | 1 | 2 | 3 |\n> | 4 | x \\| y | 6 |\n> | 7 | 8 | 9 |");
+Equal("a block of cells keeps its headings", "a,b;1,2;4,x | y", Cells(quoted.Part([1, 2], [0, 1])));
+Equal("columns apart, in the table's order", "a,c;1,3;4,6;7,9", Cells(quoted.Part([3, 0, 2, 1], [2, 0])));
+Equal("rows apart", "a,b,c;1,2,3;7,8,9", Cells(quoted.Part([3, 1], [0, 1, 2])));
+Equal("the headings alone", "b", Cells(quoted.Part([0], [1])));
+Equal("alignment goes with its column", ColumnAlignment.Right, quoted.Part([1], [1]).Alignment(0));
+Equal("out of any quote", "| a   |\n| :-- |\n| 1   |", Write(quoted.Part([1], [0])));
+Equal("one column makes a table", true, Page(Write(quoted.Part([2], [1]))).Contains("<td style=\"text-align: right;\">x | y</td>"));
+Equal("and so does an empty cell on its own", true, Page(Write(Read("| a | b |\n|---|---|\n| 1 |  |").Part([1], [1]))).Contains("<td></td>"));
+Equal("the table it came from is left", 4, quoted.RowCount);
+
 // ----- Exporting: HTML on the Windows clipboard. -----
 
 var clip = ClipboardHtml.ForWindows(NoteHtml.Page("<p>café – naïve</p>", "été"));

@@ -55,6 +55,19 @@ public sealed partial class MarkdownTable
 
     public MarkdownTable Clone() => new(Prefix, _rows.Select(x => x.ToList()).ToList(), _alignments.ToList());
 
+    /// <summary>
+    /// A table of only these rows and columns, in the order they have here. The headings always come too, so what is in
+    /// the cells can still be told apart. It stands on its own, outside any quote or indent.
+    /// </summary>
+    public MarkdownTable Part(IEnumerable<int> rows, IEnumerable<int> columns)
+    {
+        var across = columns.Where(c => c >= 0 && c < ColumnCount).Distinct().Order().ToList();
+        var down = rows.Where(r => r > 0 && r < RowCount).Distinct().Order().Prepend(0);
+        return new MarkdownTable(string.Empty,
+            down.Select(r => across.Select(c => _rows[r][c]).ToList()).ToList(),
+            across.Select(c => _alignments[c]).ToList());
+    }
+
     // ----- Rows and columns. The heading row stays where it is: only the rows under it are added, moved and taken away. -----
 
     /// <summary>Puts an empty row at <paramref name="index"/>, which is 1 or more.</summary>
