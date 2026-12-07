@@ -140,6 +140,12 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   copies each into a folder beside the note, named after it (`plan.md` keeps its pictures in `plan.assets`), and shows
   it there. It takes PNG, JPG, GIF, WebP and BMP. A picture is shown no wider than the page or its table column.
   Right-click a picture in the preview to copy it.
+- **Unused pictures** are tidied away by themselves. A minute after Jot opens, and every hour after that, a picture in
+  an `.assets` folder that no note, web page or text file in your notes folder mentions is moved to a `.trash` folder at
+  the top of its project. If the link comes back (an undo, a paste, a file synced from another computer), so does the
+  picture. Pictures added in the last hour are left alone, unsaved text counts, and if any note can't be read nothing is
+  moved or deleted. After 30 days in `.trash` a file is **deleted for good**. Jot doesn't show `.trash`; to get
+  something out of it sooner, use your file manager.
 - **Selecting text** in the preview works, and so does copying it.
 
 If the file changes on disk while you have unsaved edits in it (a sync service, another editor), Jot asks which to
@@ -672,7 +678,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links and saving pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

@@ -38,7 +38,8 @@ public partial class MainWindowViewModel(
     IUserNotices notices,
     IAppLog log,
     ISessionStore sessionStore,
-    IProjectService projectService) : SpinningViewModelBase, ISendMessage
+    IProjectService projectService,
+    PictureCleanupSchedule pictureCleanup) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
 
@@ -108,12 +109,18 @@ public partial class MainWindowViewModel(
 
             // After the plugins hear Jot has started, so they hear about the projects and notes reopened here.
             await RestoreSessionAsync();
+
+            // Unused pictures are tidied away from here on. What is open counts as using them, saved or not.
+            pictureCleanup.Start(OpenTexts);
         }
         finally
         {
             IsSpinning = false;
         }
     }
+
+    private IReadOnlyList<string> OpenTexts() =>
+        _projectTabs?.Tabs.Select(x => x.Project).OfType<ProjectViewModel>().Where(x => x.DocumentPath is not null).Select(x => x.DocumentText).ToList() ?? [];
 
     #region Last time's tabs
 

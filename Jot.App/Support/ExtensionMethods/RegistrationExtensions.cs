@@ -13,6 +13,7 @@ public static class RegistrationExtensions
         services.AddSingleton<IPageFactory, JotPageFactory>();
         services.AddSingleton<IAppConfig, AppConfig>();
         services.AddSingleton<ISessionStore, SessionStore>();
+        services.AddSingleton<PictureCleanupSchedule>();
         services.AddSingleton<IFolderPickerService, FolderPickerService>();
         services.AddSingleton<IFileDialogService, FileDialogService>();
         services.AddSingleton<IPluginFolderRemover, PluginFolderRemover>();

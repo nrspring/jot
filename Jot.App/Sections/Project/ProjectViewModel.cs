@@ -647,6 +647,8 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
             IsDirty = false;
             SaveError = null;
             IsConflict = false;
+            // A picture tidied away while nothing used it comes back with the text that uses it, by an undo or a paste.
+            PictureCleanup.Restore(Project.Path, _savedText);
             UpdateTitleFromFile(path);
             plugins.NoteUpdated(note);
             return true;
@@ -956,6 +958,9 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         var file = content.ReadFile(Project.Path, relativePath);
 
         _savedText = file.Text ?? string.Empty;
+
+        // Before the note is drawn, so a picture that had been tidied away is there for it.
+        PictureCleanup.Restore(Project.Path, _savedText);
         _fileWriteUtc = file.Error is null ? file.LastWriteUtc : SafeLastWriteUtc(Path.Combine(Project.Path, relativePath));
         DocumentPath = relativePath;
         DocumentTitle = title;

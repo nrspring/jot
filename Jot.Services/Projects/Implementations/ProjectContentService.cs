@@ -433,6 +433,11 @@ public class ProjectContentService : IProjectContentService
             for (var attempt = 1; attempt <= 100; attempt++)
             {
                 var file = attempt == 1 ? stem + extension : $"{stem}-{attempt}{extension}";
+
+                // A name a picture in the trash had isn't used again: text that comes back would show the wrong picture.
+                if (File.Exists(Path.Combine(root, PictureCleanup.TrashFolderName, Path.GetRelativePath(root, assets), file)))
+                    continue;
+
                 try
                 {
                     using var stream = new FileStream(Path.Combine(assets, file), FileMode.CreateNew, FileAccess.Write);
