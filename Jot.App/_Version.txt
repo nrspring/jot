@@ -1,5 +1,6 @@
-Version 
+Version 1.1.0 - 
 - Added: Zoom for notes
+- Added: Paste HTML in to MD documents
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release

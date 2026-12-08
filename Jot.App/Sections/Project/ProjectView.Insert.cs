@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using AvaloniaEdit.Document;
+using Jot.Services.Export;
 using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
@@ -189,6 +190,75 @@ public partial class ProjectView : ICellInserts
         EditorBox.Select(Math.Min(below, document.TextLength), 0);
         EditorBox.TextArea.Focus();
         EditorBox.TextArea.Caret.BringCaretToView();
+    }
+
+    // ----- Formatted text from the clipboard. -----
+
+    /// <summary>The HTML on the clipboard as Markdown, or null when there is none worth keeping.</summary>
+    private static async Task<string?> ClipboardMarkdown(IClipboard clipboard, IReadOnlyList<DataFormat> formats)
+    {
+        var name = OperatingSystem.IsWindows() ? "HTML Format" : OperatingSystem.IsMacOS() ? "public.html" : "text/html";
+        if (formats.FirstOrDefault(x => x.Identifier == name) is not { } format)
+            return null;
+
+        using var data = await clipboard.TryGetDataAsync();
+        if (data is null)
+            return null;
+
+        var html = DataFormat.CreateBytesPlatformFormat(format.Identifier);
+        foreach (var item in data.Items)
+        {
+            if (await item.TryGetRawAsync(html) is byte[] bytes)
+                return HtmlMarkdown.Convert(HtmlMarkdown.FromClipboard(bytes));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts converted Markdown where the cursor is, in place of any selection, with blank lines around anything that is more
+    /// than words in a line. False when it can't go there, as in code or, for more than a line, in a table.
+    /// </summary>
+    private bool PasteMarkdown(string markdown)
+    {
+        var document = EditorBox.Document;
+        var lines = document.Lines.Select(x => document.GetText(x.Offset, x.Length)).ToList();
+        if (MarkdownSelection.FenceAt(lines, document.GetLineByOffset(EditorBox.SelectionStart).LineNumber) is not null)
+            return false;
+
+        var block = HtmlMarkdown.IsBlock(markdown);
+        if (block && TableAtCaret() is not null)
+            return false;
+
+        using (document.RunUpdate())
+        {
+            if (block)
+            {
+                var newline = Newline();
+                var start = EditorBox.SelectionStart;
+                var end = start + EditorBox.SelectionLength;
+                var first = document.GetLineByOffset(start);
+                var last = document.GetLineByOffset(end);
+
+                var before = document.GetText(first.Offset, start - first.Offset);
+                var after = document.GetText(end, last.EndOffset - end);
+                var above = !string.IsNullOrWhiteSpace(before) ? newline + newline
+                    : first.PreviousLine is { } previous && !string.IsNullOrWhiteSpace(document.GetText(previous.Offset, previous.Length)) ? newline
+                    : string.Empty;
+                var below = !string.IsNullOrWhiteSpace(after) ? newline + newline
+                    : last.NextLine is { } next && !string.IsNullOrWhiteSpace(document.GetText(next.Offset, next.Length)) ? newline
+                    : string.Empty;
+
+                InsertText(above + markdown.ReplaceLineEndings(newline) + below);
+            }
+            else
+            {
+                InsertText(markdown);
+            }
+        }
+
+        UpdateTableButton();
+        return true;
     }
 
     // ----- Links. -----

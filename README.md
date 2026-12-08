@@ -13,6 +13,7 @@ back them up, sync them or open them in any other program. Next to notes, Jot sh
 - **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
 - **Checklists** you can tick, **pictures, stars** and drag and drop.
 - **Tables** edited as a grid, or pasted straight from a spreadsheet.
+- **Paste from web pages** and documents, keeping headings, lists, tables and links.
 - **Export** a note, a selection or a table to PDF, a picture or HTML.
 - **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
 
@@ -131,6 +132,11 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   way to get two lines in a table cell. Both are shown as typed inside code.
 - **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
   Many other Markdown tools show any number of blank lines as one gap.
+- **Pasting formatted text.** Copy from a web page, an email or a word processor and paste (`Ctrl+V`) into a note:
+  headings, bold and italic, lists, links, quotes, code and tables are written as Markdown. Colours and fonts are left
+  behind, and Markdown has no merged cells, so a cell spanning several columns or rows is followed by empty ones.
+  Pictures stay linked to where they are on the web rather than being copied into your notes. `Ctrl+Shift+V`, or
+  **Paste as plain text** on the right-click menu, pastes just the text.
 - **Insert.** While editing, **Insert** (or right-click in the text) adds a picture, a link, a checklist box, a
   highlight, today's date or a dividing line.
 - **Links.** **Link** (`Ctrl+K`) asks where to: type a web address, or pick a note or file in the project. Any text

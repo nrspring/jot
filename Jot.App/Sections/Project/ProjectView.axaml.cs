@@ -747,9 +747,10 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>
-    /// Pastes text as usual, except that cells copied from a spreadsheet become a table. A picture with no text goes into
-    /// the project as a file, and a link to it goes into the note. Text wins when there is both: copying from a web page or
-    /// spreadsheet brings text and a picture of it together.
+    /// Pastes into a note: formatted text from a web page, mail or a word processor as Markdown, cells copied from a
+    /// spreadsheet as a table, and anything else as it is. A picture with no text goes into the project as a file, and a
+    /// link to it goes into the note. Text wins when there is both: copying from a web page or spreadsheet brings text and
+    /// a picture of it together.
     /// </summary>
     private async Task PasteAsync()
     {
@@ -772,7 +773,16 @@ public partial class ProjectView : UserControl
             else
             {
                 var formats = await clipboard.GetDataFormatsAsync();
-                if (PasteCells(text, formats.Any(x => CopiedCells.IsSpreadsheetFormat(x.Identifier))))
+                var fromSpreadsheet = formats.Any(x => CopiedCells.IsSpreadsheetFormat(x.Identifier));
+
+                // A spreadsheet's HTML says no more than its cells do, and in a table copied cells fill its cells.
+                if ((fromSpreadsheet || TableAtCaret() is not null) && PasteCells(text, fromSpreadsheet))
+                    return;
+
+                if (await ClipboardMarkdown(clipboard, formats) is { } markdown && PasteMarkdown(markdown))
+                    return;
+
+                if (PasteCells(text, fromSpreadsheet))
                     return;
             }
         }
