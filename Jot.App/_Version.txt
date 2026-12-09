@@ -4,6 +4,10 @@ Version 1.1.0 -
 - Added: Right click to open folder in windows explorer
 - Misc: Large source file cleanup
 - Added: Global search
+- Added: Search results jump to the matching text
+- Added: Links update when files and folders are moved or renamed
+- Changed: Search results reuse an already open tab
+- Misc: Screen tests, line ending cleanup, new screenshots
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release
