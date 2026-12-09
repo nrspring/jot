@@ -30,7 +30,7 @@ public interface IJotHost
     /// <summary>The version of Jot that loaded the plugin.</summary>
     Version JotVersion { get; }
 
-    /// <summary>Shows a short message in Jot. Safe to call from any thread.</summary>
+    /// <summary>Shows a short message at the right of Jot's footer, for a few seconds, headed with the plugin's name. Safe to call from any thread.</summary>
     void Notify(string message);
 
     /// <summary>

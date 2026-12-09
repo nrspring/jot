@@ -14,6 +14,10 @@ Version 1.1.0 -
 - Fixed: Settings are written safely, so an interrupted write cannot lose them
 - Changed: Notes save in the background, so a slow synced folder does not freeze the window
 - Misc: Removed unused code from Jot.Mvvm and the Jot.Validation project
+- Changed: Plugins that can stop an action are asked together, not one after another
+- Changed: A plugin that keeps not answering is skipped for 5 minutes
+- Added: The footer shows when Jot is waiting for a plugin, with a spinner and a Skip button
+- Changed: Messages from plugins appear in the footer instead of a pop-up
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release

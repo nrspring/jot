@@ -172,6 +172,18 @@ try
     Equal("and is saved next", true, app.Get("house/elm/empty/plan.md").Contains("typed while it was written"));
     Equal("leaving nothing unsaved", false, saving.IsDirty);
     Equal("the list shows the new title", "Renamed plan", saving.SelectedNode?.Name);
+
+    // ----- The right of the footer is for plugins. -----
+    var status = ((Jot.App.MainWindow.MainWindowViewModel)app.Window.DataContext!).PluginStatus;
+    TextBlock? FooterText(string text) => app.All<TextBlock>().FirstOrDefault(x => x.Text == text && x.IsEffectivelyVisible);
+    Equal("nothing is said until there is something to say", false, status.HasText);
+    status.ShowMessage("Sample: all done");
+    app.Wait(() => FooterText("Sample: all done") is not null);
+    Equal("a plugin's message is shown in the footer", true, FooterText("Sample: all done") is not null);
+    Equal("without a spinner or a way to skip", "False False", $"{status.IsBusy} {status.CanSkip}");
+    status.ShowMessage("Sample: it went wrong", isWarning: true);
+    app.Wait(() => FooterText("Sample: it went wrong") is not null);
+    Equal("a warning replaces it", true, status.IsWarning && FooterText("Sample: all done") is null);
 }
 catch (Exception ex)
 {

@@ -1,15 +1,16 @@
-using Avalonia.Controls.Notifications;
 using Avalonia.Threading;
+using Jot.App.MainWindow;
 using Jot.App.Sections.Project;
 using Jot.Services.Plugins.Interfaces;
 
 namespace Jot.App.Support.Services;
 
 /// <summary>
-/// What plugins can ask of the window: a message, and a fresh look at the open projects. Everything is moved to the UI
-/// thread, and nothing a plugin asks can throw there, because it would take the whole app down.
+/// What plugins can ask of the window: a message, which goes in the footer, and a fresh look at the open projects.
+/// Everything is moved to the UI thread, and nothing a plugin asks can throw there, because it would take the whole app
+/// down.
 /// </summary>
-public sealed class PluginUi(INotificationManager notifications) : IPluginUi
+public sealed class PluginUi(PluginStatusViewModel status) : IPluginUi
 {
     /// <summary>The pages of the projects open in tabs. Only touched on the UI thread.</summary>
     private readonly List<ProjectViewModel> _projectPages = [];
@@ -21,7 +22,7 @@ public sealed class PluginUi(INotificationManager notifications) : IPluginUi
     public void Detach(ProjectViewModel projectPage) => _projectPages.Remove(projectPage);
 
     public void ShowMessage(string pluginName, string message) =>
-        OnUiThread(() => notifications.Show(new Notification(pluginName, message, NotificationType.Information)));
+        OnUiThread(() => status.ShowMessage($"{pluginName}: {message}"));
 
     public void RefreshProject() => OnUiThread(() =>
     {

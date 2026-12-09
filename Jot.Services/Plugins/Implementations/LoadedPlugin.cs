@@ -36,6 +36,44 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     /// <summary>The extensions it shows that passed the checks, in lower case. Set after it starts.</summary>
     public IReadOnlyList<string> ViewerExtensions { get; set; } = [];
 
+    private readonly object _gate = new();
+    private int _strikes;
+    private DateTime _benchedUntilUtc;
+
+    /// <summary>True while the plugin is being left out of "before" hooks because it keeps not answering.</summary>
+    public bool IsBenched(DateTime nowUtc)
+    {
+        lock (_gate)
+            return nowUtc < _benchedUntilUtc;
+    }
+
+    /// <summary>It answered a "before" hook in time. Its record is clean again.</summary>
+    public void AnsweredInTime()
+    {
+        lock (_gate)
+        {
+            _strikes = 0;
+            _benchedUntilUtc = default;
+        }
+    }
+
+    /// <summary>
+    /// It didn't answer a "before" hook in time, or the user stopped waiting for it. After <paramref name="strikes"/> in
+    /// a row it is benched for <paramref name="benchFor"/>, and one more miss after that benches it again at once.
+    /// </summary>
+    /// <returns>True if this miss benched it.</returns>
+    public bool DidNotAnswer(DateTime nowUtc, int strikes, TimeSpan benchFor)
+    {
+        lock (_gate)
+        {
+            if (++_strikes < strikes)
+                return false;
+
+            _benchedUntilUtc = nowUtc + benchFor;
+            return true;
+        }
+    }
+
     /// <summary>True if the plugin overrides the hook, given as <c>nameof(IJotPlugin.NoteSavingAsync)</c>.</summary>
     public bool Overrides(string hook) => _hooks.Contains(hook);
 

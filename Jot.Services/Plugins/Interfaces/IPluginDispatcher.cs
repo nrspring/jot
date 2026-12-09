@@ -6,10 +6,12 @@ namespace Jot.Services.Plugins.Interfaces;
 /// <summary>
 /// What the screens call to tell plugins what is happening. Plugin code never runs on the caller's thread.
 /// <para>
-/// A "before" method (<c>…ingAsync</c>) asks each plugin that overrides the hook, one at a time in load order, and
-/// returns the first <see cref="PluginVeto"/>, or null if none objected. Each plugin gets 5 seconds; one that throws
-/// or doesn't answer in time counts as no objection. Await it, then do the action only if it returned null.
-/// With no plugin overriding the hook it completes at once, without allocating.
+/// A "before" method (<c>…ingAsync</c>) asks each plugin that overrides the hook, all at once, and returns the
+/// first <see cref="PluginVeto"/> in load order, or null if none objected. Each plugin gets 5 seconds; one that throws
+/// or doesn't answer in time counts as no objection. A plugin that misses two answers in a row is left out of these
+/// calls for 5 minutes. While it waits, <see cref="IPluginActivity"/> says so, and the user can stop waiting. Await
+/// it, then do the action only if it returned null. With no plugin overriding the hook it completes at once, without
+/// allocating.
 /// </para>
 /// <para>
 /// The other methods return straight away. The call is queued for each plugin that overrides the hook, and runs in

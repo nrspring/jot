@@ -24,7 +24,7 @@ and lets it **veto** some actions before they happen.
 
 A plugin does its own work. If it wants to make a file, such as a Markdown note, it writes the file itself with
 ordinary file I/O. Jot shows the file because it is in the notes folder. The only thing Jot offers in return is a
-way to tell Jot to refresh what it shows, and a way to show a toast.
+way to tell Jot to refresh what it shows, and a way to show a message in the footer.
 
 ## Pieces
 
@@ -264,8 +264,8 @@ public interface IJotHost
   Jot.App implements (`PluginUi`). The services can't reach the screens, and this keeps Avalonia out of them.
   `PluginUi` moves every call to the UI thread and swallows anything that goes wrong there, so a plugin can't take
   the app down through the host.
-- `Notify` shows an Avalonia notification titled with the plugin's name. Blank messages are ignored and messages over
-  500 characters are cut.
+- `Notify` shows the message at the right of the window's footer, as `Plugin name: message`, for about 12 seconds. The
+  next message replaces it. Blank messages are ignored and messages over 500 characters are cut.
 - Several projects can be open at once, in tabs, and one project can have more than one tab. `RefreshProject` re-reads
   the tree in every tab, and `RefreshFolder` in the tabs of the project holding the folder; it doesn't re-read just that folder. The same folders
   stay open and the same item selected. A relative path is ignored.
@@ -341,11 +341,20 @@ marshal to the UI thread on their own.
 - The view model `await`s the dispatcher, so the UI thread stays free while it waits (an operation-in-progress
   state, not a frozen window). The existing synchronous service call runs only afterwards, and only if nothing
   vetoed.
-- Plugins in scope of the action (see "Places and scope") are asked one at a time, in load order, which is root
-  first, then project, then folder. The first `Veto` wins, later plugins are not asked, and the action doesn't happen.
+- Plugins in scope of the action (see "Places and scope") are asked **all at once**, so the wait is the slowest
+  plugin's, not the sum. The answers are read in load order, which is root first, then project, then folder. The first
+  `Veto` wins and the action doesn't happen. The later plugins were asked too, since they were running already.
 - Each plugin gets 5 seconds per hook. If it throws or the timeout passes, that counts as "no objection" (**fail
-  open**), the problem is logged, and the next plugin is asked. A broken plugin must never stop a user from
-  working on their own notes. A plugin whose hook times out repeatedly is not disabled in v1.
+  open**) and the problem is logged. A broken plugin must never stop a user from working on their own notes.
+- **A plugin that keeps missing is left out.** After two misses in a row (a timeout, or the user choosing **Skip**)
+  its "before" hooks are not called for 5 minutes. Then it is asked again: an answer in time clears its record, and
+  one more miss leaves it out for another 5 minutes. It still gets its notifications and "after" hooks, and nothing
+  about it is switched off. The footer says when this happens, and Administration shows it as the plugin's latest
+  problem.
+- **The footer says when Jot is waiting.** If a plugin hasn't answered within about 0.4 seconds, the right of the
+  footer shows a spinner and "Waiting for *Name* before saving…", with a **Skip** button. Skip stops waiting: the
+  action goes ahead as though the plugin had no objection, and the plugin gets a miss. Answers that come sooner never
+  show.
 - When a veto happens, the user is shown `"<Plugin name>: <Reason>"` through the screen's existing error surface:
   - `NoteSaving`: the existing `SaveError` banner. The edits stay in the editor, as they do for any failed save.
     `NoteSaving` is raised for autosaves too (`IsAutosave` is true), so a plugin that only cares about explicit
@@ -822,7 +831,7 @@ folder.
 called `Activity.md` at the top of the project the note is in, adding a line each time a note is created, saved or retitled, then calls
 `host.RefreshFolder` so the note shows up. It shows the intended way to use the contract: its own file I/O for the
 work, the host only for refreshing, and `IsAutosave` handling (`NoteSaving` sees the flag and remembers it, so
-`NoteUpdated`, which doesn't carry it, can skip autosaves). It ignores saves of `Activity.md` itself. When Jot starts it also shows a "Hello From Sample Plugin" toast, with `host.Notify`.
+`NoteUpdated`, which doesn't carry it, can skip autosaves). It ignores saves of `Activity.md` itself. When Jot starts it also shows "Hello From Sample Plugin" in the footer, with `host.Notify`.
 
 A build copies the DLL into a `plugins` folder you name, as `<that folder>\Jot.Plugins.Sample\`, so it is picked up the
 next time Jot starts. Name it with `-p:JotPluginsFolder=D:\Notes\plugins` or the environment variable

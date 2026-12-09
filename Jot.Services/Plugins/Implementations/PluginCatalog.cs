@@ -39,7 +39,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     public IReadOnlyList<PluginInfo> Plugins { get; private set; } = [];
 
     /// <summary>The plugins that can be called, in the order they are called.</summary>
-    internal IReadOnlyList<LoadedPlugin> Active { get; private set; } = [];
+    internal IReadOnlyList<LoadedPlugin> Active { get; set; } = [];
 
     public IReadOnlyList<PluginCandidate> Discover()
     {

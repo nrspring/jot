@@ -2,7 +2,12 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using Jot.Services.Export;
+using Jot.Plugins;
 using Jot.Services.Interfaces;
+using Jot.Services.Logging;
+using Jot.Services.Plugins.Implementations;
+using Jot.Services.Plugins.Interfaces;
+using Jot.Services.Plugins.Models;
 using Jot.Services.Notes;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Implementations;
@@ -1017,6 +1022,124 @@ finally
     Directory.Delete(settingsFolder, recursive: true);
 }
 
+// ----- Plugins are asked together, and one that keeps not answering is left out for a while. -----
+var pluginRoot = Directory.CreateTempSubdirectory("jot-plugin-asks-").FullName;
+try
+{
+    var pluginConfig = new TestConfig(pluginRoot);
+    var pluginSettings = new SettingsService(pluginConfig);
+    pluginSettings.SetNotesRoot(pluginRoot);
+    var pluginLog = new PluginLog(new LogFolder(pluginConfig, pluginSettings));
+    var catalog = new PluginCatalog(pluginConfig, pluginSettings, new NoPluginUi(), pluginLog, new NoApprovals());
+    var activity = new PluginActivity();
+    var clock = DateTime.UtcNow;
+    var dispatcher = new PluginDispatcher(catalog, pluginLog, activity)
+    {
+        AskLimit = TimeSpan.FromMilliseconds(500),
+        ShowAfter = TimeSpan.FromMilliseconds(120),
+        BenchTime = TimeSpan.FromMinutes(5),
+        Clock = () => clock,
+    };
+
+    var place = new PluginPlace(PluginScope.Root, pluginRoot);
+    var noteFolder = Path.Combine(pluginRoot, "house");
+    var saving = new NoteSavingArgs("House", noteFolder, "plan.md", Path.Combine(noteFolder, "plan.md"), false);
+
+    LoadedPlugin Load(TestPlugin plugin) => new(plugin, nameof(TestPlugin), new PluginInfo(
+        Path.Combine(pluginRoot, "plugins", plugin.Name), plugin.Name, null, PluginStatus.Loaded, null,
+        PluginLoader.FindOverriddenHooks(typeof(TestPlugin)), [], place));
+
+    var waits = new List<PluginWait?>();
+    var waitTexts = new List<string?>();
+    var notices = new List<string>();
+    activity.WaitChanged += wait => { lock (waits) { waits.Add(wait); waitTexts.Add(wait?.Text); } };
+    activity.Noticed += notice => { lock (notices) notices.Add(notice.Message); };
+
+    // Answers that come quickly are never shown. The first call is made once beforehand, so the machine's warming up
+    // isn't counted as waiting.
+    var quick = new TestPlugin("Quick", TimeSpan.Zero);
+    catalog.Active = [Load(quick)];
+    dispatcher.NoteSavingAsync(saving).AsTask().Wait();
+    waits.Clear();
+    waitTexts.Clear();
+    Equal("a quick plugin has no objection", null, dispatcher.NoteSavingAsync(saving).AsTask().Result);
+    Equal("and the footer is never told", 0, waits.Count);
+
+    // A slow one is shown while it is waited for, and is gone when it answers.
+    var slow = new TestPlugin("Slow", TimeSpan.FromMilliseconds(200), veto: "Not today.");
+    catalog.Active = [Load(slow)];
+    var vetoed = dispatcher.NoteSavingAsync(saving).AsTask().Result;
+    Equal("a slow plugin's no is passed on", "Slow: Not today.", vetoed?.Message);
+    Equal("the footer was told when it began and when it ended", true, waits.Count >= 2 && waits[0] is not null && waits[^1] is null);
+    Equal("and said who and what for", "Waiting for Slow before saving…", waitTexts[0]);
+
+    // They are asked together, and the first no in load order wins.
+    waits.Clear();
+    var first = new TestPlugin("First", TimeSpan.FromMilliseconds(250));
+    var second = new TestPlugin("Second", TimeSpan.FromMilliseconds(250), veto: "No from the second.");
+    var third = new TestPlugin("Third", TimeSpan.FromMilliseconds(250), veto: "No from the third.");
+    catalog.Active = [Load(first), Load(second), Load(third)];
+    var clockStart = System.Diagnostics.Stopwatch.StartNew();
+    var together = dispatcher.NoteSavingAsync(saving).AsTask().Result;
+    clockStart.Stop();
+    Equal("the first no in load order wins", "Second: No from the second.", together?.Message);
+    Equal("and they were asked together, not one after another", true, clockStart.ElapsedMilliseconds < 650);
+    Equal("every one was asked", "1 1 1", $"{first.Asked} {second.Asked} {third.Asked}");
+
+    // The user can stop waiting.
+    waits.Clear();
+    notices.Clear();
+    var stuck = new TestPlugin("Stuck", TimeSpan.FromSeconds(30));
+    var patient = new PluginDispatcher(catalog, pluginLog, activity) { AskLimit = TimeSpan.FromSeconds(20), ShowAfter = TimeSpan.FromMilliseconds(60), Clock = () => clock };
+    catalog.Active = [Load(stuck)];
+    activity.WaitChanged += wait => wait?.Skip();
+    clockStart.Restart();
+    var skipped = patient.NoteSavingAsync(saving).AsTask().Result;
+    clockStart.Stop();
+    Equal("skipping lets the action go ahead", null, skipped);
+    Equal("without waiting out the time limit", true, clockStart.ElapsedMilliseconds < 5000);
+    Equal("and says so", true, notices.Count == 1 && notices[0].Contains("you stopped waiting"));
+
+    // A plugin that misses answers twice in a row is left out, and asked again later.
+    var hung = new TestPlugin("Hung", TimeSpan.FromSeconds(30));
+    var benchActivity = new PluginActivity();
+    var benchNotices = new List<string>();
+    benchActivity.Noticed += notice => benchNotices.Add(notice.Message);
+    var steady = new PluginDispatcher(catalog, pluginLog, benchActivity)
+    {
+        AskLimit = TimeSpan.FromMilliseconds(200),
+        ShowAfter = TimeSpan.FromSeconds(10),
+        BenchTime = TimeSpan.FromMinutes(5),
+        Clock = () => clock,
+    };
+    catalog.Active = [Load(hung)];
+
+    Equal("a plugin that doesn't answer is no objection", null, steady.NoteSavingAsync(saving).AsTask().Result);
+    Equal("and the first miss says so", true, benchNotices.Count == 1 && benchNotices[0].Contains("didn't answer within 0.2 seconds") && benchNotices[0].Contains("went ahead without it"));
+    Equal("the second is skipped from then on", null, steady.NoteSavingAsync(saving).AsTask().Result);
+    Equal("and says for how long", true, benchNotices.Count == 2 && benchNotices[1].Contains("skipped for 5 minutes"));
+    Equal("it was asked both times", 2, hung.Asked);
+
+    clockStart.Restart();
+    steady.NoteSavingAsync(saving).AsTask().Wait();
+    clockStart.Stop();
+    Equal("while it is left out it isn't asked", 2, hung.Asked);
+
+    clock += TimeSpan.FromMinutes(6);
+    hung.Delay = TimeSpan.Zero;
+    steady.NoteSavingAsync(saving).AsTask().Wait();
+    Equal("after the time it is asked again", 3, hung.Asked);
+
+    hung.Delay = TimeSpan.FromSeconds(30);
+    steady.NoteSavingAsync(saving).AsTask().Wait();
+    steady.NoteSavingAsync(saving).AsTask().Wait();
+    Equal("and one answer in time wipes the slate, so one miss doesn't bench it", 5, hung.Asked);
+}
+finally
+{
+    Directory.Delete(pluginRoot, recursive: true);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 
@@ -1029,4 +1152,42 @@ sealed class TestConfig(string folder) : IAppConfig
     public string SuggestedNotesRoot => Path.Combine(folder, "suggested");
 
     public Version Version => new(1, 0);
+}
+
+sealed class TestPlugin(string name, TimeSpan delay, string? veto = null) : IJotPlugin
+{
+    public int Asked;
+
+    public TimeSpan Delay { get; set; } = delay;
+
+    public string Name => name;
+
+    public async ValueTask<Veto?> NoteSavingAsync(NoteSavingArgs e, CancellationToken ct)
+    {
+        Interlocked.Increment(ref Asked);
+        await Task.Delay(Delay, ct);
+        return veto is null ? null : new Veto(veto);
+    }
+}
+
+sealed class NoPluginUi : IPluginUi
+{
+    public void ShowMessage(string pluginName, string message) { }
+
+    public void RefreshProject() { }
+
+    public void RefreshFolder(string fullPath) { }
+}
+
+sealed class NoApprovals : IPluginApprovals
+{
+    public string FilePath => string.Empty;
+
+    public ApprovalState StateOf(string folderPath, string? fingerprint) => ApprovalState.Approved;
+
+    public bool IsApproved(string folderPath, string? fingerprint) => true;
+
+    public bool Approve(IEnumerable<PluginApproval> approvals) => true;
+
+    public bool Forget(string folderPath) => true;
 }

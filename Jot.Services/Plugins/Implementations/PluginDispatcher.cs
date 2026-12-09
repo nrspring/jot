@@ -5,7 +5,7 @@ using Jot.Services.Plugins.Models;
 
 namespace Jot.Services.Plugins.Implementations;
 
-internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log) : IPluginDispatcher
+internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log, PluginActivity activity) : IPluginDispatcher
 {
     /// <summary>How long a plugin gets to answer a "before" hook.</summary>
     public static readonly TimeSpan BeforeTimeout = TimeSpan.FromSeconds(5);
@@ -16,31 +16,46 @@ internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log) : I
     /// <summary>How long Jot waits for every plugin's <c>JotClosing</c>, all together.</summary>
     public static readonly TimeSpan ClosingWait = TimeSpan.FromSeconds(3);
 
+    /// <summary>How long Jot waits on plugins before the footer says so. An answer that comes sooner is never shown.</summary>
+    public static readonly TimeSpan ShowWaitAfter = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>How many "before" hooks in a row a plugin may miss (run out of time, or be skipped by the user) before it is benched.</summary>
+    public const int StrikesBeforeBench = 2;
+
+    /// <summary>How long a benched plugin is left out of "before" hooks. After that it is asked again.</summary>
+    public static readonly TimeSpan BenchFor = TimeSpan.FromMinutes(5);
+
+    // What the checks change, so they don't have to wait for the real times.
+    internal TimeSpan AskLimit { get; init; } = BeforeTimeout;
+    internal TimeSpan ShowAfter { get; init; } = ShowWaitAfter;
+    internal TimeSpan BenchTime { get; init; } = BenchFor;
+    internal Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
+
     private readonly ConcurrentDictionary<LoadedPlugin, PluginQueue> _queues = new();
 
     #region "Before"
 
     public ValueTask<PluginVeto?> NoteCreatingAsync(NoteCreatingArgs e) =>
-        Ask(nameof(IJotPlugin.NoteCreatingAsync), e, static e => EventReach.At(Path.Combine(e.ProjectPath, e.ParentRelativePath)), static (p, a, ct) => p.NoteCreatingAsync(a, ct));
+        Ask(nameof(IJotPlugin.NoteCreatingAsync), "creating a note", e, static e => EventReach.At(Path.Combine(e.ProjectPath, e.ParentRelativePath)), static (p, a, ct) => p.NoteCreatingAsync(a, ct));
 
     public ValueTask<PluginVeto?> NoteSavingAsync(NoteSavingArgs e) =>
-        Ask(nameof(IJotPlugin.NoteSavingAsync), e, static e => EventReach.At(e.FullPath), static (p, a, ct) => p.NoteSavingAsync(a, ct));
+        Ask(nameof(IJotPlugin.NoteSavingAsync), "saving", e, static e => EventReach.At(e.FullPath), static (p, a, ct) => p.NoteSavingAsync(a, ct));
 
     public ValueTask<PluginVeto?> NoteRenamingAsync(NoteRenamingArgs e) =>
-        Ask(nameof(IJotPlugin.NoteRenamingAsync), e, static e => EventReach.At(e.FullPath), static (p, a, ct) => p.NoteRenamingAsync(a, ct));
+        Ask(nameof(IJotPlugin.NoteRenamingAsync), "renaming a note", e, static e => EventReach.At(e.FullPath), static (p, a, ct) => p.NoteRenamingAsync(a, ct));
 
     public ValueTask<PluginVeto?> NoteMovingAsync(NoteMovingArgs e) =>
-        Ask(nameof(IJotPlugin.NoteMovingAsync), e, static e => EventReach.At(e.FullPath, Path.Combine(e.ProjectPath, e.TargetFolderRelativePath)), static (p, a, ct) => p.NoteMovingAsync(a, ct));
+        Ask(nameof(IJotPlugin.NoteMovingAsync), "moving", e, static e => EventReach.At(e.FullPath, Path.Combine(e.ProjectPath, e.TargetFolderRelativePath)), static (p, a, ct) => p.NoteMovingAsync(a, ct));
 
     public ValueTask<PluginVeto?> FolderCreatingAsync(FolderCreatingArgs e) =>
-        Ask(nameof(IJotPlugin.FolderCreatingAsync), e, static e => EventReach.At(Path.Combine(e.ProjectPath, e.ParentRelativePath)), static (p, a, ct) => p.FolderCreatingAsync(a, ct));
+        Ask(nameof(IJotPlugin.FolderCreatingAsync), "creating a folder", e, static e => EventReach.At(Path.Combine(e.ProjectPath, e.ParentRelativePath)), static (p, a, ct) => p.FolderCreatingAsync(a, ct));
 
     public ValueTask<PluginVeto?> ProjectCreatingAsync(ProjectCreatingArgs e) =>
         // The project has no folder yet, so this is for the plugins that are over every project: the notes folder's.
-        Ask(nameof(IJotPlugin.ProjectCreatingAsync), e, _ => EventReach.At(catalog.NotesRoot), static (p, a, ct) => p.ProjectCreatingAsync(a, ct));
+        Ask(nameof(IJotPlugin.ProjectCreatingAsync), "creating a project", e, _ => EventReach.At(catalog.NotesRoot), static (p, a, ct) => p.ProjectCreatingAsync(a, ct));
 
     public ValueTask<PluginVeto?> ProjectRenamingAsync(ProjectRenamingArgs e) =>
-        Ask(nameof(IJotPlugin.ProjectRenamingAsync), e, static e => EventReach.At(e.ProjectPath), static (p, a, ct) => p.ProjectRenamingAsync(a, ct));
+        Ask(nameof(IJotPlugin.ProjectRenamingAsync), "renaming a project", e, static e => EventReach.At(e.ProjectPath), static (p, a, ct) => p.ProjectRenamingAsync(a, ct));
 
     #endregion
 
@@ -124,7 +139,7 @@ internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log) : I
 
     // The call is a static lambda that takes its arguments, so with no plugin interested nothing is allocated.
     // `reach` says whom the event is for; it only runs once some plugin overrides the hook.
-    private ValueTask<PluginVeto?> Ask<TArgs>(string hook, TArgs args, Func<TArgs, EventReach> reach, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Veto?>> call)
+    private ValueTask<PluginVeto?> Ask<TArgs>(string hook, string action, TArgs args, Func<TArgs, EventReach> reach, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Veto?>> call)
     {
         var any = false;
         foreach (var plugin in catalog.Active)
@@ -136,42 +151,122 @@ internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log) : I
             }
         }
 
-        return any ? AskAllAsync(hook, args, reach(args), call) : default;
+        return any ? AskAllAsync(hook, action, args, reach(args), call) : default;
     }
 
-    private async ValueTask<PluginVeto?> AskAllAsync<TArgs>(string hook, TArgs args, EventReach reach, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Veto?>> call)
+    /// <summary>
+    /// Asks every plugin that overrides the hook and is in reach, all at once, so the wait is the slowest one rather
+    /// than the sum. The first veto in load order wins, as it would if they were asked one at a time. If it takes more
+    /// than a moment the footer says who is being waited for, and lets the user stop waiting.
+    /// </summary>
+    private async ValueTask<PluginVeto?> AskAllAsync<TArgs>(string hook, string action, TArgs args, EventReach reach, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Veto?>> call)
     {
+        var now = Clock();
+        var asked = new List<LoadedPlugin>();
         foreach (var plugin in catalog.Active)
         {
-            // A plugin is only asked about what is in its own place: it can't veto what it can't see.
-            if (!plugin.Overrides(hook) || !reach.Includes(plugin.Info.Place))
-                continue;
-
-            Veto? veto = null;
-            var result = await PluginCall.RunAsync(async ct => veto = await call(plugin.Instance, args, ct).ConfigureAwait(false), BeforeTimeout)
-                .ConfigureAwait(false);
-
-            switch (result.Outcome)
-            {
-                case CallOutcome.TimedOut:
-                    log.Problem(plugin, hook, $"Didn't answer within {BeforeTimeout.TotalSeconds:0} seconds, so the action went ahead.");
-                    break;
-                case CallOutcome.Failed:
-                    log.Problem(plugin, hook, PluginLoader.Describe(result.Error!) + " The action went ahead.", result.Error);
-                    break;
-                default:
-                    if (veto is not null)
-                    {
-                        var reason = string.IsNullOrWhiteSpace(veto.Reason) ? "It said no, without giving a reason." : veto.Reason.Trim();
-                        return new PluginVeto(plugin.Info.Name, reason);
-                    }
-
-                    break;
-            }
+            // A plugin is only asked about what is in its own place: it can't veto what it can't see. One that has been
+            // missing its answers is left out for a while, so it doesn't hold up every save.
+            if (plugin.Overrides(hook) && reach.Includes(plugin.Info.Place) && !plugin.IsBenched(now))
+                asked.Add(plugin);
         }
 
-        return null;
+        if (asked.Count == 0)
+            return null;
+
+        // Not disposed: the answers still being waited for when a veto comes back early may yet look at it.
+        var skip = new CancellationTokenSource();
+        var wait = new PluginWait(action, asked.Select(x => x.Info.Name), () => skip.Cancel());
+        var answers = asked.Select(x => AskOneAsync(x, hook, args, call, wait, skip.Token)).ToList();
+
+        async Task<PluginVeto?> FirstVetoAsync()
+        {
+            for (var i = 0; i < asked.Count; i++)
+            {
+                if (await answers[i].ConfigureAwait(false) is { } veto)
+                {
+                    var reason = string.IsNullOrWhiteSpace(veto.Reason) ? "It said no, without giving a reason." : veto.Reason.Trim();
+                    return new PluginVeto(asked[i].Info.Name, reason);
+                }
+            }
+
+            return null;
+        }
+
+        var resolving = FirstVetoAsync();
+        using (var quick = new CancellationTokenSource())
+        {
+            var shown = Task.Delay(ShowAfter, quick.Token);
+            var first = await Task.WhenAny(resolving, shown).ConfigureAwait(false);
+            quick.Cancel();
+            if (first == resolving)
+                return await resolving.ConfigureAwait(false);
+        }
+
+        activity.Begin(wait);
+        try
+        {
+            return await resolving.ConfigureAwait(false);
+        }
+        finally
+        {
+            activity.End(wait);
+        }
     }
+
+    /// <summary>Asks one plugin. Never throws: a plugin that throws, or doesn't answer, is no objection.</summary>
+    private async Task<Veto?> AskOneAsync<TArgs>(LoadedPlugin plugin, string hook, TArgs args, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Veto?>> call, PluginWait wait, CancellationToken stopWaiting)
+    {
+        Veto? veto = null;
+        var running = PluginCall.RunAsync(async ct => veto = await call(plugin.Instance, args, ct).ConfigureAwait(false), AskLimit);
+
+        CallResult result;
+        var skipped = false;
+        try
+        {
+            result = await running.WaitAsync(stopWaiting).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped waiting. The plugin is left to finish or run out of time on its own.
+            skipped = true;
+            result = new CallResult(CallOutcome.TimedOut);
+        }
+
+        wait.Answered(plugin.Info.Name);
+        activity.Changed(wait);
+
+        switch (result.Outcome)
+        {
+            case CallOutcome.Completed:
+                plugin.AnsweredInTime();
+                return veto;
+
+            case CallOutcome.Failed:
+                log.Problem(plugin, hook, PluginLoader.Describe(result.Error!) + " The action went ahead.", result.Error);
+                return null;
+
+            default:
+                var limit = Spoken(AskLimit);
+                log.Problem(plugin, hook, skipped
+                    ? "You stopped waiting for it, so the action went ahead."
+                    : $"Didn't answer within {limit}, so the action went ahead.");
+
+                var benched = plugin.DidNotAnswer(Clock(), StrikesBeforeBench, BenchTime);
+                var name = plugin.Info.Name;
+                var skipping = $"It will be skipped for {Spoken(BenchTime)}.";
+                if (benched)
+                    log.Problem(plugin, hook, $"Missed {StrikesBeforeBench} answers in a row, so it is skipped for {Spoken(BenchTime)}.", throttle: false);
+
+                var said = skipped ? $"{name}: you stopped waiting for it." : $"{name} didn't answer within {limit}.";
+                activity.Notify(name, $"{said} {(benched ? skipping : "Jot went ahead without it.")}");
+                return null;
+        }
+    }
+
+    /// <summary>A length of time as a person says it: "5 seconds", "5 minutes".</summary>
+    private static string Spoken(TimeSpan time) =>
+        time.TotalSeconds < 90 ? $"{time.TotalSeconds:0.#} seconds" : $"{time.TotalMinutes:0.#} minutes";
 
     private void Raise<TArgs>(string hook, TArgs args, Func<TArgs, EventReach> reachOf, Func<IJotPlugin, TArgs, CancellationToken, ValueTask> call)
     {

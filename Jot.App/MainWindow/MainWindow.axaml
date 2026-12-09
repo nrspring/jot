@@ -27,6 +27,23 @@
 					IsVisible="{Binding IsAdministrationOpen}"
 					Content="← Back to your tabs"
 					Command="{Binding ToggleAdministrationCommand}" />
+
+			<!-- The right of the footer is for plugins: that Jot is waiting for one, and what it or a plugin has to say. -->
+			<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center"
+						DataContext="{Binding PluginStatus}" IsVisible="{Binding HasText}">
+				<Viewbox Width="12" Height="12" IsVisible="{Binding IsBusy}">
+					<mvvm:FormSpinnerControl Foreground="{StaticResource AccentBrush}" />
+				</Viewbox>
+				<TextBlock Classes="Caption" FontSize="11" VerticalAlignment="Center" MaxWidth="560"
+						   TextTrimming="CharacterEllipsis"
+						   Classes.warn="{Binding IsWarning}"
+						   Text="{Binding Text}" ToolTip.Tip="{Binding Text}" />
+				<Button Classes="ghost" Padding="6,1" FontSize="11"
+						IsVisible="{Binding CanSkip}"
+						Content="Skip"
+						ToolTip.Tip="Stop waiting. The action goes ahead as though the plugin had no objection."
+						Command="{Binding SkipCommand}" />
+			</StackPanel>
 			<TextBlock Grid.Column="2" Classes="Caption" FontSize="11" VerticalAlignment="Center" Text="{Binding Version}" />
 			<Button Grid.Column="3" Classes="ghost tool" Padding="5,3"
 					Classes.current="{Binding IsAdministrationOpen}"

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Jot.Mvvm.Interfaces;
+using Jot.App.MainWindow;
 using Jot.App.Support.Services;
 using Jot.Services.Interfaces;
 using Jot.Services.Plugins.Interfaces;
@@ -14,6 +15,7 @@ public static class RegistrationExtensions
         services.AddSingleton<IAppConfig, AppConfig>();
         services.AddSingleton<ISessionStore, SessionStore>();
         services.AddSingleton<PictureCleanupSchedule>();
+        services.AddSingleton<PluginStatusViewModel>();
         services.AddSingleton<IFolderPickerService, FolderPickerService>();
         services.AddSingleton<IFileDialogService, FileDialogService>();
         services.AddSingleton<IPluginFolderRemover, PluginFolderRemover>();

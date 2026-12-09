@@ -12,4 +12,9 @@
 		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- The checks call the plugin runtime directly, with plugins made in the test itself. -->
+		<InternalsVisibleTo Include="Jot.Tests" />
+	</ItemGroup>
+
 </Project>

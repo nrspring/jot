@@ -107,6 +107,9 @@
 		<Setter Property="FontSize" Value="12" />
 		<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
 	</Style>
+	<Style Selector="TextBlock.Caption.warn">
+		<Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+	</Style>
 	<Style Selector="TextBlock.Path">
 		<Setter Property="FontSize" Value="12" />
 		<Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />

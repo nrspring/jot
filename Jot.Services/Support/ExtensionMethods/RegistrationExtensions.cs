@@ -32,6 +32,8 @@ public static class RegistrationExtensions
         services.AddSingleton<IPluginApprovals, PluginApprovals>();
         services.AddSingleton<PluginCatalog>();
         services.AddSingleton<IPluginCatalog>(x => x.GetRequiredService<PluginCatalog>());
+        services.AddSingleton<PluginActivity>();
+        services.AddSingleton<IPluginActivity>(x => x.GetRequiredService<PluginActivity>());
         services.AddSingleton<PluginDispatcher>();
         services.AddSingleton<IPluginDispatcher>(x => new LoggedPluginDispatcher(x.GetRequiredService<PluginDispatcher>(), x.GetRequiredService<IAppLog>()));
         return services;

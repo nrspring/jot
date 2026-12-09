@@ -555,9 +555,11 @@ exceptions are `JotStartedAsync` and `JotClosingAsync`, which every plugin hears
 - **You do your own file work.** To make a file, write it. Jot raises nothing for what a plugin writes, so a plugin
   isn't called back about its own changes. Call `RefreshFolder` so the change shows, as the sample plugin does when it
   adds to its Activity note.
-- **A veto stops the action.** Plugins are asked one at a time, outermost first; the first veto wins, and the user sees
-  `Plugin name: your reason`, so write the reason for them. A "before" hook has 5 seconds. If it throws or times out
-  that counts as "no objection", so a broken plugin can't stop anyone working on their own notes.
+- **A veto stops the action.** Plugins are asked at the same time, and the first veto in load order (outermost first)
+  wins. The user sees `Plugin name: your reason`, so write the reason for them. A "before" hook has 5 seconds. If it
+  throws or times out that counts as "no objection", so a broken plugin can't stop anyone working on their own notes.
+  A plugin that misses twice in a row is left out of "before" hooks for 5 minutes. While Jot waits for one, the footer
+  shows a spinner and a **Skip** button.
 - **Notifications and "after" hooks are queued.** The user's action finishes first. Each plugin has its own queue, and
   a slow plugin delays only itself. You see events in the order they happened, and each call's `CancellationToken`
   is cancelled after 30 seconds.

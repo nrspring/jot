@@ -40,7 +40,8 @@ public partial class MainWindowViewModel(
     IAppLog log,
     ISessionStore sessionStore,
     IProjectService projectService,
-    PictureCleanupSchedule pictureCleanup) : SpinningViewModelBase, ISendMessage
+    PictureCleanupSchedule pictureCleanup,
+    PluginStatusViewModel pluginStatus) : SpinningViewModelBase, ISendMessage
 {
     private readonly IPageFactory _pageFactory = pageFactory;
 
@@ -59,6 +60,9 @@ public partial class MainWindowViewModel(
 
     /// <summary>Shown in the footer.</summary>
     public string Version => VersionInfo.VERSION;
+
+    /// <summary>What the footer says about plugins.</summary>
+    public PluginStatusViewModel PluginStatus { get; } = pluginStatus;
 
     /// <summary>True while Jot is asking where to keep the notes. Nothing else works until that is answered.</summary>
     [ObservableProperty]
