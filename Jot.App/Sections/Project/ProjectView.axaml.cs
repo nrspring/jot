@@ -329,6 +329,15 @@ public partial class ProjectView : UserControl
             var rename = new MenuItem { Header = "Rename…" }.WithIcon(JotIcons.Pencil);
             rename.Click += (_, _) => _viewModel?.ShowRenameFolder(node);
             menu.Items.Add(rename);
+
+            var explore = new MenuItem
+            {
+                Header = OperatingSystem.IsWindows() ? "Open in File Explorer"
+                    : OperatingSystem.IsMacOS() ? "Open in Finder"
+                    : "Open in file manager"
+            }.WithIcon(JotIcons.FolderOpen);
+            explore.Click += (_, _) => _viewModel?.OpenFolder(node);
+            menu.Items.Add(explore);
         }
 
         var star = new MenuItem { Header = node.IsStarred ? "Remove star" : "Star" }

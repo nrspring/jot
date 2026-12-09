@@ -1312,6 +1312,28 @@ public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo proje
         }
     }
 
+    /// <summary>Opens a folder from the list in the system's file manager: File Explorer, or Finder on a Mac.</summary>
+    public void OpenFolder(FolderNode node)
+    {
+        // The separator on the end says it is the folder that is meant. Without it Windows may run a program of the
+        // same name sitting beside it.
+        var full = Path.TrimEndingDirectorySeparator(FullPathOf(node)) + Path.DirectorySeparatorChar;
+        if (!Directory.Exists(full))
+        {
+            ShowToast("This folder no longer exists. Refresh to see what is there now.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(full) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            ShowToast($"Jot couldn't open the folder: {ex.Message}");
+        }
+    }
+
     /// <summary>Starts Excel itself, if it is installed, so it is Excel that opens the file and not some other program. False if it isn't.</summary>
     private static bool TryStartExcel(string file)
     {

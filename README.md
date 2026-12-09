@@ -101,6 +101,7 @@ out.
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
 | Star a file or folder | Right-click it in the list, or for an open file use the star beside its name. What is starred is listed first in the folder it is in. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
+| Open a folder outside Jot | Right-click it in the list and choose **Open in File Explorer** (**Open in Finder** on a Mac). |
 | Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
