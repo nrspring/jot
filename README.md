@@ -767,7 +767,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
-| `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
+| `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, and links after a rename or move. Run them with `dotnet run --project Jot.UiTests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |

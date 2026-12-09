@@ -213,6 +213,10 @@
 	</Style>
 
 	<!-- ===== Buttons ===== -->
+	<!-- Buttons with no class of Jot's own show their disabled text in black. -->
+	<Style Selector="Button:disabled">
+		<Setter Property="Foreground" Value="Black" />
+	</Style>
 	<!-- One simple template for all of Jot's buttons, so hover and disabled colours are set on the button itself. -->
 
 	<Style Selector="Button.accent, Button.subtle, Button.ghost">
