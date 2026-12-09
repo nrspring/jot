@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Drives the whole app with no screen, with no test framework. Run it with dotnet run, giving this folder as the project. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<IsPublishable>false</IsPublishable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Avalonia.Headless" Version="12.1.1" />
+		<ProjectReference Include="..\Jot.App\Jot.App.csproj" />
+	</ItemGroup>
+
+</Project>

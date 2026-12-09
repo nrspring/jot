@@ -1,7 +1,7 @@
 using Jot.Services.Projects.Interfaces;
 using Jot.Services.Projects.Models;
 
-namespace Jot.App.Sections.Project;
+namespace Jot.Services.Notes;
 
 /// <summary>
 /// Finds the files of a project that a <c>[[link]]</c> or <c>![[embed]]</c> in a note names. A link names a note by its title,
@@ -55,6 +55,42 @@ public sealed class NoteLinks(IProjectContentService content, string projectPath
 
         return best?.Target;
     }
+
+    /// <summary>"Note#Heading|text" into its three parts. A note whose title has a "#" in it, "Test Note #1", is taken whole when there is one.</summary>
+    public (string Name, string? Heading, string? Label) Split(string inner, string fromFolder)
+    {
+        string? label = null;
+        var bar = inner.IndexOf('|');
+        if (bar >= 0)
+        {
+            label = inner[(bar + 1)..].Trim();
+            // In a table the bar is written escaped.
+            inner = inner[..bar].TrimEnd('\\');
+            if (label.Length == 0)
+                label = null;
+        }
+
+        if (Find(inner.Trim(), fromFolder) is not null)
+            return (inner.Trim(), null, label);
+
+        string? heading = null;
+        var hash = inner.IndexOf('#');
+        if (hash >= 0)
+        {
+            heading = inner[(hash + 1)..].Trim();
+            inner = inner[..hash];
+            if (heading.Length == 0)
+                heading = null;
+        }
+
+        return (inner.Trim(), heading, label);
+    }
+
+    /// <summary>The folders a file is in, by the names they have on disk and by the names they are listed by.</summary>
+    public (string[] Names, string[] Titles) FoldersOf(Target target) =>
+        Items().FirstOrDefault(x => x.Target.RelativePath.Equals(target.RelativePath, StringComparison.OrdinalIgnoreCase)) is { } item
+            ? (item.FolderNames, item.FolderTitles)
+            : ([], []);
 
     /// <summary>Every note of the project, by title.</summary>
     public IReadOnlyList<Target> Notes() => Items()

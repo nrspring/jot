@@ -599,7 +599,7 @@ try
     var written = File.GetLastWriteTimeUtc(Full("house/kitchen/quote.md"));
 
     var result = content.RenameFolder(renaming, "house/kitchen", "  The Galley! ");
-    Equal("a folder is renamed", "True ", $"{result.Succeeded} {result.Reason}");
+    Equal("a folder is renamed", "True Updated the links in 1 note.", $"{result.Succeeded} {result.Reason}");
     Equal("to a name that follows the rules", true, !Has("house/kitchen") && Has("house/the-galley/ideas/tiles.md") && Has("house/the-galley/quote.assets/a.png"));
     Equal("and is called what was typed", true, Listed("house").Contains("the-galley=The Galley!"));
     Equal("other settings of the folder are kept", true, File.ReadAllText(Full("house/the-galley/folder.json")).Contains("\"Other\": 1"));
@@ -607,7 +607,7 @@ try
     Equal("and the stars inside", true, Starred("house/the-galley/ideas/tiles.md"));
     Equal("a folder with a like name keeps its own", true, Starred("house/kitchen-two/stays.md"));
     Equal("what is inside isn't rewritten, so an open note can still be saved", written, File.GetLastWriteTimeUtc(Full("house/the-galley/quote.md")));
-    Equal("links are left as they are, as when a folder is moved", "[[kitchen/Quote]] [q](house/kitchen/quote.md)", File.ReadAllText(Full("links.md")));
+    Equal("links to what is in it follow", "[[the-galley/Quote]] [q](house/the-galley/quote.md)", File.ReadAllText(Full("links.md")));
 
     Equal("only the title changing", true, content.RenameFolder(renaming, "house/the-galley", "the galley").Succeeded);
     Equal("keeps the folder where it is", true, Listed("house").Contains("the-galley=the galley") && Starred("house/the-galley"));
@@ -650,6 +650,60 @@ try
 finally
 {
     Directory.Delete(renaming, recursive: true);
+}
+
+// ----- Links when files and folders move. -----
+{
+    var linked = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));
+    var content = new ProjectContentService();
+    string Full(string relative) => Path.Combine(linked, relative);
+    void Put(string relative, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Full(relative))!);
+        File.WriteAllText(Full(relative), text);
+    }
+
+    string Get(string relative) => File.ReadAllText(Full(relative));
+
+    try
+    {
+        Put("kitchen/cabinets.md", "# Cabinet layout\n\n[plan](plan.pdf) ![](cabinets.assets/a.png) [out](../index.md)\n[[Cabinet layout]] [[Index]]\n");
+        Put("kitchen/plan.pdf", "pdf");
+        Put("kitchen/cabinets.assets/a.png", "png");
+        Put("kitchen/folder.json", "{\"Name\":\"Kitchen\"}");
+        Put("index.md", "# Index\n\n[c](kitchen/cabinets.md#top) [[Kitchen/Cabinet layout|here]] [[kitchen/cabinets]] [[Cabinet layout]]\n"
+            + "[web](https://example.com/kitchen/x) `[c](kitchen/cabinets.md)` [gone](kitchen/nothing.md)\n\n```\n[[kitchen/cabinets]]\n```\n[ref]: kitchen/plan.pdf\n");
+
+        var result = content.RenameFolder(linked, "kitchen", "The Galley");
+        Equal("renaming a folder says the links were changed", "Updated the links in 1 note.", result.Reason);
+        Equal("links into a renamed folder follow it", "# Index\n\n[c](the-galley/cabinets.md#top) [[The Galley/Cabinet layout|here]] [[the-galley/cabinets]] [[Cabinet layout]]\n"
+            + "[web](https://example.com/kitchen/x) `[c](kitchen/cabinets.md)` [gone](kitchen/nothing.md)\n\n```\n[[kitchen/cabinets]]\n```\n[ref]: the-galley/plan.pdf\n", Get("index.md"));
+        Equal("links within it are left alone", true, Get("the-galley/cabinets.md").Contains("[plan](plan.pdf) ![](cabinets.assets/a.png) [out](../index.md)"));
+
+        Directory.CreateDirectory(Full("house/ground floor"));
+        result = content.Move(linked, "the-galley", Path.Combine("house", "ground floor"));
+        Equal("moving a folder updates links both ways", "Updated the links in 2 notes.", result.Reason);
+        Equal("into it, with spaces escaped", true, Get("index.md").Contains("[c](house/ground%20floor/the-galley/cabinets.md#top)"));
+        Equal("out of it", true, Get("house/ground floor/the-galley/cabinets.md").Contains("[out](../../../index.md)"));
+
+        result = content.Move(linked, Path.Combine("house", "ground floor", "the-galley", "cabinets.md"), "");
+        var cabinets = Get("cabinets.md");
+        Equal("a moved note's links to what stayed", true, cabinets.Contains("[plan](house/ground%20floor/the-galley/plan.pdf)") && cabinets.Contains("[out](index.md)"));
+        Equal("its pictures go with it, so those links stand", true, cabinets.Contains("![](cabinets.assets/a.png)"));
+        Equal("a wiki link loses folders that are wrong", true, Get("index.md").Contains("[[Cabinet layout|here]] [[cabinets]]"));
+
+        Put("notes/todo.md", "# Todo\n");
+        Put("shed/todo.md", "# Todo\n");
+        Put("shed/list.md", "# List\n\n[[Todo]]\n");
+        content.Move(linked, Path.Combine("shed", "list.md"), "notes");
+        Equal("a wiki link keeps its note when another of the name is now nearer", "# List\n\n[[shed/Todo]]\n", Get("notes/list.md").Replace("\r\n", "\n"));
+
+        Equal("a move that breaks nothing says nothing", null, content.Move(linked, Path.Combine("notes", "todo.md"), "house").Reason);
+    }
+    finally
+    {
+        Directory.Delete(linked, recursive: true);
+    }
 }
 
 // ----- Noticing changes made by other programs. -----
@@ -762,6 +816,16 @@ foreach (var order in new[] { "d,c,new,a", "a,c,d,new", "c,a,new,d", "new,d,a,c"
 }
 
 Equal("emptied", "", Merged(list, ""));
+
+// ----- Going to a match in an opened file. -----
+{
+    string[] lines = ["# Oak order", "", "intro", "one oak board", "oak and elm boards"];
+    string Spot(string title, params string[] terms) => ProjectSearch.Spot(lines, title, terms) is { } x ? $"{x.Piece},{x.Start},{x.Length}" : "none";
+    Equal("the line with most of the words", "4,0,3", Spot("Oak order", "elm", "oak"));
+    Equal("the first of equals, past the title's own heading", "3,4,3", Spot("Oak order", "oak"));
+    Equal("a heading that isn't the title counts", "0,2,3", Spot("Something else", "oak"));
+    Equal("words only in the title lead nowhere", "none", Spot("Oak order", "order"));
+}
 
 // ----- Searching every project. -----
 

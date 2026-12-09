@@ -46,17 +46,8 @@ public partial class ProjectContentService
     /// <summary>Points links to a renamed note at its new title, in every note of the project, and says what was done.</summary>
     private OperationResult UpdateLinks(string projectPath, string root, string renamed, string oldTitle, string newTitle)
     {
-        var notes = new List<string>();
-        try
-        {
-            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
-            notes.AddRange(Directory.EnumerateFiles(root, "*" + NoteExtension, options)
-                .Where(x => !Path.GetRelativePath(root, x).Split(Path.DirectorySeparatorChar).Any(s => s.StartsWith('.'))));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
+        if (NotesOf(root) is not { } notes)
             return OperationResult.Success();
-        }
 
         // Another note with the old title means a link to it could have meant either: leave them for the user.
         if (notes.Any(x => !string.Equals(x, renamed, StringComparison.OrdinalIgnoreCase)
@@ -93,6 +84,22 @@ public partial class ProjectContentService
         return OperationResult.Success(said);
     }
 
+    /// <summary>Every note of a project, or null when its folders can't be read.</summary>
+    internal static List<string>? NotesOf(string root)
+    {
+        try
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+            return Directory.EnumerateFiles(root, "*" + NoteExtension, options)
+                .Where(x => !Path.GetRelativePath(root, x).Split(Path.DirectorySeparatorChar).Any(s => s.StartsWith('.')))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public OperationResult RenameFolder(string projectPath, string relativePath, string newName)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
@@ -122,6 +129,8 @@ public partial class ProjectContentService
         if (!string.Equals(current, folderName, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(to) || File.Exists(to)))
             return OperationResult.Refused($"There is already something named \"{folderName}\" here.");
 
+        // Where every link leads is worked out first, so those the rename would break can be put right after it.
+        var links = MovedLinks.Before(this, projectPath, root);
         var moved = false;
         try
         {
@@ -176,7 +185,8 @@ public partial class ProjectContentService
                 catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
                 {
                     MoveStars(root, Path.GetRelativePath(root, from), Path.GetRelativePath(root, to));
-                    return OperationResult.Success($"The folder is now \"{folderName}\", but Jot couldn't save its title: {ex.Message}");
+                    var relinked = links.After((from, to));
+                    return OperationResult.Success($"The folder is now \"{folderName}\", but Jot couldn't save its title: {ex.Message} {relinked}".TrimEnd());
                 }
             }
 
@@ -189,7 +199,8 @@ public partial class ProjectContentService
         if (moves)
             MoveStars(root, Path.GetRelativePath(root, from), Path.GetRelativePath(root, to));
 
-        return OperationResult.Success();
+        // A new title can break a link too, even with the folder where it was.
+        return OperationResult.Success(links.After((from, to)));
     }
 
     public OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath)
@@ -239,6 +250,7 @@ public partial class ProjectContentService
             }
         }
 
+        var links = MovedLinks.Before(this, projectPath, root);
         try
         {
             if (isFolder)
@@ -262,7 +274,9 @@ public partial class ProjectContentService
 
             // A star goes with what was starred. If it can't be moved the move still stands, and the star is lost, which is harmless.
             MoveStars(root, Path.GetRelativePath(root, source), Path.GetRelativePath(root, destination));
-            return OperationResult.Success();
+            return OperationResult.Success(assetsFrom is not null && assetsTo is not null
+                ? links.After((source, destination), (assetsFrom, assetsTo))
+                : links.After((source, destination)));
         }
         catch (Exception ex) when (IsInUse(ex, isFolder))
         {

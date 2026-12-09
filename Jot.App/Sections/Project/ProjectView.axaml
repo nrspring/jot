@@ -321,7 +321,7 @@
 							<!-- Any other file, as it is in the file. -->
 							<ScrollViewer x:Name="PlainScroller" IsVisible="{Binding IsPlainView}" HorizontalScrollBarVisibility="Disabled">
 								<LayoutTransformControl x:Name="PlainZoomHost">
-									<SelectableTextBlock Text="{Binding DocumentText}"
+									<SelectableTextBlock x:Name="PlainText" Text="{Binding DocumentText}"
 														 Margin="18,10,18,18"
 														 FontFamily="Cascadia Mono,Consolas,monospace"
 														 FontSize="13"

@@ -635,12 +635,16 @@ public partial class ProjectView : UserControl
             _subscribed.PropertyChanged += OnViewModelPropertyChanged;
 
         if (_viewModel is not null)
+        {
             _viewModel.EditorFocusRequested -= OnEditorFocusRequested;
+            _viewModel.ShowWordsRequested -= OnShowWordsRequested;
+        }
 
         _viewModel = DataContext as ProjectViewModel;
         if (_viewModel is not null)
         {
             _viewModel.EditorFocusRequested += OnEditorFocusRequested;
+            _viewModel.ShowWordsRequested += OnShowWordsRequested;
             _viewModel.IsListInUse = IsListInUse;
 
             // The viewer would open any link, including one to a program on this PC. Jot opens only web and mail links.
@@ -827,6 +831,7 @@ public partial class ProjectView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         FocusOpenDialog();
+        QueueShowWords();
 
         StartZooming();
 
@@ -859,6 +864,13 @@ public partial class ProjectView : UserControl
         // The grid goes with the note it was opened on, and with editing it.
         if ((e.PropertyName == nameof(ProjectViewModel.DocumentPath) && _viewModel?.IsFollowingRename != true) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
             CloseOverlays();
+
+        // Nothing selected in one text file stays selected in the next. A file a search found may only now be open.
+        if (e.PropertyName == nameof(ProjectViewModel.DocumentPath))
+        {
+            PlainText.ClearSelection();
+            QueueShowWords();
+        }
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)
             or nameof(ProjectViewModel.ReviewFolderName) or nameof(ProjectViewModel.IsDeleteVisible))

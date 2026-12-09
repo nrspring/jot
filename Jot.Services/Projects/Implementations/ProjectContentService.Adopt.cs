@@ -60,6 +60,8 @@ public partial class ProjectContentService
             if (File.Exists(Path.Combine(path, FolderSettingsFileName)))
                 return OperationResult.Success();
 
+            MovedLinks? links = null;
+            var foundAt = path;
             if (newFolderName is not null && !string.Equals(newFolderName, originalName, StringComparison.Ordinal))
             {
                 var normalized = ProjectNaming.Normalize(newFolderName);
@@ -67,6 +69,7 @@ public partial class ProjectContentService
                     return OperationResult.Refused(problem);
 
                 var target = Path.Combine(Path.GetDirectoryName(path)!, normalized);
+                links = MovedLinks.Before(this, projectPath, root);
                 var renamed = FolderRename.Move(path, target, "this folder");
                 if (!renamed.Succeeded)
                     return renamed;
@@ -80,7 +83,9 @@ public partial class ProjectContentService
             File.WriteAllText(
                 Path.Combine(path, FolderSettingsFileName),
                 JsonSerializer.Serialize(new FolderSettings { Name = originalName }, JsonOptions));
-            return OperationResult.Success();
+
+            // After the title is saved, so links that name the folder by it still find it.
+            return OperationResult.Success(links?.After((foundAt, path)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

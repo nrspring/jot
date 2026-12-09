@@ -184,6 +184,36 @@ public sealed class ProjectSearch(IProjectContentService content)
         }
     }
 
+    /// <summary>
+    /// Where to go in an opened file: the first of its pieces (lines, or blocks as they are drawn) with most of the words
+    /// in it, and the first of the words there. A heading that only repeats the title is at the top anyway, so it is
+    /// passed over. Null when the words are nowhere else.
+    /// </summary>
+    public static (int Piece, int Start, int Length)? Spot(IReadOnlyList<string> pieces, string title, IReadOnlyList<string> terms)
+    {
+        (int Piece, int Start, int Length)? spot = null;
+        var most = 0;
+        var first = true;
+        for (var i = 0; i < pieces.Count && most < terms.Count; i++)
+        {
+            var piece = pieces[i];
+            if (piece.Trim().Length == 0)
+                continue;
+
+            var isTitle = first && piece.Trim().TrimStart('#').Trim().Equals(title, StringComparison.OrdinalIgnoreCase);
+            first = false;
+            var matches = isTitle ? 0 : terms.Count(x => Has(piece, x));
+            if (matches <= most)
+                continue;
+
+            most = matches;
+            var word = terms.Where(x => Has(piece, x)).MinBy(x => piece.IndexOf(x, StringComparison.OrdinalIgnoreCase))!;
+            spot = (i, piece.IndexOf(word, StringComparison.OrdinalIgnoreCase), word.Length);
+        }
+
+        return spot;
+    }
+
     private static bool Has(string text, string term) => text.Contains(term, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The line with most of the words in it, other than the heading that is already shown as the title.</summary>

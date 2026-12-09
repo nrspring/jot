@@ -202,6 +202,19 @@ public partial class ProjectViewModel
             ShowToast($"\"{Path.GetFileName(relativePath)}\" is no longer there.");
     }
 
+    /// <summary>Words a search found in a file, which the view is to show once that file is on screen, and then forget.</summary>
+    public (string Path, IReadOnlyList<string> Words)? WordsToShow { get; private set; }
+
+    public event EventHandler? ShowWordsRequested;
+
+    public void ShowWords(string relativePath, IReadOnlyList<string> words)
+    {
+        WordsToShow = (relativePath, words);
+        ShowWordsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ForgetWordsToShow() => WordsToShow = null;
+
     /// <summary>
     /// Opens a file of this project that a link in a note or page leads to, as if it had been chosen in the list. A link
     /// that leads out of the project, or to nothing, is explained rather than followed.

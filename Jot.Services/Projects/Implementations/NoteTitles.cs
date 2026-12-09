@@ -37,6 +37,19 @@ internal static partial class NoteTitles
         var count = 0;
         var link = new Regex(@"(\[\[(?:[^\]|#\r\n]*/)?)" + Regex.Escape(oldTitle) + @"(?=\\?\||[#\]])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+        var result = OutsideCode(text, part => link.Replace(part, m =>
+        {
+            count++;
+            return m.Groups[1].Value + newTitle;
+        }));
+
+        changed = count;
+        return result;
+    }
+
+    /// <summary>The text with <paramref name="change"/> made to what is outside code, fenced or in backticks. Lines end "\n".</summary>
+    public static string OutsideCode(string text, Func<string, string> change)
+    {
         var lines = text.Split('\n');
         var inFence = false;
         for (var i = 0; i < lines.Length; i++)
@@ -48,28 +61,21 @@ internal static partial class NoteTitles
                 continue;
             }
 
-            if (inFence || !lines[i].Contains("[[", StringComparison.Ordinal))
+            if (inFence)
                 continue;
-
-            string Change(string part) => link.Replace(part, m =>
-            {
-                count++;
-                return m.Groups[1].Value + newTitle;
-            });
 
             var line = lines[i];
             var result = new System.Text.StringBuilder();
             var at = 0;
             foreach (Match code in CodeSpan().Matches(line))
             {
-                result.Append(Change(line[at..code.Index])).Append(code.Value);
+                result.Append(change(line[at..code.Index])).Append(code.Value);
                 at = code.Index + code.Length;
             }
 
-            lines[i] = result.Append(Change(line[at..])).ToString();
+            lines[i] = result.Append(change(line[at..])).ToString();
         }
 
-        changed = count;
         return string.Join('\n', lines);
     }
 }

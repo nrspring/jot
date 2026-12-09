@@ -396,7 +396,7 @@ public partial class MainWindowViewModel(
         else if (message == AppMessageConstants.OPEN_SEARCH_RESULT && data is SearchOpenRequest found)
         {
             if (_projectTabs?.ChooserTab(parent) is { } searching)
-                await _projectTabs.OpenBesideAsync(searching, found.Project, found.RelativePath);
+                await _projectTabs.OpenBesideAsync(searching, found.Project, found.RelativePath, found.Words);
         }
         else if (message == AppMessageConstants.OPEN_IN_NEW_TAB && parent is ProjectViewModel source && data is string relativePath)
         {

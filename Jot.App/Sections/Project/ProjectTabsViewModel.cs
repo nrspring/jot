@@ -118,6 +118,8 @@ public partial class ProjectTabsViewModel(
         {
             foreach (var page in pages)
             {
+                // A rename can change links in any note of the project, so what is typed anywhere is saved first.
+                await page.CanNavigateAwayAsync();
                 if (await page.HoldSavingAsync([relativePath]))
                     held.Add(page);
             }
@@ -191,9 +193,23 @@ public partial class ProjectTabsViewModel(
         (Selected?.Page as HomeViewModel)?.FocusSearch();
     }
 
-    /// <summary>Opens what a search found in a tab of its own, next to the search, which stays as it is.</summary>
-    public async Task OpenBesideAsync(ProjectTab chooser, ProjectInfo project, string? relativePath)
+    /// <summary>
+    /// Opens what a search found in a tab of its own, next to the search, which stays as it is. A tab already showing
+    /// that file, or for a project any tab on it, is switched to instead. A file is shown where <paramref name="words"/> are.
+    /// </summary>
+    public async Task OpenBesideAsync(ProjectTab chooser, ProjectInfo project, string? relativePath, IReadOnlyList<string> words)
     {
+        var open = TabsOf(project.Path).FirstOrDefault(x => relativePath is null
+            || (x.Project!.DocumentPath is { } shown && IsSame(shown, relativePath)));
+        if (open is not null)
+        {
+            Select(open);
+            if (relativePath is not null)
+                open.Project!.ShowWords(relativePath, words);
+
+            return;
+        }
+
         var tab = await BuildAsync(project, lookForNewFolders: !TabsOf(project.Path).Any());
         var index = Tabs.IndexOf(chooser);
         if (index < 0)
@@ -201,7 +217,10 @@ public partial class ProjectTabsViewModel(
 
         Add(tab, index + 1);
         if (relativePath is not null)
+        {
             tab.Project!.OpenFoundFile(relativePath);
+            tab.Project!.ShowWords(relativePath, words);
+        }
         else
             tab.Project!.OpenFirstFile();
     }

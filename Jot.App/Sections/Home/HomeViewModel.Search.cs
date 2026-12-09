@@ -31,7 +31,8 @@ public sealed class SearchRow(SearchHit hit)
 }
 
 /// <summary>A result the user chose to open.</summary>
-public sealed record SearchOpenRequest(ProjectInfo Project, string? RelativePath);
+/// <param name="Words">What was searched for, to be shown where it is in the file.</param>
+public sealed record SearchOpenRequest(ProjectInfo Project, string? RelativePath, IReadOnlyList<string> Words);
 
 public partial class HomeViewModel
 {
@@ -147,6 +148,6 @@ public partial class HomeViewModel
         }
 
         LastOpened = row;
-        await MainWindow.SendMessage(this, AppMessageConstants.OPEN_SEARCH_RESULT, new SearchOpenRequest(project, row.RelativePath));
+        await MainWindow.SendMessage(this, AppMessageConstants.OPEN_SEARCH_RESULT, new SearchOpenRequest(project, row.RelativePath, ProjectSearch.Terms(SearchText)));
     }
 }

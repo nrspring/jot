@@ -243,7 +243,7 @@ public partial class ProjectViewModel
         IsNewItemVisible = false;
         PageError = null;
         if (result.Reason is not null)
-            ShowToast(result.Reason);
+            ShowToast(result.Reason, good: !result.Reason.Contains("couldn't", StringComparison.Ordinal));
 
         var newPath = RenamedPath(relativePath, newName);
         if (!string.Equals(newPath, relativePath, StringComparison.Ordinal))

@@ -31,6 +31,7 @@ public partial class ProjectViewModel
 
         var moves = new List<(string OldPath, string NewPath)>();
         var problems = new List<string>();
+        var said = new List<string>();
         foreach (var source in moving)
         {
             if (source.IsFolder && Inside(targetFolder, source.RelativePath))
@@ -42,13 +43,18 @@ public partial class ProjectViewModel
             var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, source.RelativePath, FullPathFor(source.RelativePath), targetFolder));
             var result = veto is null ? content.Move(Project.Path, source.RelativePath, targetFolder) : OperationResult.Refused(veto.Message);
             if (result.Succeeded)
+            {
                 moves.Add((source.RelativePath, Path.Combine(targetFolder, source.FolderName)));
+                if (result.Reason is not null)
+                    said.Add(result.Reason);
+            }
             else
                 problems.Add(result.Reason ?? $"Jot couldn't move \"{source.Name}\".");
         }
 
-        if (problems.Count > 0)
-            ShowToast(string.Join(" ", problems));
+        // One message: what couldn't be moved, and what was done to links.
+        if (problems.Count > 0 || said.Count > 0)
+            ShowToast(string.Join(" ", problems.Concat(said.Distinct())), good: problems.Count == 0);
 
         if (moves.Count == 0)
             return [];
@@ -74,8 +80,10 @@ public partial class ProjectViewModel
         foreach (var (oldPath, newPath) in moves)
             plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), oldPath));
 
-        // Show them where they are now, and keep the same note open.
-        RebuildTree(Remap, targetFolder);
+        // Show them where they are now, and keep the same note open. It is read again if its links were changed.
+        RebuildTree(Remap, targetFolder, keepEdits: true);
+        if (IsRenderedView)
+            RenderedText = ForDisplay(DocumentText);
         var moved = moves.Select(x => FindNode(x.NewPath)).OfType<FolderNode>().ToList();
 
         // The open document stays the selected one if it was among them.

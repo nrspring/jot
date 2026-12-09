@@ -138,9 +138,9 @@ public interface IProjectContentService
 
     /// <summary>
     /// Gives a folder a new name. The folder is renamed to the normalized form of <paramref name="newName"/>, and its
-    /// settings file holds the name as the user wrote it. Stars on the folder and on what is in it follow. As when a
-    /// folder is moved, links in notes are not rewritten. Nothing is replaced: a name already in use is refused.
-    /// On success <see cref="OperationResult.Reason"/> says if the title couldn't be saved.
+    /// settings file holds the name as the user wrote it. Stars on the folder and on what is in it follow, and links in
+    /// notes that the rename would break are rewritten. Nothing is replaced: a name already in use is refused.
+    /// On success <see cref="OperationResult.Reason"/> says if links were changed, or the title couldn't be saved.
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
     /// <param name="relativePath">The folder, relative to the project folder. The project folder itself is refused.</param>
@@ -151,6 +151,7 @@ public interface IProjectContentService
     /// Moves a folder or a file into another folder of the project, keeping its name. A note takes its picture folder
     /// ("plan.assets") with it. Nothing is replaced: if the destination already has something of that name, or a
     /// folder would go inside itself, the move is refused. Moving something to the folder it is already in does nothing.
+    /// Links in notes that the move would break are rewritten, and <see cref="OperationResult.Reason"/> says so.
     /// </summary>
     /// <param name="projectPath">The project's folder.</param>
     /// <param name="relativePath">The folder or file to move, relative to the project folder.</param>

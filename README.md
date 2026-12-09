@@ -77,6 +77,8 @@ The Projects screen has a box that searches every project at once. The cursor is
 `Ctrl+Shift+F` takes you to it from anywhere: on a project's tab it opens a new one. Results replace the project cards as
 you type, and `Esc` brings the cards back. The tab is named after what you are searching for.
 
+![A search across three projects, with the matching words highlighted](docs/images/search.png)
+
 - **What is searched:** project names, the titles and names of all files, and the text of notes and other text files.
   Pictures, PDFs, workbooks and web pages are found by name only, as are text files over 512 KB.
 - **What matches:** every word has to be somewhere in the file, whatever the capitals. Put words in quotes to find them
@@ -84,7 +86,9 @@ you type, and `Esc` brings the cards back. The tab is named after what you are s
 - **Order:** projects, then files whose title or name has all the words, then files where some are in the text. The most
   recently changed come first. The list stops at 200.
 - **Opening:** click a result, or choose it with the arrow keys and press `Enter`. It opens in a new tab, so the search
-  stays where you left it for the next one. Opening a project shows the first file at its top level.
+  stays where you left it for the next one. If a tab already shows that file, Jot switches to it instead. A note or text
+  file is scrolled to the match, which is selected. Opening a project goes to a tab on it, or else shows the first file
+  at its top level.
 - **Files kept online** by OneDrive and the like are not downloaded to be searched: they are found by their file names,
   and the results say how many there were.
 
@@ -120,12 +124,12 @@ out.
 | Make a note, or another kind of file | The new-file button above the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. It is made inside the selected folder. |
 | Make a folder | The new-folder button, next to it. It is made inside the selected folder. |
 | Rename the project | Click its name above the file list, type, and press `Enter` (`Esc` cancels). |
-| Rename a folder | Right-click it in the list and choose **Rename…**. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files and stars follow. As when a folder is moved, links to what is in it are not rewritten. |
+| Rename a folder | Right-click it in the list and choose **Rename…**. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files, stars and links to what is in it follow. |
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
 | Star a file or folder | Right-click it in the list, or for an open file use the star beside its name. What is starred is listed first in the folder it is in. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
 | Open a folder outside Jot | Right-click it in the list and choose **Open in File Explorer** (**Open in Finder** on a Mac). |
-| Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. |
+| Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. Links in notes to what you move, and from it, are updated. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
 | Delete files and folders | Right-click one and choose **Delete…**, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |
@@ -765,6 +769,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
 | `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, and links after a rename or move. Run them with `dotnet run --project Jot.UiTests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.
