@@ -120,16 +120,22 @@ public class SettingsService(IAppConfig appConfig) : ISettingsService
         return new OperationResult(true, note);
     }
 
-    /// <summary>Writes every setting to the settings file.</summary>
+    /// <summary>
+    /// Writes every setting to the settings file. It is written beside the file and swapped in, so a write that is cut
+    /// short never leaves half a file, which would be read as a first run and lose every setting.
+    /// </summary>
     private OperationResult Save()
     {
+        var temporary = appConfig.SettingsFilePath + ".tmp";
         try
         {
             Directory.CreateDirectory(appConfig.DataLocation);
-            File.WriteAllText(appConfig.SettingsFilePath, JsonSerializer.Serialize(_settings, JsonOptions));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(_settings, JsonOptions));
+            File.Move(temporary, appConfig.SettingsFilePath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            try { File.Delete(temporary); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             return OperationResult.Refused($"Jot couldn't save its settings: {ex.Message}");
         }
 

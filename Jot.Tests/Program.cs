@@ -1,11 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 using Jot.Services.Export;
+using Jot.Services.Interfaces;
 using Jot.Services.Notes;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Implementations;
 using Jot.Services.Projects.Models;
 using Jot.Services.Search;
+using Jot.Services.Settings.Implementations;
 
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 
@@ -947,5 +950,83 @@ finally
     Directory.Delete(searched, recursive: true);
 }
 
+// ----- Text files that aren't UTF-8 come through a save unchanged. -----
+var encoded = Directory.CreateTempSubdirectory("jot-encoding-").FullName;
+try
+{
+    var content = new ProjectContentService();
+    var windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+    var oldBytes = windows1252.GetBytes("café “quoted” €5\r\nsecond line\r\n");
+    var oldFile = Path.Combine(encoded, "old.txt");
+    File.WriteAllBytes(oldFile, oldBytes);
+
+    Equal("a Windows-1252 file is read with its letters", "café “quoted” €5\r\nsecond line\r\n", content.ReadFile(encoded, "old.txt").Text);
+
+    var read = content.ReadFile(encoded, "old.txt");
+    Equal("saved as it was read, nothing changes", true, content.WriteFile(encoded, "old.txt", read.Text!, read.LastWriteUtc).Succeeded);
+    Equal("not a byte of it", true, File.ReadAllBytes(oldFile).SequenceEqual(oldBytes));
+
+    content.WriteFile(encoded, "old.txt", "café and more", null);
+    Equal("an edit is saved the way the file was", true, File.ReadAllBytes(oldFile).SequenceEqual(windows1252.GetBytes("café and more")));
+
+    var refused = content.WriteFile(encoded, "old.txt", "café \U0001F600", null);
+    Equal("a letter it can't hold is refused, not turned into '?'", false, refused.Succeeded);
+    Equal("and the file is left as it was", true, File.ReadAllBytes(oldFile).SequenceEqual(windows1252.GetBytes("café and more")));
+
+    File.WriteAllBytes(Path.Combine(encoded, "odd.txt"), [0x61, 0x81, 0x8D, 0x62]);
+    var odd = content.ReadFile(encoded, "odd.txt");
+    content.WriteFile(encoded, "odd.txt", odd.Text!, odd.LastWriteUtc);
+    Equal("bytes with no Windows-1252 letter survive too", true, File.ReadAllBytes(Path.Combine(encoded, "odd.txt")).SequenceEqual(new byte[] { 0x61, 0x81, 0x8D, 0x62 }));
+
+    File.WriteAllText(Path.Combine(encoded, "new.md"), "café\n", new UTF8Encoding(false));
+    content.WriteFile(encoded, "new.md", "café \U0001F600\n", null);
+    Equal("a UTF-8 file still takes any letter", "café \U0001F600\n", File.ReadAllText(Path.Combine(encoded, "new.md")));
+}
+finally
+{
+    Directory.Delete(encoded, recursive: true);
+}
+
+// ----- Settings are written whole or not at all. -----
+var settingsFolder = Directory.CreateTempSubdirectory("jot-settings-").FullName;
+try
+{
+    var config = new TestConfig(settingsFolder);
+    var settings = new SettingsService(config);
+    var firstNotes = Directory.CreateDirectory(Path.Combine(settingsFolder, "notes-one")).FullName;
+    var secondNotes = Path.Combine(settingsFolder, "notes-two");
+
+    SettingsService ReadBack()
+    {
+        var again = new SettingsService(config);
+        again.Load();
+        return again;
+    }
+
+    // A temporary file left by an earlier write that was cut short.
+    File.WriteAllText(config.SettingsFilePath + ".tmp", "{ half a fi");
+    Equal("the notes folder is saved", true, settings.SetNotesRoot(firstNotes).Succeeded);
+    Equal("in a file that can be read back", firstNotes, ReadBack().NotesRoot);
+    Equal("with no temporary file left", false, File.Exists(config.SettingsFilePath + ".tmp"));
+
+    Equal("a second change is saved too", true, settings.SetNotesRoot(secondNotes).Succeeded);
+    Equal("replacing the first", secondNotes, ReadBack().NotesRoot);
+}
+finally
+{
+    Directory.Delete(settingsFolder, recursive: true);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
+
+sealed class TestConfig(string folder) : IAppConfig
+{
+    public string DataLocation => folder;
+
+    public string SettingsFilePath => Path.Combine(folder, "settings.json");
+
+    public string SuggestedNotesRoot => Path.Combine(folder, "suggested");
+
+    public Version Version => new(1, 0);
+}

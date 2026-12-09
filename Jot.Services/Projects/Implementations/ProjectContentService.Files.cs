@@ -28,6 +28,11 @@ public partial class ProjectContentService
             if (Array.IndexOf(bytes, (byte)0, 0, Math.Min(bytes.Length, 8192)) >= 0)
                 return new FileContent(null, "This file isn't text, so Jot can't show it.");
 
+            // A file that isn't UTF-8, such as one saved by an older program as Windows-1252, is read as that, and
+            // written back as that (see WriteFile), so opening and saving it never turns its letters into "?".
+            if (!IsUtf8(bytes))
+                return new FileContent(LegacyEncodingFor(bytes).GetString(bytes), null, file.LastWriteTimeUtc);
+
             using var stream = new MemoryStream(bytes);
             using var reader = new StreamReader(stream);   // honours a byte-order mark, otherwise UTF-8
             return new FileContent(reader.ReadToEnd(), null, file.LastWriteTimeUtc);
@@ -36,6 +41,46 @@ public partial class ProjectContentService
         {
             return new FileContent(null, $"Jot couldn't read this file: {ex.Message}");
         }
+    }
+
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>True when every byte of the file is valid UTF-8 (plain ASCII included).</summary>
+    private static bool IsUtf8(byte[] bytes)
+    {
+        try
+        {
+            StrictUtf8.GetCharCount(bytes);
+            return true;
+        }
+        catch (DecoderFallbackException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// How to read and write a file that isn't UTF-8: Windows-1252, which most such text files are, or failing that
+    /// Latin-1, which has a letter for every byte. Neither changes a byte on the way through. Both refuse a letter they
+    /// can't hold when writing, rather than changing it.
+    /// </summary>
+    private static Encoding LegacyEncodingFor(byte[] bytes)
+    {
+        try
+        {
+            var windows = CodePagesEncodingProvider.Instance.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+            if (windows is not null)
+            {
+                windows.GetCharCount(bytes);
+                return windows;
+            }
+        }
+        catch (DecoderFallbackException)
+        {
+            // A byte Windows-1252 has no letter for.
+        }
+
+        return Encoding.GetEncoding("iso-8859-1", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
     }
 
     /// <summary>The largest picture or PDF that is shown or copied.</summary>
@@ -107,7 +152,25 @@ public partial class ProjectContentService
             if (newline != "\n")
                 normalized = normalized.Replace("\n", newline);
 
-            var bytes = new UTF8Encoding(hasBom).GetPreamble().Concat(Encoding.UTF8.GetBytes(normalized)).ToArray();
+            byte[] bytes;
+            if (IsUtf8(existing))
+            {
+                bytes = new UTF8Encoding(hasBom).GetPreamble().Concat(Encoding.UTF8.GetBytes(normalized)).ToArray();
+            }
+            else
+            {
+                // The file was not UTF-8 when it was read, so it is saved the way it was read. A letter it can't hold is
+                // refused rather than changed.
+                try
+                {
+                    bytes = LegacyEncodingFor(existing).GetBytes(normalized);
+                }
+                catch (EncoderFallbackException)
+                {
+                    return new FileSaveResult(false, "This file isn't saved as UTF-8 text, and what is typed now has a character it can't hold. Take that character out to save, or change the file in another program.");
+                }
+            }
+
             if (bytes.Length > MaxViewableBytes)
                 return new FileSaveResult(false, $"This is too long to save: Jot works with files up to {MaxViewableBytes / 1024} KB.");
 
