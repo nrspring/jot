@@ -258,15 +258,6 @@
 										<TextBlock Text="Export" />
 									</StackPanel>
 								</Button>
-								<Button Classes="subtle compact"
-										IsVisible="{Binding IsEditing}"
-										ToolTip.Tip="Save now (Ctrl+S). Jot also saves as you pause."
-										Command="{Binding SaveCommand}">
-									<StackPanel Orientation="Horizontal" Spacing="8">
-										<PathIcon Data="{x:Static styles:JotIcons.Save}" />
-										<TextBlock Text="Save" />
-									</StackPanel>
-								</Button>
 								<Button Classes="accent compact" Command="{Binding ToggleEditCommand}">
 									<StackPanel Orientation="Horizontal" Spacing="8">
 										<PathIcon Data="{x:Static styles:JotIcons.Pencil}" IsVisible="{Binding !IsEditing}" />
@@ -369,7 +360,7 @@
 									</ItemsControl.ItemsPanel>
 									<ItemsControl.ItemTemplate>
 										<DataTemplate>
-											<Border HorizontalAlignment="Center" BoxShadow="0 4 18 0 #66000000">
+											<Border Classes="Raised" HorizontalAlignment="Center">
 												<Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="1100" />
 											</Border>
 										</DataTemplate>

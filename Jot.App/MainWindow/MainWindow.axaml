@@ -88,7 +88,7 @@
 				<Border Classes="Card" Padding="16,14" Width="420">
 					<StackPanel Spacing="10">
 						<TextBlock Classes="Eyebrow" Text="KEYBOARD SHORTCUTS" />
-						<ScrollViewer MaxHeight="440" HorizontalScrollBarVisibility="Disabled">
+						<ScrollViewer MaxHeight="580" HorizontalScrollBarVisibility="Disabled">
 							<ItemsControl ItemsSource="{x:Static section:ShortcutHelp.Groups}">
 								<ItemsControl.ItemTemplate>
 									<DataTemplate>

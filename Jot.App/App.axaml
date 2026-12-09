@@ -6,7 +6,8 @@
              RequestedThemeVariant="Dark">
 
 	<Application.Styles>
-		<!-- Fluent's own accent (focus rings, scroll bars, selection) set to Jot's amber. -->
+		<!-- Fluent's own accent (focus rings, scroll bars, selection) set to Jot's amber. These are the one place a colour is written
+		     outside JotStyles.axaml, because they are read before it: keep them the same as AccentBrush and WindowBrush there. -->
 		<FluentTheme>
 			<FluentTheme.Palettes>
 				<ColorPaletteResources x:Key="Dark" Accent="#FFF2B544" RegionColor="#FF0E0F11" />

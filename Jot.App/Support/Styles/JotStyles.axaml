@@ -49,6 +49,14 @@
 			<SolidColorBrush x:Key="HoverBrush" Color="#12FFFFFF" />
 			<SolidColorBrush x:Key="HoverFaintBrush" Color="#0DFFFFFF" />
 
+			<!-- Text selected in a note, and what is selected in a table or a code block: the accent, let through. -->
+			<SolidColorBrush x:Key="SelectionBrush" Color="#80F2B544" />
+			<SolidColorBrush x:Key="SelectedBrush" Color="#55F2B544" />
+
+			<!-- Inside a note: the band behind a short run of code, and the heading row of a table. -->
+			<SolidColorBrush x:Key="CodeBackgroundBrush" Color="#26FFFFFF" />
+			<SolidColorBrush x:Key="TableHeaderBrush" Color="#FF26272C" />
+
 			<!-- Secondary buttons, and the dimmed look of a button or an icon that can't be used. -->
 			<SolidColorBrush x:Key="SubtleBrush" Color="#FF25262B" />
 			<SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF33343A" />
@@ -61,33 +69,33 @@
 			<SolidColorBrush x:Key="SeparatorBrush" Color="#FF303138" />
 
 			<!-- Fluent's own text box colours, so every TextBox matches without a class. -->
-			<SolidColorBrush x:Key="TextControlBackground" Color="#FF121316" />
+			<StaticResource x:Key="TextControlBackground" ResourceKey="InputBrush" />
 			<SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF15161A" />
-			<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF121316" />
+			<StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="InputBrush" />
 			<SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF2F3036" />
 			<SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF3F4047" />
-			<SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FFF2B544" />
-			<SolidColorBrush x:Key="TextControlForeground" Color="#FFEDEDEF" />
-			<SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFEDEDEF" />
-			<SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFEDEDEF" />
-			<SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#66F2B544" />
+			<StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="AccentBrush" />
+			<StaticResource x:Key="TextControlForeground" ResourceKey="StrongTextBrush" />
+			<StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="StrongTextBrush" />
+			<StaticResource x:Key="TextControlForegroundFocused" ResourceKey="StrongTextBrush" />
+			<StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="HighlightBrush" />
 
 			<!-- Fluent's menu colours, so every menu matches, the ones a TextBox brings with it too. -->
 			<CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
 			<SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FF1F2025" />
 			<SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#FF34353C" />
-			<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#12FFFFFF" />
+			<StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="HoverBrush" />
 			<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#1CFFFFFF" />
 			<SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#FFD9D9DE" />
 			<SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#FFFFFFFF" />
 			<SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#FFFFFFFF" />
-			<SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#FF5B5C64" />
-			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#FF71717A" />
-			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#FFA1A1AA" />
+			<StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="DisabledIconBrush" />
+			<StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="FaintTextBrush" />
+			<StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" ResourceKey="MutedTextBrush" />
 			<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" Color="#FF4A4B52" />
-			<SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="#FF71717A" />
-			<SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="#FFEDEDEF" />
-			<SolidColorBrush x:Key="MenuFlyoutSubItemChevronSubMenuOpened" Color="#FFEDEDEF" />
+			<StaticResource x:Key="MenuFlyoutSubItemChevron" ResourceKey="FaintTextBrush" />
+			<StaticResource x:Key="MenuFlyoutSubItemChevronPointerOver" ResourceKey="StrongTextBrush" />
+			<StaticResource x:Key="MenuFlyoutSubItemChevronSubMenuOpened" ResourceKey="StrongTextBrush" />
 		</ResourceDictionary>
 	</Styles.Resources>
 
@@ -198,6 +206,11 @@
 		<Setter Property="CornerRadius" Value="12" />
 		<Setter Property="HorizontalAlignment" Value="Stretch" />
 		<Setter Property="VerticalAlignment" Value="Stretch" />
+	</Style>
+
+	<!-- A picture or page sitting on the surface, such as a page of a PDF. -->
+	<Style Selector="Border.Raised">
+		<Setter Property="BoxShadow" Value="0 4 18 0 #66000000" />
 	</Style>
 
 	<!-- Something that went wrong in passing, over the bottom corner for a few seconds. -->

@@ -12,14 +12,17 @@ back them up, sync them or open them in any other program. Next to notes, Jot sh
 - **Room for your notes.** A compact layout gives most of the window to what you are reading or writing.
 - **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
 - **Search** every project at once, by name or by what is written in your notes.
+- **Pick up where you left off.** Starred and recently opened notes are one click away on the empty screens, and `Ctrl+P` finds any file in a project by name.
+- **Keyboard shortcuts** for tabs, files and writing, listed behind the **?** button in the footer.
 - **Checklists** you can tick, **pictures, stars** and drag and drop.
 - **Tables** edited as a grid, or pasted straight from a spreadsheet.
 - **Paste from web pages** and documents, keeping headings, lists, tables and links.
 - **Export** a note, a selection or a table to PDF, a picture or HTML.
 - **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
 
-Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Plugins](#plugins) ·
-[Installing a plugin](#installing-a-plugin) · [Writing a plugin](#writing-a-plugin) · [The repository](#the-repository)
+Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Keyboard shortcuts](#keyboard-shortcuts) ·
+[Plugins](#plugins) · [Installing a plugin](#installing-a-plugin) · [Writing a plugin](#writing-a-plugin) ·
+[The repository](#the-repository)
 
 ---
 
@@ -67,6 +70,8 @@ folder as a card.
 - **New project** asks for a name, such as "Home Renovation", and makes a folder for it. Folder names are lowercase
   letters, numbers and hyphens (`home-renovation`); Jot keeps what you typed as the project's title.
 - Click a card to open the project in that tab.
+- **Recently opened** lists the last few notes and files you opened, from any project, above the project cards. Click
+  one to open it in that tab, in its project. The list is kept between runs, and leaves out files that have gone.
 - The circular arrow looks for projects added outside Jot. If you drop a folder into your notes folder, press it and
   Jot asks about the folder it didn't create: rename it to a folder name Jot likes (the original name is kept as the
   project's title), keep its current name, or decide later.
@@ -106,6 +111,11 @@ disk is slow to read). Only the list changes: open folders, your selection and t
 they are. Jot doesn't stop to ask about folders it didn't create; it lists them by their own names, and asks about any
 it would rename when you press the circular arrow or next open the project.
 
+**With nothing open,** the right-hand side lists what is **starred** in the project and what you **recently opened** in
+it, so you can go straight back to your work.
+
+![A project with no file open, listing what is starred and recently opened](docs/images/project-empty.png)
+
 **Selecting a folder** shows the first file listed in it, and leaves the folder selected, so new notes are still made in
 it. A folder with no files of its own leaves what you had open.
 
@@ -124,15 +134,16 @@ out.
 | Make a note, or another kind of file | The new-file button above the file list. With no plugins it makes a note; with plugins that offer file types it opens a small menu. It is made inside the selected folder. |
 | Make a folder | The new-folder button, next to it. It is made inside the selected folder. |
 | Rename the project | Click its name above the file list, type, and press `Enter` (`Esc` cancels). |
-| Rename a folder | Right-click it in the list and choose **Rename…**. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files, stars and links to what is in it follow. |
+| Rename a folder | Right-click it in the list and choose **Rename…**, or select it and press `F2`. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files, stars and links to what is in it follow. |
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
 | Star a file or folder | Right-click it in the list, or for an open file use the star beside its name. What is starred is listed first in the folder it is in. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
+| Go to a file by name | `Ctrl+P`, then type part of its name and press `Enter`. It looks through the whole project, including folders that are closed. |
 | Open a folder outside Jot | Right-click it in the list and choose **Open in File Explorer** (**Open in Finder** on a Mac). |
 | Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. Links in notes to what you move, and from it, are updated. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
-| Delete files and folders | Right-click one and choose **Delete…**, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |
+| Delete files and folders | Right-click one and choose **Delete…**, or select it and press `Delete`, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |
 | Check at once for changes made by another program | The circular arrow above the file list. |
 
 **Deleting** asks first, naming what will go. A note takes its pictures folder (`plan.assets`) with it, and a folder
@@ -151,8 +162,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 
 ![Editing a note's Markdown](docs/images/edit.png)
 
-- **Saving.** Jot saves as you pause typing. **Save** or `Ctrl+S` saves straight away, and closing the window saves
-  too.
+- **Saving.** Jot saves as you pause typing, and the bar says "Unsaved changes" until it has. `Ctrl+S` saves straight
+  away, and closing the window saves too. There is no Save button.
 - **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box. Click the box in
   the preview to tick or untick it; the note is saved at once. Boxes in a note shown inside another note can't be
   clicked there.
@@ -257,6 +268,27 @@ Jot shows what it can, and lets you open the rest in the program your computer u
 
 ![An image shown in Jot](docs/images/image.png)
 
+### Keyboard shortcuts
+
+The **?** button in the footer, or `F1`, lists them, and `Esc` closes the list.
+
+![The list of keyboard shortcuts](docs/images/shortcuts.png)
+
+| Shortcut | What it does |
+|---|---|
+| `Ctrl+T` / `Ctrl+W` | New tab / close the tab |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next tab / previous tab (`Ctrl+PageDown` and `Ctrl+PageUp` also work) |
+| `Ctrl+Shift+F` | Search every project |
+| `Ctrl+P` | Go to a note or file in the project by name |
+| `F2` / `Delete` | Rename / delete what is selected in the file list |
+| `Ctrl+E` | Switch between reading and editing |
+| `Ctrl+S` | Save now |
+| `Ctrl+K` | Insert a link |
+| `Ctrl+Shift+V` | Paste as plain text |
+| `Tab`, `Shift+Tab` | Next cell / previous cell, in a table |
+| `Ctrl+0` | Reset the zoom |
+| `F1`, `Esc` | Show or hide the list, close a box or the list |
+
 ### Administration
 
 Application-wide settings:
@@ -279,6 +311,7 @@ Application-wide settings:
 | Your notes | The notes folder you chose, one folder per project. |
 | Jot's settings | `%APPDATA%\Jot\settings.json`. Set the environment variable `JOT_DATA_DIR` to use another folder, for a test copy for instance. |
 | Your open tabs and the window's size and place | `session.json`, next to the settings. |
+| The notes you opened lately | `recent.json`, next to the settings. It holds paths and times, not what the notes say. |
 | Which plugins you have allowed | `approved-plugins.json`, next to the settings. |
 | Logs | A `logs` folder inside the notes folder. |
 

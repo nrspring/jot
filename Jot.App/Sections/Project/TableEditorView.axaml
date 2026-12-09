@@ -32,13 +32,13 @@
 		</Style>
 		<!-- Cells selected for exporting, and the letters or numbers they were selected by. -->
 		<Style Selector="TextBox.cell.selected /template/ Border#PART_BorderElement">
-			<Setter Property="Background" Value="#55F2B134" />
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
 		</Style>
 		<Style Selector="TextBox.cell.selected:pointerover /template/ Border#PART_BorderElement">
-			<Setter Property="Background" Value="#55F2B134" />
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
 		</Style>
 		<Style Selector="TextBox.cell.selected:focus /template/ Border#PART_BorderElement">
-			<Setter Property="Background" Value="#55F2B134" />
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
 		</Style>
 		<!-- The letters over the columns and the numbers beside the rows, which open their menus. -->
 		<Style Selector="Button.ghost.edge">
@@ -53,7 +53,7 @@
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
 		<Style Selector="Button.ghost.edge.selected">
-			<Setter Property="Background" Value="#55F2B134" />
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
 	</UserControl.Styles>

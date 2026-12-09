@@ -54,9 +54,6 @@ public static class JotIcons
     public static readonly Geometry Globe = Geometry.Parse(
         "M12,2A10,10 0 1,0 12,22A10,10 0 1,0 12,2M12,4A8,8 0 1,1 12,20A8,8 0 1,1 12,4Z M4,11H20V13H4Z M11,4H13V20H11Z");
 
-    public static readonly Geometry Save = Geometry.Parse(
-        "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z");
-
     public static readonly Geometry Export = Geometry.Parse(
         "M2 12H4V17H20V12H22V17C22 18.11 21.11 19 20 19H4C2.9 19 2 18.11 2 17V12M12 2L6.46 7.46L7.88 8.88L11 5.75V15H13V5.75L16.13 8.88L17.55 7.45L12 2Z");
 

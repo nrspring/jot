@@ -6,10 +6,10 @@
 
 	<!-- Selected text. -->
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CTextBlock">
-		<Setter Property="SelectionBrush" Value="#80F2B134" />
+		<Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer SelectableTextBlock">
-		<Setter Property="SelectionBrush" Value="#80F2B134" />
+		<Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
 	</Style>
 	<!-- The size is set on the viewer and inherited, not on each paragraph: a size set on the paragraph itself makes the viewer leave the first and last words of a paragraph out of a selection. -->
 	<Style Selector=":is(Control).Markdown_Avalonia_MarkdownViewer">
@@ -63,7 +63,7 @@
 		<Setter Property="Margin" Value="0,4" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.CodeBlock.selected">
-		<Setter Property="Background" Value="#40F2B134" />
+		<Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer TextBlock.CodeBlock">
 		<Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
@@ -73,7 +73,7 @@
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer ctxt|CCode">
 		<Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
 		<Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-		<Setter Property="Background" Value="#26FFFFFF" />
+		<Setter Property="Background" Value="{DynamicResource CodeBackgroundBrush}" />
 	</Style>
 
 	<!-- Lists. -->
@@ -98,7 +98,7 @@
 		<Setter Property="Padding" Value="8,3" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.TableHeader">
-		<Setter Property="Background" Value="#FF26272C" />
+		<Setter Property="Background" Value="{DynamicResource TableHeaderBrush}" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.TableHeader ctxt|CTextBlock">
 		<Setter Property="FontWeight" Value="SemiBold" />
@@ -107,7 +107,7 @@
 		<Setter Property="Background" Value="Transparent" />
 	</Style>
 	<Style Selector=".Markdown_Avalonia_MarkdownViewer Border.EvenTableRow">
-		<Setter Property="Background" Value="#0DFFFFFF" />
+		<Setter Property="Background" Value="{DynamicResource HoverFaintBrush}" />
 	</Style>
 
 	<!-- Quotes, links, rules. -->
