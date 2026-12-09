@@ -199,7 +199,7 @@ public partial class ProjectViewModel
         }
     }
 
-    /// <summary>True while the open document's path is changing because a folder it is in was renamed: it is the same document.</summary>
+    /// <summary>True while the open document's path is changing because it, or a folder it is in, was renamed or moved: it is the same document.</summary>
     public bool IsFollowingRename { get; private set; }
 
     /// <summary>Where a folder will be once it has the name typed.</summary>

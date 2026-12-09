@@ -133,6 +133,13 @@ public partial class ProjectTabsViewModel(
         }
     }
 
+    /// <summary>Files were moved in one tab: any other tab on the project follows them to where they are now.</summary>
+    public void FollowMoves(ProjectViewModel source, IReadOnlyList<MovedItem> moved)
+    {
+        foreach (var page in TabsOf(source.Project.Path).Select(x => x.Project!).Where(x => x != source).ToList())
+            page.FollowMoves(moved);
+    }
+
     /// <summary>Brings up a tab showing the projects when there are none at all.</summary>
     public Task EnsureATabAsync() => Tabs.Count == 0 ? NewTab() : Task.CompletedTask;
 

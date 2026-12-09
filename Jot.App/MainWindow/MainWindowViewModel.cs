@@ -413,6 +413,10 @@ public partial class MainWindowViewModel(
             if (_projectTabs is not null)
                 await _projectTabs.RenameFolderAsync(renaming, rename.RelativePath, rename.NewName);
         }
+        else if (message == AppMessageConstants.ITEMS_MOVED && parent is ProjectViewModel mover && data is IReadOnlyList<MovedItem> moved)
+        {
+            _projectTabs?.FollowMoves(mover, moved);
+        }
         else if (message == AppMessageConstants.PROJECT_RENAMED && data is ProjectInfo renamed)
         {
             // Other tabs on the project follow the new name. A list of projects is read again when its tab is shown.

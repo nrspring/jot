@@ -1,3 +1,4 @@
+using Jot.App.Support.Constants;
 using Jot.Plugins;
 using Jot.Services.Support;
 using Jot.Services.Projects.Implementations;
@@ -29,7 +30,7 @@ public partial class ProjectViewModel
         if (!await TrySaveAsync(force: false))
             return [];
 
-        var moves = new List<(string OldPath, string NewPath)>();
+        var moves = new List<MovedItem>();
         var problems = new List<string>();
         var said = new List<string>();
         foreach (var source in moving)
@@ -44,7 +45,7 @@ public partial class ProjectViewModel
             var result = veto is null ? content.Move(Project.Path, source.RelativePath, targetFolder) : OperationResult.Refused(veto.Message);
             if (result.Succeeded)
             {
-                moves.Add((source.RelativePath, Path.Combine(targetFolder, source.FolderName)));
+                moves.Add(new MovedItem(source.RelativePath, Path.Combine(targetFolder, source.FolderName)));
                 if (result.Reason is not null)
                     said.Add(result.Reason);
             }
@@ -60,30 +61,13 @@ public partial class ProjectViewModel
             return [];
 
         PageError = null;
-        string Remap(string path)
-        {
-            foreach (var (oldPath, newPath) in moves)
-            {
-                if (Inside(path, oldPath))
-                    return newPath + path[oldPath.Length..];
-            }
-
-            return path;
-        }
-
-        if (DocumentPath is { } document)
-            DocumentPath = Remap(document);
-
-        if (_announcedNote is { } announced)
-            _announcedNote = Remap(announced);
-
         foreach (var (oldPath, newPath) in moves)
             plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), oldPath));
 
-        // Show them where they are now, and keep the same note open. It is read again if its links were changed.
-        RebuildTree(Remap, targetFolder, keepEdits: true);
-        if (IsRenderedView)
-            RenderedText = ForDisplay(DocumentText);
+        // Show them where they are now, here and in any other tab on the project.
+        FollowMoves(moves, targetFolder);
+        await MainWindow.SendMessage(this, AppMessageConstants.ITEMS_MOVED, moves);
+
         var moved = moves.Select(x => FindNode(x.NewPath)).OfType<FolderNode>().ToList();
 
         // The open document stays the selected one if it was among them.
@@ -96,6 +80,40 @@ public partial class ProjectViewModel
         }
 
         return moved;
+    }
+
+    /// <summary>
+    /// Shows files and folders where they have been moved to, by this page or another on the project. The same file stays
+    /// open, under its new path, with anything typed and not yet saved. It is read again if its links were changed.
+    /// </summary>
+    /// <param name="moves">What has moved, from where to where.</param>
+    /// <param name="alsoExpand">A folder to open in the list, such as the one they were moved into.</param>
+    public void FollowMoves(IReadOnlyList<MovedItem> moves, string? alsoExpand = null)
+    {
+        string Remap(string path)
+        {
+            foreach (var (oldPath, newPath) in moves)
+            {
+                if (IsWithin(path, oldPath))
+                    return newPath + path[oldPath.Length..];
+            }
+
+            return path;
+        }
+
+        if (DocumentPath is { } document)
+        {
+            IsFollowingRename = true;
+            DocumentPath = Remap(document);
+            IsFollowingRename = false;
+        }
+
+        if (_announcedNote is { } announced)
+            _announcedNote = Remap(announced);
+
+        RebuildTree(Remap, alsoExpand, keepEdits: true);
+        if (IsRenderedView)
+            RenderedText = ForDisplay(DocumentText);
     }
 
     /// <summary>

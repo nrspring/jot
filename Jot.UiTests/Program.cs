@@ -132,6 +132,25 @@ try
     Equal("and when it is moved", true, app.Get("house/links.md").Contains("(empty/estimates/joinery.md)"));
     Equal("on screen as well", true, app.Project.DocumentText.Contains("(empty/estimates/joinery.md)"));
     Equal("with nothing left to clash", false, app.Project.IsConflict);
+
+    // ----- Other tabs on the project follow a move. -----
+    var movingFrom = app.Tabs.Selected!;
+    app.Done(app.Tabs.OpenInNewTabAsync(app.Project, "plan.md"));
+    var other = app.Tabs.Selected!;
+    void Move(string what, string into)
+    {
+        app.Tabs.Select(movingFrom);
+        app.Pump();
+        app.Done(app.Project.MoveNodesAsync([Node(what)], Node(into)));
+        app.Tabs.Select(other);
+        app.Pump();
+    }
+
+    Move("Kitchen plan", "Empty");
+    Equal("another tab keeps a moved file open", Path.Combine("empty", "plan.md"), app.Project.DocumentPath);
+    Equal("with it selected", "Kitchen plan", app.Project.SelectedNode?.Name);
+    Move("Empty", "elm");
+    Equal("and one whose folder is moved", Path.Combine("elm", "empty", "plan.md"), app.Project.DocumentPath);
 }
 catch (Exception ex)
 {
