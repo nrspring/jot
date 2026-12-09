@@ -75,7 +75,7 @@ folder as a card.
 
 The Projects screen has a box that searches every project at once. The cursor is already in it on a new tab, and
 `Ctrl+Shift+F` takes you to it from anywhere: on a project's tab it opens a new one. Results replace the project cards as
-you type, and `Esc` brings the cards back.
+you type, and `Esc` brings the cards back. The tab is named after what you are searching for.
 
 - **What is searched:** project names, the titles and names of all files, and the text of notes and other text files.
   Pictures, PDFs, workbooks and web pages are found by name only, as are text files over 512 KB.
@@ -83,8 +83,8 @@ you type, and `Esc` brings the cards back.
   together (`"oak worktop"`).
 - **Order:** projects, then files whose title or name has all the words, then files where some are in the text. The most
   recently changed come first. The list stops at 200.
-- **Opening:** click a result, or choose it with the arrow keys and press `Enter`. The tab becomes that project with the
-  file open. `Ctrl`+click, `Ctrl+Enter`, a middle click or right-click **Open in new tab** keeps your results in this tab.
+- **Opening:** click a result, or choose it with the arrow keys and press `Enter`. It opens in a new tab, so the search
+  stays where you left it for the next one. Opening a project shows the first file at its top level.
 - **Files kept online** by OneDrive and the like are not downloaded to be searched: they are found by their file names,
   and the results say how many there were.
 
@@ -101,6 +101,9 @@ tool or a sync service, show up by themselves in every open project tab, usually
 disk is slow to read). Only the list changes: open folders, your selection and the document you are working on stay as
 they are. Jot doesn't stop to ask about folders it didn't create; it lists them by their own names, and asks about any
 it would rename when you press the circular arrow or next open the project.
+
+**Selecting a folder** shows the first file listed in it, and leaves the folder selected, so new notes are still made in
+it. A folder with no files of its own leaves what you had open.
 
 **Tabs** run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
 opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and choose **Open in new

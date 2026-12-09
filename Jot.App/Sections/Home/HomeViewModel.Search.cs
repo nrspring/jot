@@ -31,7 +31,7 @@ public sealed class SearchRow(SearchHit hit)
 }
 
 /// <summary>A result the user chose to open.</summary>
-public sealed record SearchOpenRequest(ProjectInfo Project, string? RelativePath, bool InNewTab);
+public sealed record SearchOpenRequest(ProjectInfo Project, string? RelativePath);
 
 public partial class HomeViewModel
 {
@@ -58,6 +58,9 @@ public partial class HomeViewModel
     /// <summary>How the search is going, or went.</summary>
     [ObservableProperty]
     private string searchStatus = string.Empty;
+
+    /// <summary>The result opened last, which is the one selected on coming back.</summary>
+    public SearchRow? LastOpened { get; private set; }
 
     /// <summary>Asks for the cursor to be put in the search box.</summary>
     public event EventHandler? SearchFocusRequested;
@@ -131,8 +134,8 @@ public partial class HomeViewModel
             : $"{found.TrimEnd('.')} · {summary.OnlineOnly} online-only {(summary.OnlineOnly == 1 ? "file was" : "files were")} searched by name only";
     }
 
-    /// <summary>Opens a result: in this tab, which becomes its project's, or in another that leaves the results here.</summary>
-    public async Task OpenResultAsync(SearchRow row, bool inNewTab)
+    /// <summary>Opens a result in a tab of its own, so the results stay here.</summary>
+    public async Task OpenResultAsync(SearchRow row)
     {
         // The project may have been renamed, or gone, since it was found.
         var project = Projects.FirstOrDefault(x => x.Path.Equals(row.Project.Path, StringComparison.OrdinalIgnoreCase));
@@ -143,10 +146,7 @@ public partial class HomeViewModel
             return;
         }
 
-        // This tab is about to become the project's, so any search still going has nowhere to put what it finds.
-        if (!inNewTab)
-            _search?.Cancel();
-
-        await MainWindow.SendMessage(this, AppMessageConstants.OPEN_SEARCH_RESULT, new SearchOpenRequest(project, row.RelativePath, inNewTab));
+        LastOpened = row;
+        await MainWindow.SendMessage(this, AppMessageConstants.OPEN_SEARCH_RESULT, new SearchOpenRequest(project, row.RelativePath));
     }
 }

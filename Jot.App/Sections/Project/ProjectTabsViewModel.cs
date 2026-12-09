@@ -202,13 +202,15 @@ public partial class ProjectTabsViewModel(
         Add(tab, index + 1);
         if (relativePath is not null)
             tab.Project!.OpenFoundFile(relativePath);
+        else
+            tab.Project!.OpenFirstFile();
     }
 
     /// <summary>The new tab whose list of projects <paramref name="page"/> is, or null when it is some other page.</summary>
     public ProjectTab? ChooserTab(object page) => Tabs.FirstOrDefault(x => x.Page == page && x.Page is HomeViewModel);
 
-    /// <summary>Opens the project chosen in a new tab, in that tab, with a file of it showing if one was chosen.</summary>
-    public async Task ChooseAsync(ProjectTab chooser, ProjectInfo project, string? relativePath = null)
+    /// <summary>Opens the project chosen in a new tab, in that tab.</summary>
+    public async Task ChooseAsync(ProjectTab chooser, ProjectInfo project)
     {
         var tab = await BuildAsync(project, lookForNewFolders: true);
         var index = Tabs.IndexOf(chooser);
@@ -224,9 +226,6 @@ public partial class ProjectTabsViewModel(
         Attach(tab, first);
         if (wasSelected)
             Select(tab);
-
-        if (relativePath is not null)
-            tab.Project!.OpenFoundFile(relativePath);
     }
 
     /// <summary>Shows a tab. The one being left is saved.</summary>
@@ -355,6 +354,10 @@ public partial class ProjectTabsViewModel(
     /// <param name="firstOfProject">True when its project had no other tab, which is when the project counts as opened.</param>
     private void Attach(ProjectTab tab, bool firstOfProject)
     {
+        // A list of projects is renamed after what is searched for in it.
+        if (tab.Page is HomeViewModel chooser)
+            chooser.PropertyChanged += OnPagePropertyChanged;
+
         if (tab.Project is { } page)
         {
             StartWatching();
@@ -371,6 +374,9 @@ public partial class ProjectTabsViewModel(
     {
         Tabs.Remove(tab);
         tab.IsSelected = false;
+        if (tab.Page is HomeViewModel chooser)
+            chooser.PropertyChanged -= OnPagePropertyChanged;
+
         if (tab.Project is { } page)
         {
             pluginUi.Detach(page);
@@ -427,18 +433,22 @@ public partial class ProjectTabsViewModel(
 
     private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ProjectViewModel.Name) or nameof(ProjectViewModel.DocumentTitle) or nameof(ProjectViewModel.DocumentPath))
+        if (e.PropertyName is nameof(ProjectViewModel.Name) or nameof(ProjectViewModel.DocumentTitle) or nameof(ProjectViewModel.DocumentPath)
+            or nameof(HomeViewModel.SearchText) or nameof(HomeViewModel.IsSearching))
             UpdateTitles();
     }
 
-    /// <summary>A tab is called by its project's name, with the open file's when that project has more than one tab.</summary>
+    /// <summary>
+    /// A tab is called by its project's name, with the open file's when that project has more than one tab. A list of
+    /// projects is a new tab, until something is searched for.
+    /// </summary>
     private void UpdateTitles()
     {
         foreach (var tab in Tabs)
         {
             tab.CanClose = Tabs.Count > 1 || tab.Project is not null;
             if (tab.Project is not { } page)
-                tab.Title = "New tab";
+                tab.Title = tab.Page is HomeViewModel { IsSearching: true } search ? $"Search: {search.SearchText.Trim()}" : "New tab";
             else if (page.HasDocument && TabsOf(page.Project.Path).Count() > 1)
                 tab.Title = $"{page.Name} · {page.DocumentTitle}";
             else

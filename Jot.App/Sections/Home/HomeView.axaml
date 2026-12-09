@@ -28,7 +28,7 @@
 	</UserControl.Styles>
 
 	<Grid>
-		<ScrollViewer>
+		<ScrollViewer x:Name="PageScroll">
 			<StackPanel Margin="20,14" Spacing="14">
 				<!-- Header: title and where the projects live, then the page's actions. -->
 				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

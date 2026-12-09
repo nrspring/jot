@@ -43,7 +43,9 @@ public partial class ProjectViewModel
         if (_selecting || IsPickingSeveral || value is not { IsPlaceholder: false })
             return;
 
-        var opensAnotherFile = value.IsFile && !value.RelativePath.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase);
+        // A folder shows the first file in it. It stays selected itself, so that new things are still made in it.
+        var file = value.IsFile ? (Path: value.RelativePath, value.Name) : FirstFileIn(value.RelativePath);
+        var opensAnotherFile = file is { } chosen && !chosen.Path.Equals(DocumentPath, StringComparison.OrdinalIgnoreCase);
 
         // Moving to another document saves this one first. If that fails, stay on it: the edits and the reason are on screen.
         if (opensAnotherFile)
@@ -72,9 +74,22 @@ public partial class ProjectViewModel
         {
             // A message about something done earlier doesn't belong over the next document.
             PageError = null;
-            OpenDocument(value.RelativePath, value.Name);
-            AnnounceNoteOpened(value.RelativePath);
+            OpenDocument(file!.Value.Path, file.Value.Name);
+            AnnounceNoteOpened(file.Value.Path);
         }
+    }
+
+    /// <summary>The file listed first in a folder, not counting what is in the folders inside it. Null when there is none.</summary>
+    private (string Path, string Name)? FirstFileIn(string folder) =>
+        content.List(Project.Path, folder).Entries.FirstOrDefault(x => !x.IsFolder) is { } first
+            ? (first.RelativePath, first.DisplayName)
+            : null;
+
+    /// <summary>Opens the file listed first at the top of the project, if there is one.</summary>
+    public void OpenFirstFile()
+    {
+        if (FirstFileIn(string.Empty) is { } first)
+            OpenFoundFile(first.Path);
     }
 
     /// <summary>Set by the view while items are being picked out of the list, so that picking one doesn't open it.</summary>

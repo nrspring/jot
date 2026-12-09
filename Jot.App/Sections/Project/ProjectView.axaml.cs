@@ -367,9 +367,9 @@ public partial class ProjectView : UserControl
         var button = e.GetCurrentPoint(FileTree).Properties;
         var node = ItemAt(e.Source)?.DataContext as FolderNode is { IsPlaceholder: false } found ? found : null;
 
-        // A right click on a file only brings up its menu. Selecting it as well would open it here, which is not what
-        // someone choosing "Open in new tab" wants. Nor does a right click on one of several selected items undo the rest.
-        if (button.IsRightButtonPressed && node is not null && (node.IsFile || IsOneOfSeveral(node)))
+        // A right click only brings up the menu. Selecting a file or folder as well would open something here, which is not
+        // what someone choosing "Open in new tab" wants. Nor does it undo the rest of several selected items.
+        if (button.IsRightButtonPressed && node is not null)
         {
             e.Handled = true;
             return;

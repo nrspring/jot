@@ -5,13 +5,15 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Jot.App.Support.Styles;
 
 namespace Jot.App.Sections.Home;
 
 public partial class HomeView : UserControl
 {
     private INotifyPropertyChanged? _subscribed;
+
+    /// <summary>How far down the page was when it was last left.</summary>
+    private Vector _leftAt;
 
     public HomeView()
     {
@@ -21,7 +23,6 @@ public partial class HomeView : UserControl
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
         ResultList.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
         ResultList.AddHandler(PointerReleasedEvent, OnResultClicked, RoutingStrategies.Bubble, handledEventsToo: true);
-        ResultList.ContextRequested += OnResultContextRequested;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -51,12 +52,33 @@ public partial class HomeView : UserControl
         base.OnAttachedToVisualTree(e);
         FocusWhereTypingGoes();
 
-        // Coming back to the tab: the list drops its selection while it is off screen.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (DataContext is HomeViewModel { Results.Count: > 0, SelectedResult: < 0 } vm)
-                vm.SelectedResult = 0;
-        }, DispatcherPriority.Input);
+        // Posted to follow the focusing, which scrolls up to the search box.
+        Dispatcher.UIThread.Post(ReturnToPlace, DispatcherPriority.Background);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _leftAt = PageScroll.Offset;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// Coming back to a tab of results, as after opening one of them: they are where they were left, with the one opened
+    /// selected. Off screen the list can lose both.
+    /// </summary>
+    private void ReturnToPlace()
+    {
+        if (DataContext is not HomeViewModel { IsSearching: true, Results.Count: > 0 } vm)
+            return;
+
+        var opened = vm.LastOpened is { } row ? vm.Results.IndexOf(row) : -1;
+        if (opened >= 0)
+            vm.SelectedResult = opened;
+        else if (vm.SelectedResult < 0)
+            vm.SelectedResult = 0;
+
+        UpdateLayout();
+        PageScroll.Offset = _leftAt;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -84,7 +106,7 @@ public partial class HomeView : UserControl
             FocusAndSelect(SearchBox);
     }
 
-    /// <summary>The arrows move through the results, Enter opens one (in a new tab with Ctrl) and Esc clears the search.</summary>
+    /// <summary>The arrows move through the results, Enter opens one and Esc clears the search.</summary>
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not HomeViewModel { IsSearching: true } vm)
@@ -97,7 +119,7 @@ public partial class HomeView : UserControl
                 ResultList.ScrollIntoView(vm.SelectedResult);
                 break;
             case Key.Enter when vm.SelectedResult >= 0 && vm.SelectedResult < vm.Results.Count:
-                _ = vm.OpenResultAsync(vm.Results[vm.SelectedResult], WantsNewTab(e.KeyModifiers));
+                _ = vm.OpenResultAsync(vm.Results[vm.SelectedResult]);
                 break;
             case Key.Escape:
                 vm.ClearSearch();
@@ -110,11 +132,9 @@ public partial class HomeView : UserControl
         e.Handled = true;
     }
 
-    private static bool WantsNewTab(KeyModifiers modifiers) => (modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-
     private static ListBoxItem? ResultAt(object? source) => (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
 
-    /// <summary>A click opens a result. With Ctrl, or the middle button, it opens in a new tab.</summary>
+    /// <summary>A click, with the left or the middle button, opens a result.</summary>
     private void OnResultClicked(object? sender, PointerReleasedEventArgs e)
     {
         if (e.InitialPressMouseButton is not (MouseButton.Left or MouseButton.Middle)
@@ -123,25 +143,7 @@ public partial class HomeView : UserControl
             return;
 
         e.Handled = true;
-        _ = vm.OpenResultAsync(row, e.InitialPressMouseButton == MouseButton.Middle || WantsNewTab(e.KeyModifiers));
-    }
-
-    private void OnResultContextRequested(object? sender, ContextRequestedEventArgs e)
-    {
-        if (ResultAt(e.Source) is not { DataContext: SearchRow row } item || DataContext is not HomeViewModel vm)
-            return;
-
-        var open = new MenuItem { Header = "Open" }.WithIcon(row.RelativePath is null ? JotIcons.FolderOpen : JotIcons.File);
-        open.Click += (_, _) => _ = vm.OpenResultAsync(row, inNewTab: false);
-
-        var newTab = new MenuItem { Header = "Open in new tab" }.WithIcon(JotIcons.OpenInNew);
-        newTab.Click += (_, _) => _ = vm.OpenResultAsync(row, inNewTab: true);
-
-        var menu = new ContextMenu();
-        menu.Items.Add(open);
-        menu.Items.Add(newTab);
-        menu.Open(item);
-        e.Handled = true;
+        _ = vm.OpenResultAsync(row);
     }
 
     // Posted, because the box only becomes focusable once the dialog has been laid out as visible.
