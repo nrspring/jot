@@ -157,6 +157,21 @@ try
     var treeScroller = app.Named<Control>("FileTree").GetVisualDescendants().OfType<ScrollViewer>().First();
     Equal("the file list doesn't scroll sideways", ScrollBarVisibility.Disabled, treeScroller.HorizontalScrollBarVisibility);
     Equal("and is at the left", 0.0, treeScroller.Offset.X);
+
+    // ----- An edit is saved without holding up the screen, and what is typed meanwhile is kept. -----
+    var saving = app.Project;
+    saving.IsEditing = true;
+    saving.DocumentText = "# Renamed plan\n\nSaved in the background.\n";
+    Equal("an edit is unsaved", true, saving.IsDirty);
+    var save = saving.SaveCommand.ExecuteAsync(null);
+    saving.DocumentText += "And typed while it was written.\n";
+    app.Done(save);
+    Equal("what was typed before the save is in the file", true, app.Get("house/elm/empty/plan.md").Contains("Saved in the background."));
+    Equal("what was typed during it is still waiting", true, saving.IsDirty);
+    app.Done(saving.SaveCommand.ExecuteAsync(null));
+    Equal("and is saved next", true, app.Get("house/elm/empty/plan.md").Contains("typed while it was written"));
+    Equal("leaving nothing unsaved", false, saving.IsDirty);
+    Equal("the list shows the new title", "Renamed plan", saving.SelectedNode?.Name);
 }
 catch (Exception ex)
 {

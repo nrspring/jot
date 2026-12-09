@@ -204,7 +204,26 @@ public partial class ProjectViewModel
                 return false;
             }
 
-            var result = content.WriteFile(Project.Path, path, DocumentText, force ? null : _fileWriteUtc);
+            // Written off the UI thread, since a synced or network folder can be slow and Jot must stay responsive. What was
+            // typed in the meantime is not part of this save: it is what is in the box now that counts afterwards.
+            var text = DocumentText;
+            var projectPath = Project.Path;
+            DateTime? expected = force ? null : _fileWriteUtc;
+            var (result, entry) = await Task.Run(() =>
+            {
+                var written = content.WriteFile(projectPath, path, text, expected);
+                if (!written.Succeeded)
+                    return (written, null);
+
+                // A picture tidied away while nothing used it comes back with the text that uses it, by an undo or a paste.
+                PictureCleanup.Restore(projectPath, text);
+                return (written, EntryOf(path, projectPath));
+            });
+
+            // Gone on to another document while it was written: the file is saved, and what is on screen isn't this.
+            if (!string.Equals(DocumentPath, path, StringComparison.OrdinalIgnoreCase))
+                return result.Succeeded;
+
             if (!result.Succeeded)
             {
                 SaveError = result.Reason;
@@ -212,14 +231,15 @@ public partial class ProjectViewModel
                 return false;
             }
 
-            _savedText = DocumentText;
+            _savedText = text;
             _fileWriteUtc = result.LastWriteUtc;
-            IsDirty = false;
+            IsDirty = !string.Equals(DocumentText, text, StringComparison.Ordinal);
+            if (IsDirty)
+                RestartAutosave();
+
             SaveError = null;
             IsConflict = false;
-            // A picture tidied away while nothing used it comes back with the text that uses it, by an undo or a paste.
-            PictureCleanup.Restore(Project.Path, _savedText);
-            UpdateTitleFromFile(path);
+            ApplyTitle(path, entry);
             plugins.NoteUpdated(note);
             return true;
         }
@@ -230,11 +250,15 @@ public partial class ProjectViewModel
     }
 
     /// <summary>A note is listed by its first heading, which an edit may have changed.</summary>
-    private void UpdateTitleFromFile(string path)
-    {
-        var folder = Path.GetDirectoryName(path) ?? string.Empty;
-        var entry = content.List(Project.Path, folder).Entries
+    private void UpdateTitleFromFile(string path) => ApplyTitle(path, EntryOf(path));
+
+    /// <summary>How the file is listed in its folder now, or null if it isn't. Reads the disk.</summary>
+    private ProjectEntry? EntryOf(string path, string? projectPath = null) =>
+        content.List(projectPath ?? Project.Path, Path.GetDirectoryName(path) ?? string.Empty).Entries
             .FirstOrDefault(x => x.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    private void ApplyTitle(string path, ProjectEntry? entry)
+    {
         if (entry is null)
             return;
 
