@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Jot.App.Sections.Home;
 using Jot.App.Sections.Project;
@@ -32,6 +33,8 @@ app.Put("house/measurements.txt", string.Concat(Enumerable.Range(1, 200).Select(
 app.Put("house/quotes/folder.json", "{\"Name\":\"Quotes\"}");
 app.Put("house/quotes/joinery.md", "# Joinery quote\n\nDoors, fitted.\n");
 app.Put("house/empty/folder.json", "{\"Name\":\"Empty\"}");
+app.Put("house/appendix.md", $"# Appendix\n\n{filler}");
+app.Put("house/snippet.md", "# Snippet\n\nRun this:\n\n```\ndotnet build\ndotnet test\n```\n");
 app.Put("house/links.md", "# Links\n\n[the quote](quotes/joinery.md)\n");
 for (var i = 0; i < 40; i++)
     app.Put($"house/elm/{i:00}.md", $"# Elm {i:00}\n\nelm plank\n");
@@ -125,6 +128,33 @@ try
     app.ClickInList("Quotes", MouseButton.Right);
     app.Press(PhysicalKey.Escape);
     Equal("a right click selects no folder", "Empty", app.Project.SelectedNode?.Name);
+
+    // ----- A note opens at its top. -----
+    app.ClickInList("Kitchen plan");
+    app.Wait(() => app.Project.DocumentPath == "plan.md");
+    NoteScroller().Offset = new Vector(0, 600);
+    app.Pump();
+    Equal("a note can be scrolled", true, NoteScroller().Offset.Y > 0);
+    app.ClickInList("Appendix");
+    app.Wait(() => app.Project.DocumentPath == "appendix.md");
+    app.Pump();
+    Equal("the next note opens at the top", 0.0, NoteScroller().Offset.Y);
+
+    // ----- A block of code has a button that copies it. -----
+    app.ClickInList("Snippet");
+    app.Wait(() => app.Project.DocumentPath == "snippet.md");
+    app.Pump(600);
+    var codeFrame = app.All<Border>().First(x => x.IsEffectivelyVisible && x.Classes.Contains("CodeBlock"));
+    var copyCode = codeFrame.GetVisualDescendants().OfType<Button>().FirstOrDefault();
+    Equal("a block of code has a copy button", true, copyCode is not null);
+    if (copyCode is not null)
+    {
+        app.Done(app.Window.Clipboard!.ClearAsync());
+        app.Click(copyCode);
+        var pasted = app.Window.Clipboard!.TryGetTextAsync();
+        app.Done(pasted);
+        Equal("which copies the code", "dotnet build\ndotnet test", (pasted.Result ?? string.Empty).ReplaceLineEndings("\n"));
+    }
 
     // ----- Links follow a renamed folder, in the note on screen too. -----
     app.ClickInList("Links");

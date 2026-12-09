@@ -73,7 +73,7 @@ public partial class ProjectView : UserControl
         NoteViewer.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(NoteViewer.Markdown))
-                StyleTaskBoxesWhenDrawn(NoteViewer);
+                StyleTaskBoxesWhenDrawn(NoteViewer, _noteOpenedAtTop);
         };
         MediaView.ContextRequested += OnMediaContextRequested;
         SetUpNoteSelection();
@@ -269,17 +269,34 @@ public partial class ProjectView : UserControl
         }
     }
 
+    /// <summary>True from when another document is opened until its text has been drawn: it is read from the top.</summary>
+    private bool _noteOpenedAtTop;
+
+    /// <summary>A newly opened note starts at the top, whatever the one before it was scrolled to.</summary>
+    private void ShowNoteFromTop()
+    {
+        _noteOpenedAtTop = true;
+        // For a note whose text is the same as the last one's, which isn't drawn again.
+        Dispatcher.UIThread.Post(() =>
+        {
+            _noteOpenedAtTop = false;
+            NoteViewer.UpdateLayout();
+            NoteViewer.ScrollValue = default;
+        }, DispatcherPriority.Loaded);
+    }
+
     /// <summary>
     /// Styles the boxes once the new text's controls are in place. The text is shorter until then, which pulls a view
-    /// scrolled near the end back up, so where it was is put back.
+    /// scrolled near the end back up, so where it was is put back: unless it is a new note, which starts at the top.
     /// </summary>
-    private static void StyleTaskBoxesWhenDrawn(Markdown.Avalonia.MarkdownScrollViewer viewer)
+    private static void StyleTaskBoxesWhenDrawn(Markdown.Avalonia.MarkdownScrollViewer viewer, bool fromTop)
     {
-        var at = viewer.ScrollValue;
+        var at = fromTop ? default : viewer.ScrollValue;
         Dispatcher.UIThread.Post(() =>
         {
             viewer.UpdateLayout();
             StyleTaskBoxes(viewer);
+            AddCodeCopyButtons(viewer);
             viewer.UpdateLayout();
             viewer.ScrollValue = at;
         }, DispatcherPriority.Loaded);
@@ -890,6 +907,8 @@ public partial class ProjectView : UserControl
         {
             PlainText.ClearSelection();
             QueueShowWords();
+            if (_viewModel?.IsFollowingRename != true)
+                ShowNoteFromTop();
         }
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)

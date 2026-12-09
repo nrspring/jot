@@ -205,7 +205,9 @@ public partial class ProjectView
     private void OnNotePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!NoteViewer.IsVisible || !e.GetCurrentPoint(NoteViewer).Properties.IsLeftButtonPressed
-            || (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null)
+            || (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null
+            // A click on a code block's copy button isn't the start of a selection.
+            || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
 
         var blocks = TextBlocks();
