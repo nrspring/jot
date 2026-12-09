@@ -82,6 +82,9 @@ public sealed class AppDriver : IDisposable
         var watch = Stopwatch.StartNew();
         do
         {
+            // Timers only come due while there are jobs to run: something animating used to see to that by accident, and
+            // this makes it so. It matters to nothing but this headless loop; a real one is never idle.
+            Dispatcher.UIThread.Post(() => { }, DispatcherPriority.Background);
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Thread.Sleep(10);
