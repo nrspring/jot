@@ -773,3 +773,8 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.
+
+## License
+
+Jot is released under the [MIT license](LICENSE). You can use, change and share it, including commercially, as long as
+the copyright notice and license text go with every copy.
