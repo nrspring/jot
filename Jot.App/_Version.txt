@@ -8,6 +8,12 @@ Version 1.1.0 -
 - Added: Links update when files and folders are moved or renamed
 - Changed: Search results reuse an already open tab
 - Misc: Screen tests, line ending cleanup, new screenshots
+- Changed: Other tabs on a project follow files that are moved in one tab
+- Fixed: The file list opens scrolled to the left
+- Fixed: Editing a text file that is not UTF-8 no longer turns its letters into question marks
+- Fixed: Settings are written safely, so an interrupted write cannot lose them
+- Changed: Notes save in the background, so a slow synced folder does not freeze the window
+- Misc: Removed unused code from Jot.Mvvm and the Jot.Validation project
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release
