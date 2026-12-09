@@ -13,6 +13,7 @@ using Jot.App.Support.Services;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Projects.Models;
+using Jot.Services.Settings.Interfaces;
 
 namespace Jot.App.Sections.Project;
 
@@ -52,7 +53,8 @@ public partial class ProjectTabsViewModel(
     Func<ProjectInfo, bool, ProjectTab> createProjectTab,
     Func<ProjectTab> createChooserTab,
     IPluginDispatcher plugins,
-    PluginUi pluginUi) : PageViewModel(mainWindow)
+    PluginUi pluginUi,
+    ISettingsService settings) : PageViewModel(mainWindow)
 {
     public ObservableCollection<ProjectTab> Tabs { get; } = [];
 
@@ -416,8 +418,11 @@ public partial class ProjectTabsViewModel(
 
     #region Watching for changes made by other programs
 
-    private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan LookAtLeastEvery = TimeSpan.FromMinutes(1);
+    /// <summary>How long between looks: a setting, read each time so that a change to it applies without a restart.</summary>
+    private TimeSpan LookEvery => settings.OutsideChangeCheckEvery;
+
+    /// <summary>The most a slow disk can stretch the wait to: a minute, or what the setting asks for if that is longer.</summary>
+    private TimeSpan LookAtLeastEvery => LookEvery > TimeSpan.FromMinutes(1) ? LookEvery : TimeSpan.FromMinutes(1);
 
     private DispatcherTimer? _watch;
 
@@ -450,7 +455,9 @@ public partial class ProjectTabsViewModel(
         {
             // Where looking is slow, as on a very large project or a network drive, it is done less often.
             var wait = took.Elapsed * 20;
-            _watch.Interval = wait < LookEvery ? LookEvery : wait > LookAtLeastEvery ? LookAtLeastEvery : wait;
+            var every = LookEvery;
+            var most = LookAtLeastEvery;
+            _watch.Interval = wait < every ? every : wait > most ? most : wait;
             _watch.Start();
         }
     }

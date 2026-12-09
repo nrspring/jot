@@ -266,6 +266,10 @@ Application-wide settings:
 - **Settings file** and **Logs folder**: where Jot keeps its settings, and its logs. `jot.log` records what Jot does,
   and `plugins.log` what plugins say. They don't hold the text of your notes.
 - **Plugins**: every plugin Jot found, where it is, and whether it is running. See [Plugins](#plugins).
+- **Check for outside changes every (seconds)**: how many seconds apart Jot looks for notes and folders that other programs
+  have added, removed or renamed in the open projects. It is 10 unless you change it, and is kept between 2 and 600.
+  A change takes effect at the next look, with no restart. Where looking is slow, as on a very large project or a
+  network drive, Jot looks less often than this. It is saved as `OutsideChangeCheckSeconds` in the settings file.
 - **Export settings** and **Import settings**: copy your settings to a JSON file, or replace them with those in a file.
 
 ### Where Jot keeps things

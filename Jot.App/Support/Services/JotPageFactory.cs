@@ -47,7 +47,7 @@ public class JotPageFactory(
                 {
                     var chooser = new HomeViewModel(mainWindow, settingsService, projectService, projectContentService, plugins);
                     return new ProjectTab(chooser, new HomeView { DataContext = chooser });
-                }, plugins, pluginUi),
+                }, plugins, pluginUi, settingsService),
                 Control = new ProjectTabsView()
             }
         });

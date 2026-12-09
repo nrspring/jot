@@ -33,6 +33,9 @@ public partial class ProjectView : UserControl
     /// <summary>True while the editor and the view model are being brought into line, so it isn't taken as a keystroke.</summary>
     private bool _syncing;
 
+    /// <summary>True while what was typed in the editor is being handed to the view model, which has no need to hand it back.</summary>
+    private bool _typing;
+
     // The viewer redraws a note for more than a change of its text, so each piece is also styled as it appears.
     static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) =>
     {
@@ -89,8 +92,19 @@ public partial class ProjectView : UserControl
         EditorBox.TextArea.TextEntered += OnEditorTextEntered;
         EditorBox.TextChanged += (_, _) =>
         {
-            if (!_syncing && DataContext is ProjectViewModel vm)
+            if (_syncing || DataContext is not ProjectViewModel vm)
+                return;
+
+            // Reading the editor's text copies all of it, so it is read once: the view model is told, and isn't asked to tell back.
+            _typing = true;
+            try
+            {
                 vm.DocumentText = EditorBox.Text ?? string.Empty;
+            }
+            finally
+            {
+                _typing = false;
+            }
         };
     }
 
@@ -660,6 +674,10 @@ public partial class ProjectView : UserControl
     /// <summary>Brings the editor's text in line with the document. A difference means the view model changed it (another document was opened), not the user.</summary>
     private void PushDocumentText()
     {
+        // The change came from the editor itself, so there is nothing to bring in line.
+        if (_typing)
+            return;
+
         var text = _viewModel?.DocumentText ?? string.Empty;
         if (EditorBox.Text == text)
             return;

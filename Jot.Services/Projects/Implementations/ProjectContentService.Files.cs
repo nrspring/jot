@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Text;
+using System.Text.Unicode;
 using Jot.Services.Projects.Models;
 
 namespace Jot.Services.Projects.Implementations;
@@ -33,9 +35,9 @@ public partial class ProjectContentService
             if (!IsUtf8(bytes))
                 return new FileContent(LegacyEncodingFor(bytes).GetString(bytes), null, file.LastWriteTimeUtc);
 
-            using var stream = new MemoryStream(bytes);
-            using var reader = new StreamReader(stream);   // honours a byte-order mark, otherwise UTF-8
-            return new FileContent(reader.ReadToEnd(), null, file.LastWriteTimeUtc);
+            // Valid UTF-8, so decoded once, without the byte-order mark if it has one.
+            var skip = HasUtf8Bom(bytes) ? 3 : 0;
+            return new FileContent(Encoding.UTF8.GetString(bytes, skip, bytes.Length - skip), null, file.LastWriteTimeUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -43,21 +45,32 @@ public partial class ProjectContentService
         }
     }
 
-    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
     /// <summary>True when every byte of the file is valid UTF-8 (plain ASCII included).</summary>
-    private static bool IsUtf8(byte[] bytes)
+    private static bool IsUtf8(byte[] bytes) => Utf8.IsValid(bytes);
+
+    private static bool HasUtf8Bom(byte[] bytes) => bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+
+    /// <summary>How a file is written: what a save has to keep the same. Worked out from the file's bytes.</summary>
+    /// <param name="Ticks">The file's last-write time when it had these bytes, with <paramref name="Length"/>: it is only this file while both are as they were.</param>
+    /// <param name="Legacy">The encoding of a file that isn't UTF-8, or null for UTF-8.</param>
+    private sealed record FileStyle(long Ticks, long Length, bool HasBom, string Newline, Encoding? Legacy)
     {
-        try
+        public static FileStyle Of(byte[] bytes, long ticks)
         {
-            StrictUtf8.GetCharCount(bytes);
-            return true;
-        }
-        catch (DecoderFallbackException)
-        {
-            return false;
+            // The line endings it uses (a file with none takes the system's), and whether it starts with a byte-order mark.
+            var head = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 65536));
+            var newline = head.Contains("\r\n") ? "\r\n" : head.Contains('\n') ? "\n" : Environment.NewLine;
+            return new FileStyle(ticks, bytes.Length, HasUtf8Bom(bytes), newline, IsUtf8(bytes) ? null : LegacyEncodingFor(bytes));
         }
     }
+
+    /// <summary>
+    /// The style of files Jot has written, by path, so that saving again, as autosave does every time typing pauses, doesn't
+    /// read the file back to find out what it already knows. Used only while the file is as Jot left it.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, FileStyle> _written = new(StringComparer.OrdinalIgnoreCase);
+
+    private const int MaxWrittenStyles = 256;
 
     /// <summary>
     /// How to read and write a file that isn't UTF-8: Windows-1252, which most such text files are, or failing that
@@ -142,20 +155,22 @@ public partial class ProjectContentService
             if (expectedLastWriteUtc is { } expected && file.LastWriteTimeUtc != expected)
                 return new FileSaveResult(false, "This file was changed outside Jot after you opened it.", Conflict: true);
 
-            // Keep the file the way it was: its line endings (a new file takes the system's) and whether it has a BOM.
-            var existing = File.ReadAllBytes(path);
-            var hasBom = existing.Length >= 3 && existing[0] == 0xEF && existing[1] == 0xBB && existing[2] == 0xBF;
-            var head = Encoding.UTF8.GetString(existing, 0, Math.Min(existing.Length, 65536));
-            var newline = head.Contains("\r\n") ? "\r\n" : head.Contains('\n') ? "\n" : Environment.NewLine;
+            // Keep the file the way it was: its line endings (a new file takes the system's), whether it has a BOM, and its
+            // encoding. A file Jot wrote and nothing has touched since is known already, and isn't read again.
+            if (!_written.TryGetValue(path, out var style) || style.Ticks != file.LastWriteTimeUtc.Ticks || style.Length != file.Length)
+                style = FileStyle.Of(File.ReadAllBytes(path), file.LastWriteTimeUtc.Ticks);
 
             var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
-            if (newline != "\n")
-                normalized = normalized.Replace("\n", newline);
+            if (style.Newline != "\n")
+                normalized = normalized.Replace("\n", style.Newline);
 
             byte[] bytes;
-            if (IsUtf8(existing))
+            if (style.Legacy is null)
             {
-                bytes = new UTF8Encoding(hasBom).GetPreamble().Concat(Encoding.UTF8.GetBytes(normalized)).ToArray();
+                var preamble = style.HasBom ? Encoding.UTF8.Preamble : default;
+                bytes = new byte[preamble.Length + Encoding.UTF8.GetByteCount(normalized)];
+                preamble.CopyTo(bytes);
+                Encoding.UTF8.GetBytes(normalized, bytes.AsSpan(preamble.Length));
             }
             else
             {
@@ -163,7 +178,7 @@ public partial class ProjectContentService
                 // refused rather than changed.
                 try
                 {
-                    bytes = LegacyEncodingFor(existing).GetBytes(normalized);
+                    bytes = style.Legacy.GetBytes(normalized);
                 }
                 catch (EncoderFallbackException)
                 {
@@ -176,7 +191,14 @@ public partial class ProjectContentService
 
             File.WriteAllBytes(temp, bytes);
             Replace(temp, path);
-            return new FileSaveResult(true, null, false, new FileInfo(path).LastWriteTimeUtc);
+
+            // What was written is what the next save will find, as a file's style is worked out from its bytes.
+            var saved = new FileInfo(path);
+            if (_written.Count >= MaxWrittenStyles)
+                _written.Clear();
+
+            _written[path] = FileStyle.Of(bytes, saved.LastWriteTimeUtc.Ticks);
+            return new FileSaveResult(true, null, false, saved.LastWriteTimeUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

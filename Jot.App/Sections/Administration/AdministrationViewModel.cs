@@ -266,6 +266,53 @@ public partial class AdministrationViewModel(
 
     #endregion
 
+    #region Outside changes
+
+    /// <summary>The fewest seconds the box allows.</summary>
+    public decimal MinOutsideChangeCheckSeconds => (decimal)ISettingsService.MinOutsideChangeCheck.TotalSeconds;
+
+    /// <summary>The most seconds the box allows.</summary>
+    public decimal MaxOutsideChangeCheckSeconds => (decimal)ISettingsService.MaxOutsideChangeCheck.TotalSeconds;
+
+    /// <summary>
+    /// Seconds between looks for changes other programs have made to open projects. Null while the box is empty or
+    /// being typed into, which is ignored; the last good value stays.
+    /// </summary>
+    public decimal? OutsideChangeCheckSeconds
+    {
+        get => settingsService.OutsideChangeCheckSeconds;
+        set
+        {
+            if (value is not { } seconds)
+                return;
+
+            var wanted = (int)Math.Clamp(Math.Round(seconds), MinOutsideChangeCheckSeconds, MaxOutsideChangeCheckSeconds);
+            if (wanted == settingsService.OutsideChangeCheckSeconds)
+            {
+                // A value out of range was brought back, so the box needs telling what it now holds.
+                if (wanted != seconds)
+                    OnPropertyChanged();
+                return;
+            }
+
+            var result = settingsService.SetOutsideChangeCheckSeconds(wanted);
+            if (result.Succeeded)
+            {
+                log.Info($"Looking for changes made by other programs every {wanted} seconds.");
+                Report(true, $"Jot will look for changes made by other programs every {wanted} seconds.");
+            }
+            else
+            {
+                log.Warning($"Couldn't save the outside change check time: {result.Reason}");
+                Report(false, result.Reason);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    #endregion
+
     #region Export and import
 
     [RelayCommand]
@@ -302,6 +349,7 @@ public partial class AdministrationViewModel(
 
         await MainWindow.SendMessage(this, AppMessageConstants.SETTINGS_CHANGED);
         NotesFolderChanged();
+        OnPropertyChanged(nameof(OutsideChangeCheckSeconds));
         Report(true, string.IsNullOrEmpty(result.Reason)
             ? $"Settings imported from {path}"
             : $"Settings imported from {path}. {result.Reason}");

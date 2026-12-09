@@ -101,6 +101,26 @@
 				</Border>
 			</StackPanel>
 
+			<!-- How Jot notices changes made to its notes by other programs. -->
+			<StackPanel Spacing="12">
+				<TextBlock Classes="Eyebrow" Text="OPEN PROJECTS" />
+				<Border Classes="Card" Padding="0">
+					<Grid Classes="SettingRow" ColumnDefinitions="Auto,*,Auto">
+						<Border Classes="IconBadge"><PathIcon Data="{x:Static styles:JotIcons.Refresh}" /></Border>
+						<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+							<TextBlock Classes="CardTitle" Text="Check for outside changes every (seconds)" />
+							<TextBlock Classes="Caption" TextWrapping="Wrap"
+									   Text="How often Jot looks for notes that another program changed, added or removed while a project is open. Shorter notices sooner but reads the disk more often. Between 2 seconds and 10 minutes." />
+						</StackPanel>
+						<NumericUpDown x:Name="OutsideChangeCheckBox" Grid.Column="2" VerticalAlignment="Center" Width="140"
+									   Minimum="{Binding MinOutsideChangeCheckSeconds}"
+									   Maximum="{Binding MaxOutsideChangeCheckSeconds}"
+									   Increment="1" FormatString="0" ParsingNumberStyle="Integer"
+									   Value="{Binding OutsideChangeCheckSeconds}" />
+					</Grid>
+				</Border>
+			</StackPanel>
+
 			<!-- Plugins found when Jot started. Read-only: to switch one off, remove its folder and restart. -->
 			<StackPanel Spacing="12">
 				<TextBlock Classes="Eyebrow" Text="PLUGINS" />

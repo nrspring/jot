@@ -14,6 +14,25 @@ public class SettingsService(IAppConfig appConfig) : ISettingsService
 
     public string? NotesRoot => _settings.NotesRoot;
 
+    public int OutsideChangeCheckSeconds => ClampSeconds(_settings.OutsideChangeCheckSeconds);
+
+    public TimeSpan OutsideChangeCheckEvery => TimeSpan.FromSeconds(OutsideChangeCheckSeconds);
+
+    private static int ClampSeconds(int seconds) => (int)Math.Clamp(
+        seconds,
+        ISettingsService.MinOutsideChangeCheck.TotalSeconds,
+        ISettingsService.MaxOutsideChangeCheck.TotalSeconds);
+
+    public OperationResult SetOutsideChangeCheckSeconds(int seconds)
+    {
+        var previous = _settings.OutsideChangeCheckSeconds;
+        _settings.OutsideChangeCheckSeconds = ClampSeconds(seconds);
+        var saved = Save();
+        if (!saved.Succeeded)
+            _settings.OutsideChangeCheckSeconds = previous;
+        return saved;
+    }
+
     public bool HasUsableNotesRoot =>
         !string.IsNullOrWhiteSpace(_settings.NotesRoot) && Directory.Exists(_settings.NotesRoot);
 

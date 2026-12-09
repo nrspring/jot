@@ -1047,6 +1047,31 @@ try
     File.WriteAllText(Path.Combine(encoded, "new.md"), "café\n", new UTF8Encoding(false));
     content.WriteFile(encoded, "new.md", "café \U0001F600\n", null);
     Equal("a UTF-8 file still takes any letter", "café \U0001F600\n", File.ReadAllText(Path.Combine(encoded, "new.md")));
+
+    // Saving again keeps the file's line endings and byte-order mark without reading it back, and a change made by
+    // another program in between is noticed.
+    var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+    var crlf = Path.Combine(encoded, "crlf.md");
+    File.WriteAllBytes(crlf, [.. bom, .. Encoding.UTF8.GetBytes("# One\r\nline\r\n")]);
+    Equal("a byte-order mark isn't part of the text", "# One\r\nline\r\n", content.ReadFile(encoded, "crlf.md").Text);
+
+    var firstSave = content.WriteFile(encoded, "crlf.md", "# One\nline\nmore\n", null);
+    Equal("the first save keeps both", true, File.ReadAllBytes(crlf).SequenceEqual([.. bom, .. Encoding.UTF8.GetBytes("# One\r\nline\r\nmore\r\n")]));
+    var secondSave = content.WriteFile(encoded, "crlf.md", "# One\nline\nmore\nand more\né\n", firstSave.LastWriteUtc);
+    Equal("so does the next", true, secondSave.Succeeded && File.ReadAllBytes(crlf).SequenceEqual([.. bom, .. Encoding.UTF8.GetBytes("# One\r\nline\r\nmore\r\nand more\r\né\r\n")]));
+    Equal("and the time it gives is the file's", File.GetLastWriteTimeUtc(crlf), secondSave.LastWriteUtc);
+
+    File.WriteAllBytes(crlf, Encoding.UTF8.GetBytes("x\ny\n"));
+    File.SetLastWriteTimeUtc(crlf, secondSave.LastWriteUtc.AddHours(1));
+    content.WriteFile(encoded, "crlf.md", "a\nb\nc\n", null);
+    Equal("a file another program rewrote is looked at again", "a\nb\nc\n", File.ReadAllText(crlf));
+    Equal("without a mark it didn't have", false, File.ReadAllBytes(crlf).Take(3).SequenceEqual(bom));
+
+    // A file that is no longer UTF-8 once saved is treated as it is now: a letter typed in it is saved as UTF-8.
+    File.WriteAllBytes(Path.Combine(encoded, "ascii.txt"), windows1252.GetBytes("café"));
+    content.WriteFile(encoded, "ascii.txt", "cafe", null);
+    content.WriteFile(encoded, "ascii.txt", "café", null);
+    Equal("as before, ASCII-only text is UTF-8 again", true, File.ReadAllBytes(Path.Combine(encoded, "ascii.txt")).SequenceEqual(Encoding.UTF8.GetBytes("café")));
 }
 finally
 {
@@ -1077,6 +1102,37 @@ try
 
     Equal("a second change is saved too", true, settings.SetNotesRoot(secondNotes).Succeeded);
     Equal("replacing the first", secondNotes, ReadBack().NotesRoot);
+
+    // How often to look for changes made by other programs.
+    double Seconds() => ReadBack().OutsideChangeCheckEvery.TotalSeconds;
+    Equal("looks every 10 seconds unless told otherwise", 10.0, Seconds());
+    File.WriteAllText(config.SettingsFilePath, "{ \"OutsideChangeCheckSeconds\": 30 }");
+    Equal("a setting is taken", 30.0, Seconds());
+    File.WriteAllText(config.SettingsFilePath, "{ \"OutsideChangeCheckSeconds\": 0 }");
+    Equal("never so often that the disk is read all the time", 2.0, Seconds());
+    File.WriteAllText(config.SettingsFilePath, "{ \"OutsideChangeCheckSeconds\": 999999 }");
+    Equal("or so seldom that changes are never seen", 600.0, Seconds());
+    File.WriteAllText(config.SettingsFilePath, "{ \"NotesRoot\": null }");
+    Equal("a settings file from before has the usual 10", 10.0, Seconds());
+
+    File.WriteAllText(config.SettingsFilePath, "{ \"OutsideChangeCheckSeconds\": 45 }");
+    var exported = Path.Combine(settingsFolder, "exported.json");
+    ReadBack().Export(exported);
+    Equal("it is exported with the rest", true, File.ReadAllText(exported).Contains("\"OutsideChangeCheckSeconds\": 45"));
+    var importing = ReadBack();
+    File.WriteAllText(exported, "{ \"OutsideChangeCheckSeconds\": 20 }");
+    importing.Import(exported);
+    Equal("and imported, and kept", "20|20", $"{importing.OutsideChangeCheckEvery.TotalSeconds}|{Seconds()}");
+
+    // Set from the Administration page.
+    var setting = ReadBack();
+    Equal("it can be set", true, setting.SetOutsideChangeCheckSeconds(25).Succeeded);
+    Equal("and is kept for the next start", "25|25", $"{setting.OutsideChangeCheckSeconds}|{Seconds()}");
+    setting.SetOutsideChangeCheckSeconds(1);
+    Equal("too short is brought up to the least", 2, setting.OutsideChangeCheckSeconds);
+    setting.SetOutsideChangeCheckSeconds(100000);
+    Equal("too long is brought down to the most", 600, setting.OutsideChangeCheckSeconds);
+    Equal("and the file holds the brought-in value", 600.0, Seconds());
 }
 finally
 {
