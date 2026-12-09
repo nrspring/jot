@@ -13,14 +13,8 @@
 		</Style>
 	</UserControl.Styles>
 
-	<Border Background="#D90E0F11">
-		<Border Classes="Card"
-				Width="460"
-				Padding="18,14"
-				CornerRadius="14"
-				BoxShadow="0 24 64 0 #A6000000"
-				HorizontalAlignment="Center"
-				VerticalAlignment="Center">
+	<Border Classes="Scrim">
+		<Border Classes="Card Dialog compact">
 			<StackPanel Spacing="10">
 				<TextBlock Classes="PageTitle" FontSize="18" Text="Insert a link" />
 

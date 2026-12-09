@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Jot.Mvvm.Interfaces;
 using Jot.Mvvm.ViewModels;
 using Jot.App.Support.Constants;
+using Jot.App.Support.Services;
 using Jot.Plugins;
 using Jot.Services.Plugins.Interfaces;
 using Jot.Services.Support;
@@ -19,7 +20,8 @@ public partial class HomeViewModel(
     ISettingsService settingsService,
     IProjectService projectService,
     IProjectContentService content,
-    IPluginDispatcher plugins) : PageViewModel(mainWindow)
+    IPluginDispatcher plugins,
+    IRecentNotes recentNotes) : PageViewModel(mainWindow)
 {
     /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>
     private readonly Queue<ProjectInfo> _reviewQueue = new();
@@ -41,6 +43,7 @@ public partial class HomeViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProjectCountText))]
     [NotifyPropertyChangedFor(nameof(ShowsCards))]
+    [NotifyPropertyChangedFor(nameof(ShowsRecent))]
     private bool hasNoProjects = true;
 
     /// <summary>"1 project", "4 projects".</summary>
@@ -119,7 +122,42 @@ public partial class HomeViewModel(
         Projects = new ObservableCollection<ProjectInfo>(found);
         HasNoProjects = Projects.Count == 0;
         OnPropertyChanged(nameof(ProjectCountText));
+        ShowRecent();
     }
+
+    private const int RecentShown = 6;
+
+    /// <summary>The files opened most recently, newest first, to go straight back to. Only those of projects listed here.</summary>
+    public ObservableCollection<RecentRow> Recent { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsRecent))]
+    private bool hasRecent;
+
+    /// <summary>True when there are recent files to offer, and the cards (not search results) are showing.</summary>
+    public bool ShowsRecent => HasRecent && ShowsCards;
+
+    private void ShowRecent()
+    {
+        Recent.Clear();
+        foreach (var note in recentNotes.Latest(30))
+        {
+            // Opened in a project that has since been renamed, moved out of the notes folder or removed: not offered.
+            if (Projects.FirstOrDefault(x => x.Path.Equals(note.ProjectPath, StringComparison.OrdinalIgnoreCase)) is not { } project)
+                continue;
+
+            Recent.Add(new RecentRow(project, note.RelativePath, note.Title, note.OpenedAt));
+            if (Recent.Count == RecentShown)
+                break;
+        }
+
+        HasRecent = Recent.Count > 0;
+    }
+
+    /// <summary>Opens a recent file in a tab of its own, next to this list, which stays as it is.</summary>
+    [RelayCommand]
+    public Task OpenRecent(RecentRow row) =>
+        MainWindow.SendMessage(this, AppMessageConstants.OPEN_SEARCH_RESULT, new SearchOpenRequest(row.Project, row.RelativePath, []));
 
     #region New project
 

@@ -213,7 +213,7 @@ public partial class ProjectTabsViewModel(
         if (open is not null)
         {
             Select(open);
-            if (relativePath is not null)
+            if (relativePath is not null && words.Count > 0)
                 open.Project!.ShowWords(relativePath, words);
 
             return;
@@ -228,7 +228,8 @@ public partial class ProjectTabsViewModel(
         if (relativePath is not null)
         {
             tab.Project!.OpenFoundFile(relativePath);
-            tab.Project!.ShowWords(relativePath, words);
+            if (words.Count > 0)
+                tab.Project!.ShowWords(relativePath, words);
         }
         else
             tab.Project!.OpenFirstFile();

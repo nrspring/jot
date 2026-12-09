@@ -26,7 +26,8 @@ public class JotPageFactory(
     IAppLog log,
     IAppConfig appConfig,
     IPluginRemovals pluginRemovals,
-    IAppRestarter appRestarter) : PageFactory
+    IAppRestarter appRestarter,
+    IRecentNotes recentNotes) : PageFactory
 {
     public override Task PopulatePageViewModelFactories(ISendMessage mainWindow)
     {
@@ -41,11 +42,11 @@ public class JotPageFactory(
                 Name = SectionConstants.PROJECT,
                 PageViewModel = new ProjectTabsViewModel(mainWindow, (project, lookForNewFolders) =>
                 {
-                    var page = new ProjectViewModel(mainWindow, project, projectContentService, projectService, plugins, pluginCatalog) { LooksForNewFolders = lookForNewFolders };
+                    var page = new ProjectViewModel(mainWindow, project, projectContentService, projectService, plugins, pluginCatalog, recentNotes) { LooksForNewFolders = lookForNewFolders };
                     return new ProjectTab(page, new ProjectView { DataContext = page });
                 }, () =>
                 {
-                    var chooser = new HomeViewModel(mainWindow, settingsService, projectService, projectContentService, plugins);
+                    var chooser = new HomeViewModel(mainWindow, settingsService, projectService, projectContentService, plugins, recentNotes);
                     return new ProjectTab(chooser, new HomeView { DataContext = chooser });
                 }, plugins, pluginUi, settingsService),
                 Control = new ProjectTabsView()

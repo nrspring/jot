@@ -99,7 +99,7 @@ public partial class HomeView : UserControl
             return;
 
         if (vm.IsReviewVisible)
-            FocusAndSelect(ReviewBox);
+            FocusAndSelect(ReviewDialog.NameBox);
         else if (vm.IsNewProjectVisible)
             FocusAndSelect(NewProjectBox);
         else

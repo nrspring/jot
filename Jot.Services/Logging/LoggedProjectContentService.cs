@@ -96,6 +96,9 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         Operation(projectPath, $"{(starred ? "star" : "unstar")} {relativePath}",
             $"{(starred ? "Starred" : "Unstarred")} {relativePath}", () => inner.SetStarred(projectPath, relativePath, starred));
 
+    // Asked whenever a project's empty page is shown, and a miss isn't an error, so nothing is logged.
+    public IReadOnlyList<ProjectEntry> StarredFiles(string projectPath) => inner.StarredFiles(projectPath);
+
     public OperationResult RenameFolder(string projectPath, string relativePath, string newName) =>
         Operation(projectPath, $"rename folder {relativePath} to \"{newName}\"",
             $"Renamed folder {relativePath} to \"{newName}\"", () => inner.RenameFolder(projectPath, relativePath, newName));

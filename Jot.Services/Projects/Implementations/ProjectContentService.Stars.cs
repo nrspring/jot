@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jot.Services.Projects.Models;
 using Jot.Services.Support;
 
 namespace Jot.Services.Projects.Implementations;
@@ -97,6 +98,32 @@ public partial class ProjectContentService
 
         var key = StarKey(Path.GetRelativePath(root, item));
         return ChangeStarred(root, set => starred ? set.Add(key) : set.Remove(key));
+    }
+
+    public IReadOnlyList<ProjectEntry> StarredFiles(string projectPath)
+    {
+        if (!TryResolve(projectPath, string.Empty, out var root, out _))
+            return [];
+
+        var starred = ReadStarred(root);
+        var files = new List<ProjectEntry>();
+        foreach (var key in starred.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                // A star on something that has gone, or on a folder, isn't a file to go back to.
+                if (!TryResolve(projectPath, key, out _, out var path) || new FileInfo(path) is not { Exists: true } file || IsHidden(file))
+                    continue;
+
+                files.Add(EntryOf(file, root, starred));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // Listing what is starred is a convenience: what can't be read is left out.
+            }
+        }
+
+        return files;
     }
 
     /// <summary>Drops the stars of what has been deleted: its own, and for a folder those of what was in it.</summary>

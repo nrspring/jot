@@ -14,6 +14,7 @@ public static class RegistrationExtensions
         services.AddSingleton<IPageFactory, JotPageFactory>();
         services.AddSingleton<IAppConfig, AppConfig>();
         services.AddSingleton<ISessionStore, SessionStore>();
+        services.AddSingleton<IRecentNotes, RecentNotes>();
         services.AddSingleton<PictureCleanupSchedule>();
         services.AddSingleton<PluginStatusViewModel>();
         services.AddSingleton<IFolderPickerService, FolderPickerService>();

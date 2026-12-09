@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Jot.App.Sections.Home;
 using Jot.App.Sections.Project;
 using Jot.UiTests;
 
@@ -35,6 +37,8 @@ for (var i = 0; i < 40; i++)
     app.Put($"house/elm/{i:00}.md", $"# Elm {i:00}\n\nelm plank\n");
 app.Put("garden/project.json", "{\"Name\":\"Garden\"}");
 app.Put("garden/beds.md", "# Raised beds\n\nSleepers, treated.\n");
+app.Put("garden/seedlings.md", "# Seedlings\n\nLeaves and peelings.\n");
+app.Put("garden/watering.md", "# Watering can\n\nSpade, fork, rake.\n");
 
 app.Start();
 
@@ -197,6 +201,108 @@ try
     status.PointerLeft();
     app.Wait(() => !status.IsListOpen);
     Equal("and moving away closes the list", false, status.IsListOpen);
+
+    // ----- Keyboard shortcuts. -----
+    var main = (Jot.App.MainWindow.MainWindowViewModel)app.Window.DataContext!;
+    void FocusTree() => app.All<TreeViewItem>().First(x => x.IsEffectivelyVisible).Focus();
+    var tabCount = app.Tabs.Tabs.Count;
+    FocusTree();
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+    Equal("Ctrl+E leaves editing", false, app.Project.IsEditing);
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+    Equal("and goes back to it", true, app.Project.IsEditing);
+
+    app.Press(PhysicalKey.T, RawInputModifiers.Control);
+    Equal("Ctrl+T opens a new tab", tabCount + 1, app.Tabs.Tabs.Count);
+    Equal("and shows it", "New tab", app.Tabs.Selected!.Title);
+    app.Press(PhysicalKey.W, RawInputModifiers.Control);
+    Equal("Ctrl+W closes the tab showing", tabCount, app.Tabs.Tabs.Count);
+
+    var shown = app.Tabs.Selected;
+    app.Press(PhysicalKey.Tab, RawInputModifiers.Control);
+    Equal("Ctrl+Tab shows the next tab", true, app.Tabs.Selected != shown);
+    app.Press(PhysicalKey.Tab, RawInputModifiers.Control | RawInputModifiers.Shift);
+    Equal("and Ctrl+Shift+Tab the one before", shown, app.Tabs.Selected);
+
+    app.Press(PhysicalKey.F1);
+    Equal("F1 lists the shortcuts", true, main.IsShortcutsOpen);
+
+    app.Press(PhysicalKey.Escape);
+    Equal("and Esc closes the list", false, main.IsShortcutsOpen);
+
+    app.Tabs.Select(app.Tabs.Tabs.First(x => x.Project?.Name == "House"));
+    app.Pump();
+    FocusTree();
+    app.Press(PhysicalKey.P, RawInputModifiers.Control);
+    Equal("Ctrl+P asks which file to go to", true, app.All<QuickOpenView>().Any(x => x.IsEffectivelyVisible));
+    app.Type("joinery");
+    app.Press(PhysicalKey.Enter);
+    Equal("and Enter goes to it", "joinery.md", Path.GetFileName(app.Project.DocumentPath));
+    Equal("with the question closed", false, app.All<QuickOpenView>().Any(x => x.IsEffectivelyVisible));
+
+    FocusTree();
+    app.Press(PhysicalKey.F2);
+    Equal("F2 renames the open note", true, app.Project.IsRenamingNote);
+    app.Press(PhysicalKey.Escape);
+    Equal("and Esc leaves it as it was", false, app.Project.IsRenamingNote);
+
+    FocusTree();
+    app.Press(PhysicalKey.Delete);
+    Equal("Delete in the list asks about deleting what is selected", true, app.Project.IsDeleteVisible);
+    app.Press(PhysicalKey.Escape);
+    Equal("and Esc leaves it", false, app.Project.IsDeleteVisible);
+
+    // ----- With no file open, a project's page offers the starred and the recently opened. -----
+    app.Tabs.Select(app.Tabs.Tabs.First(x => x.Project?.Name == "Garden"));
+    app.Pump();
+    var gardenPage = app.Project;
+    foreach (var file in new[] { "watering.md", "seedlings.md", "beds.md" })
+    {
+        gardenPage.OpenFoundFile(file);
+        app.Pump(100);
+    }
+
+    gardenPage.ToggleDocumentStarCommand.Execute(null);
+    gardenPage.OpenFoundFile("seedlings.md");
+    app.Pump(100);
+    File.Delete(Path.Combine(app.Notes, "garden", "seedlings.md"));
+    gardenPage.RefreshAfterOutsideChange();
+    app.Pump();
+    Equal("a file that has gone leaves the empty page", true, gardenPage.IsDocumentEmpty);
+    Equal("it lists what is starred", "Raised beds", string.Join('|', gardenPage.StarredStart.Select(x => x.Title)));
+    Equal("and what was opened, but is not starred or gone", "Watering can", string.Join('|', gardenPage.RecentStart.Select(x => x.Title)));
+    Equal("shown on the page", true, app.All<TextBlock>().Any(x => x.Text == "STARRED" && x.IsEffectivelyVisible));
+
+    app.Click(app.All<Button>().First(x => x.IsEffectivelyVisible && x.DataContext is StartItem { Title: "Raised beds" }));
+    Equal("a click goes to the file", "beds.md", gardenPage.DocumentPath);
+
+    // ----- The list of projects offers what was opened lately. -----
+    app.Tabs.Select(app.Tabs.Tabs[0]);
+    app.Pump();
+    app.Home.ClearSearchCommand.Execute(null);
+    app.Home.Reload();
+    app.Pump();
+    Equal("the newest first", "Raised beds", app.Home.Recent.FirstOrDefault()?.Title);
+    Equal("with when it was opened, which drawing it leaves alone", true, app.Home.Recent.All(x => x.OpenedAt.Date == DateTime.Today));
+    Equal("shown as a day", true, app.All<TextBlock>().Any(x => x.IsEffectivelyVisible && x.Inlines?.Any(i => i is Avalonia.Controls.Documents.Run { Text: "today" }) == true));
+    Equal("without what has gone", false, app.Home.Recent.Any(x => x.Title == "Seedlings"));
+    Equal("shown above the projects", true, app.Home.ShowsRecent && app.All<TextBlock>().Any(x => x.Text == "RECENTLY OPENED" && x.IsEffectivelyVisible));
+
+    var tabsBeforeRecent = app.Tabs.Tabs.Count;
+    app.Click(app.All<Button>().First(x => x.IsEffectivelyVisible && x.DataContext is RecentRow { Title: "Watering can" }));
+    app.Wait(() => app.Tabs.Selected!.Project?.DocumentPath == "watering.md");
+    Equal("a click opens it in a tab beside the list", tabsBeforeRecent + 1, app.Tabs.Tabs.Count);
+
+    // ----- Dialogs share one look. -----
+    app.Tabs.Select(app.Tabs.Tabs[0]);
+    app.Pump();
+    app.Home.ShowNewProjectCommand.Execute(null);
+    app.Pump();
+    var dialog = app.All<Border>().First(x => x.Classes.Contains("Dialog") && x.IsEffectivelyVisible);
+    Equal("a dialog is the usual width", 480.0, dialog.Bounds.Width);
+
+    Equal("and sits in the middle", true, Math.Abs(dialog.TranslatePoint(new Avalonia.Point(dialog.Bounds.Width / 2, 0), app.Window)!.Value.X - app.Window.Bounds.Width / 2) < 2);
+    app.Home.CancelNewProjectCommand.Execute(null);
 }
 catch (Exception ex)
 {

@@ -30,6 +30,12 @@ public sealed class SearchRow(SearchHit hit)
     public bool HasSnippet => hit.Snippet.Count > 0;
 }
 
+/// <summary>A file opened lately, offered on the list of projects.</summary>
+public sealed record RecentRow(ProjectInfo Project, string RelativePath, string Title, DateTime OpenedAt)
+{
+    public string ProjectName => Project.Name;
+}
+
 /// <summary>A result the user chose to open.</summary>
 /// <param name="Words">What was searched for, to be shown where it is in the file.</param>
 public sealed record SearchOpenRequest(ProjectInfo Project, string? RelativePath, IReadOnlyList<string> Words);
@@ -50,6 +56,7 @@ public partial class HomeViewModel
     /// <summary>True while there is something to search for, when the results take the cards' place.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsCards))]
+    [NotifyPropertyChangedFor(nameof(ShowsRecent))]
     private bool isSearching;
 
     public bool ShowsCards => !IsSearching && !HasNoProjects;

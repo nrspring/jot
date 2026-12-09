@@ -76,6 +76,7 @@ public partial class ProjectViewModel
             PageError = null;
             OpenDocument(file!.Value.Path, file.Value.Name);
             AnnounceNoteOpened(file.Value.Path);
+            recentNotes.Opened(Project.Path, file.Value.Path, file.Value.Name);
         }
     }
 
@@ -134,6 +135,7 @@ public partial class ProjectViewModel
         SelectedNode = null;
         CurrentPath = string.Empty;
         _selecting = false;
+        RefreshStart();
     }
 
     /// <summary>What to call a file that isn't in the loaded part of the tree: its file name, without the ".md" for a note.</summary>

@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:styles="using:Jot.App.Support.Styles"
              xmlns:project="using:Jot.App.Sections.Project"
+             xmlns:controls="using:Jot.App.Support.Controls"
              xmlns:ae="using:AvaloniaEdit"
              xmlns:web="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.WebView"
              xmlns:md="clr-namespace:Markdown.Avalonia;assembly=Markdown.Avalonia"
@@ -15,6 +16,32 @@
 	<UserControl.KeyBindings>
 		<KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
 	</UserControl.KeyBindings>
+
+	<UserControl.Resources>
+		<!-- A file on the page shown while none is open: a row that opens it. -->
+		<DataTemplate x:Key="StartItemTemplate">
+			<Button Classes="cardlink" Margin="0,0,0,4" HorizontalAlignment="Stretch"
+					Command="{Binding $parent[UserControl].DataContext.OpenStartItemCommand}"
+					CommandParameter="{Binding}">
+				<Border Classes="Card interactive" Padding="10,7" ToolTip.Tip="{Binding RelativePath}">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+						<Panel Width="14" Height="14" VerticalAlignment="Center">
+							<PathIcon Width="12" Height="12" IsVisible="{Binding IsStarred}"
+									  Data="{x:Static styles:JotIcons.Star}"
+									  Foreground="{StaticResource AccentBrush}" />
+							<PathIcon Width="13" Height="13" IsVisible="{Binding !IsStarred}"
+									  Data="{x:Static styles:JotIcons.File}"
+									  Foreground="{StaticResource FaintTextBrush}" />
+						</Panel>
+						<StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+							<TextBlock Classes="CardTitle" FontSize="13" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+							<TextBlock Classes="Caption" FontSize="11" Text="{Binding Where}" IsVisible="{Binding HasWhere}" TextTrimming="CharacterEllipsis" />
+						</StackPanel>
+					</Grid>
+				</Border>
+			</Button>
+		</DataTemplate>
+	</UserControl.Resources>
 
 	<UserControl.Styles>
 		<!-- Tree rows follow the app's colours: a soft amber tint for the selection, a faint one for hover. -->
@@ -29,7 +56,7 @@
 			<Setter Property="Margin" Value="0" />
 		</Style>
 		<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
-			<Setter Property="Background" Value="#12FFFFFF" />
+			<Setter Property="Background" Value="{StaticResource HoverBrush}" />
 		</Style>
 		<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
 			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
@@ -391,28 +418,33 @@
 						</Grid>
 					</Grid>
 
-					<!-- Nothing open yet. -->
-					<StackPanel IsVisible="{Binding IsDocumentEmpty}" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-						<Border Classes="IconBadge large" HorizontalAlignment="Center">
-							<PathIcon Data="{x:Static styles:JotIcons.File}" />
-						</Border>
-						<TextBlock Classes="CardTitle" Text="Choose a document" HorizontalAlignment="Center" />
-						<TextBlock Classes="Body" Text="Pick a note or file from the list on the left." HorizontalAlignment="Center" />
-					</StackPanel>
+					<!-- Nothing open yet: what to pick up again, then the way to choose something else. -->
+					<ScrollViewer IsVisible="{Binding IsDocumentEmpty}" HorizontalScrollBarVisibility="Disabled">
+						<StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
+							<Border Classes="IconBadge large" HorizontalAlignment="Center">
+								<PathIcon Data="{x:Static styles:JotIcons.File}" />
+							</Border>
+							<TextBlock Classes="CardTitle" Text="Choose a document" HorizontalAlignment="Center" />
+							<TextBlock Classes="Body" Text="Pick a note or file from the list on the left." HorizontalAlignment="Center" />
+
+							<StackPanel Spacing="4" Margin="0,10,0,0" IsVisible="{Binding HasStarredStart}">
+								<TextBlock Classes="Eyebrow" Text="STARRED" />
+								<ItemsControl ItemsSource="{Binding StarredStart}" ItemTemplate="{StaticResource StartItemTemplate}" />
+							</StackPanel>
+							<StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasRecentStart}">
+								<TextBlock Classes="Eyebrow" Text="RECENTLY OPENED" />
+								<ItemsControl ItemsSource="{Binding RecentStart}" ItemTemplate="{StaticResource StartItemTemplate}" />
+							</StackPanel>
+						</StackPanel>
+					</ScrollViewer>
 				</Grid>
 			</Border>
 		</Grid>
 	</Grid>
 
 	<!-- New folder. -->
-	<Border IsVisible="{Binding IsNewItemVisible}" ZIndex="5" Background="#D90E0F11">
-		<Border Classes="Card"
-				Width="480"
-				Padding="22,18"
-				CornerRadius="18"
-				BoxShadow="0 24 64 0 #A6000000"
-				HorizontalAlignment="Center"
-				VerticalAlignment="Center">
+	<Border Classes="Scrim" IsVisible="{Binding IsNewItemVisible}" ZIndex="5">
+		<Border Classes="Card Dialog">
 			<StackPanel Spacing="14">
 				<StackPanel Spacing="6">
 					<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding NewItemTitle}" />
@@ -454,71 +486,13 @@
 	</Border>
 
 	<!-- A folder made outside Jot whose name breaks the naming rules: offer to rename it. -->
-	<Border IsVisible="{Binding IsReviewVisible}" ZIndex="6" Background="#D90E0F11">
-		<Border Classes="Card"
-				Width="520"
-				Padding="22,18"
-				CornerRadius="18"
-				BoxShadow="0 24 64 0 #A6000000"
-				HorizontalAlignment="Center"
-				VerticalAlignment="Center">
-			<StackPanel Spacing="14">
-				<StackPanel Spacing="6">
-					<Grid ColumnDefinitions="*,Auto">
-						<TextBlock Classes="PageTitle" FontSize="22" Text="Rename this folder?" />
-						<TextBlock Grid.Column="1" Classes="Caption" VerticalAlignment="Center" Text="{Binding ReviewProgress}" />
-					</Grid>
-					<!-- The runs touch each other on purpose: a line break between them would show as a space. -->
-					<TextBlock Classes="Body"><Run Text="Jot found a folder it didn't create: " /><Run Text="{Binding ReviewFolderName}" FontWeight="SemiBold" Foreground="{StaticResource StrongTextBrush}" /><Run Text=". Folder names are lowercase letters, numbers and hyphens. Renaming keeps the original name as the folder's title." /></TextBlock>
-					<TextBlock Classes="Caption" Text="{Binding ReviewLocation}" />
-				</StackPanel>
-
-				<StackPanel Spacing="8">
-					<TextBlock Classes="Eyebrow" Text="NEW FOLDER NAME" />
-					<TextBox x:Name="ReviewBox" Text="{Binding ReviewNewName}">
-						<TextBox.KeyBindings>
-							<KeyBinding Gesture="Enter" Command="{Binding RenameReviewedCommand}" />
-							<KeyBinding Gesture="Escape" Command="{Binding SkipReviewedCommand}" />
-						</TextBox.KeyBindings>
-					</TextBox>
-					<StackPanel Orientation="Horizontal" Spacing="8">
-						<PathIcon Data="{x:Static styles:JotIcons.Folder}" Width="13" Height="13" Foreground="{StaticResource FaintTextBrush}" />
-						<TextBlock Classes="Path" Text="{Binding ReviewFolderPreview}" />
-					</StackPanel>
-				</StackPanel>
-
-				<Border Classes="Banner negative" IsVisible="{Binding ReviewError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-						<PathIcon Data="{x:Static styles:JotIcons.AlertCircle}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" />
-						<TextBlock Grid.Column="1" Text="{Binding ReviewError}" TextWrapping="Wrap" />
-					</Grid>
-				</Border>
-
-				<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-					<Button Grid.Column="0" Classes="ghost" Content="Not now"
-							ToolTip.Tip="Decide later. Jot will ask again next time."
-							Command="{Binding SkipReviewedCommand}" />
-					<Button Grid.Column="2" Classes="subtle" Content="Keep current name"
-							ToolTip.Tip="Add the settings file and leave the folder as it is."
-							Command="{Binding KeepReviewedNameCommand}" />
-					<Button Grid.Column="3" Classes="accent" Content="Rename"
-							Command="{Binding RenameReviewedCommand}" />
-				</Grid>
-			</StackPanel>
-		</Border>
-	</Border>
+	<controls:FolderReviewDialog x:Name="ReviewDialog" IsVisible="{Binding IsReviewVisible}" ZIndex="6" Noun="folder" ShowsLocation="True" />
 	<!-- Asking before something is deleted. -->
-		<Border IsVisible="{Binding IsDeleteVisible}" ZIndex="6" Background="#D90E0F11">
+		<Border Classes="Scrim" IsVisible="{Binding IsDeleteVisible}" ZIndex="6">
 			<Border.KeyBindings>
 				<KeyBinding Gesture="Escape" Command="{Binding CancelDeleteCommand}" />
 			</Border.KeyBindings>
-			<Border Classes="Card"
-					Width="480"
-					Padding="22,18"
-					CornerRadius="18"
-					BoxShadow="0 24 64 0 #A6000000"
-					HorizontalAlignment="Center"
-					VerticalAlignment="Center">
+			<Border Classes="Card Dialog">
 				<StackPanel Spacing="14">
 					<StackPanel Spacing="6">
 						<TextBlock Classes="PageTitle" FontSize="22" Text="{Binding DeleteTitle}" />
@@ -548,14 +522,9 @@
 		<project:QuickOpenView x:Name="QuickOpen" ZIndex="7" IsVisible="False" />
 
 		<!-- A toast: something that went wrong in passing, over the bottom corner for a few seconds. -->
-		<Border x:Name="Toast" Classes.beside-page="{Binding IsHtmlVisible}"
+		<Border x:Name="Toast" Classes="Toast" Classes.beside-page="{Binding IsHtmlVisible}"
 				IsVisible="{Binding ToastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-				ZIndex="8"
-				Background="#17181B"
-				CornerRadius="10"
-				BoxShadow="0 12 32 0 #80000000"
-				Margin="12"
-				VerticalAlignment="Bottom">
+				ZIndex="8">
 			<!-- A web page is a window of its own that covers anything drawn over it, so with one open the toast goes under the file list instead. -->
 			<Border.Styles>
 				<Style Selector="Border#Toast">

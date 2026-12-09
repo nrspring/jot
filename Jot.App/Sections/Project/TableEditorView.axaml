@@ -58,8 +58,8 @@
 		</Style>
 	</UserControl.Styles>
 
-	<Border Background="#D90E0F11" Padding="16">
-		<Border Classes="Card" Padding="12" CornerRadius="12" BoxShadow="0 24 64 0 #A6000000">
+	<Border Classes="Scrim" Padding="16">
+		<Border Classes="Card Dialog fill">
 			<Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
 				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
 					<WrapPanel ItemSpacing="6" LineSpacing="6">

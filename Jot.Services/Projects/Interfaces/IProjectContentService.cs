@@ -145,6 +145,13 @@ public interface IProjectContentService
     OperationResult SetStarred(string projectPath, string relativePath, bool starred);
 
     /// <summary>
+    /// The files of the project that are starred, wherever they are in it, by path. A star on a folder, or on something
+    /// that has gone, isn't listed.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    IReadOnlyList<ProjectEntry> StarredFiles(string projectPath);
+
+    /// <summary>
     /// Gives a folder a new name. The folder is renamed to the normalized form of <paramref name="newName"/>, and its
     /// settings file holds the name as the user wrote it. Stars on the folder and on what is in it follow, and links in
     /// notes that the rename would break are rewritten. Nothing is replaced: a name already in use is refused.

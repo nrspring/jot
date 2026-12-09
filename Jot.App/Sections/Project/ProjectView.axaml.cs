@@ -930,7 +930,7 @@ public partial class ProjectView : UserControl
             return;
 
         if (vm.IsReviewVisible)
-            FocusAndSelect(ReviewBox);
+            FocusAndSelect(ReviewDialog.NameBox);
         else if (vm.IsNewItemVisible)
             FocusAndSelect(NewItemBox);
         else if (vm.IsDeleteVisible)

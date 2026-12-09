@@ -393,5 +393,8 @@ public partial class ProjectViewModel
         IsConflict = false;
         IsEditing = false;
         RaiseViewState();
+
+        // What was just open may now be the first thing to go back to.
+        RefreshStart();
     }
 }

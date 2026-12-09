@@ -17,7 +17,7 @@ namespace Jot.App.Sections.Project;
 /// An open project: its folders and files as a tree on the left, and the open
 /// document on the right. Each project tab has its own.
 /// </summary>
-public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins, IPluginCatalog pluginCatalog) : PageViewModel(mainWindow)
+public partial class ProjectViewModel(ISendMessage mainWindow, ProjectInfo project, IProjectContentService content, IProjectService projectService, IPluginDispatcher plugins, IPluginCatalog pluginCatalog, IRecentNotes recentNotes) : PageViewModel(mainWindow)
 {
     private FolderNode _root = null!;
 
