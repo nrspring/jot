@@ -74,7 +74,12 @@ way to tell Jot to refresh what it shows, and a way to show a message in the foo
 - A plugin built against a newer major than Jot has is refused ("needs a newer Jot").
 - A plugin built against the same major always loads. Within a major, changes are additive only: new events
   arrive as new default interface methods, so an old DLL keeps working and simply never overrides them.
-- A plugin built against an older major is refused unless that major is still supported. Nothing is deprecated yet.
+- A plugin built against an older major is refused unless that major is still supported. **Contract 2 is the first
+  one Jot supports with reports, and it dropped 1:** a notification or "after" hook now returns
+  `ValueTask<Report?>`, not `ValueTask`, so a plugin built against 1.x is refused ("no longer supports… needs updating")
+  until it is changed and built again. The change in each hook is only its return type: `return Report.Nothing;` where
+  it used to return `ValueTask.CompletedTask`, and a `Report` where the plugin did something. "Before" hooks, file
+  type plugins and file viewer plugins are unchanged.
 
 ## Places and scope
 
@@ -177,13 +182,13 @@ public interface IJotPlugin
     ValueTask InitializeAsync(IJotHost host, CancellationToken ct) => ValueTask.CompletedTask;
 
     // Notifications: nothing to decide.
-    ValueTask JotStartedAsync(JotStartedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask JotClosingAsync(JotClosingArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask ProjectOpenedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask ProjectClosedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask FolderOpenedAsync(FolderArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask NoteOpenedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask NoteClosedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> JotStartedAsync(JotStartedArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> JotClosingAsync(JotClosingArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> ProjectOpenedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> ProjectClosedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> FolderOpenedAsync(FolderArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> NoteOpenedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> NoteClosedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
 
     // "Before" hooks: return null to allow, or a Veto to stop the action.
     ValueTask<Veto?> NoteCreatingAsync(NoteCreatingArgs e, CancellationToken ct) => ValueTask.FromResult<Veto?>(null);
@@ -195,17 +200,24 @@ public interface IJotPlugin
     ValueTask<Veto?> ProjectRenamingAsync(ProjectRenamingArgs e, CancellationToken ct) => ValueTask.FromResult<Veto?>(null);
 
     // "After" hooks: the action happened.
-    ValueTask NoteCreatedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask NoteUpdatedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask NoteMovedAsync(NoteMovedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask FolderCreatedAsync(FolderArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask ProjectCreatedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
-    ValueTask ProjectRenamedAsync(ProjectRenamedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteCreatedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> NoteUpdatedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> NoteMovedAsync(NoteMovedArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> FolderCreatedAsync(FolderArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> ProjectCreatedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
+    ValueTask<Report?> ProjectRenamedAsync(ProjectRenamedArgs e, CancellationToken ct) => Report.Nothing;
 }
 
 /// <summary>A refusal. The reason is shown to the user, so write it for them.</summary>
 public sealed record Veto(string Reason);
+
+/// <summary>What a notification or "after" hook did, told back so the user can see it. Return null for nothing.</summary>
+public sealed record Report(string What)
+{
+    public static ValueTask<Report?> Nothing => ValueTask.FromResult<Report?>(null);   // did nothing
+    public static ValueTask<Report?> Of(string what) => ValueTask.FromResult<Report?>(new Report(what));
+}
 
 public enum PluginScope { Root, Project, Folder }
 
@@ -264,8 +276,9 @@ public interface IJotHost
   Jot.App implements (`PluginUi`). The services can't reach the screens, and this keeps Avalonia out of them.
   `PluginUi` moves every call to the UI thread and swallows anything that goes wrong there, so a plugin can't take
   the app down through the host.
-- `Notify` shows the message at the right of the window's footer, as `Plugin name: message`, for about 12 seconds. The
-  next message replaces it. Blank messages are ignored and messages over 500 characters are cut.
+- `Notify` puts the message at the right of the window's footer, as `Plugin name: message`, and in the list of what
+  plugins did this session. It stays until something newer comes. It is the same place as a hook's `Report`, which is
+  the better way to say what a hook did; `Notify` suits something that isn't an answer to a hook. Blank messages are ignored and messages over 500 characters are cut.
 - Several projects can be open at once, in tabs, and one project can have more than one tab. `RefreshProject` re-reads
   the tree in every tab, and `RefreshFolder` in the tabs of the project holding the folder; it doesn't re-read just that folder. The same folders
   stay open and the same item selected. A relative path is ignored.
@@ -326,6 +339,12 @@ marshal to the UI thread on their own.
 ### Notifications and "after" hooks
 
 - Queued, and never awaited by the UI. The user action finishes first. Only plugins in scope of the event get it.
+- **Say what you did.** These hooks return a `Report?`. When the plugin did something (wrote a file, changed a note),
+  return `new Report("Added a line to Activity")`, or `Report.Of("...")` from a non-async method. Return null, or
+  `Report.Nothing`, when it did nothing: nothing is shown. The text is for the user and is shown after the plugin's
+  name, so leave the name out; it is one line, and over 200 characters is cut. The latest report is shown at the right
+  of the footer. Pointing at it lists every report from the session, newest first (the last 1,000). A call that
+  timed out or threw reports nothing, whatever it had decided.
 - Each plugin has its own queue and its own background worker, so one slow plugin delays only itself. Order is
   preserved within a plugin: it sees events in the order they happened.
 - Each call has its own `CancellationToken`, cancelled after 30 seconds. A plugin that ignores it keeps running in

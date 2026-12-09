@@ -1,9 +1,10 @@
 using System.Threading.Channels;
+using Jot.Plugins;
 
 namespace Jot.Services.Plugins.Implementations;
 
 /// <summary>One call waiting its turn. <paramref name="Done"/> is set when it has run, or been dropped.</summary>
-internal sealed record QueueItem(string Hook, Func<CancellationToken, ValueTask> Run, TimeSpan Timeout, TaskCompletionSource? Done = null);
+internal sealed record QueueItem(string Hook, Func<CancellationToken, ValueTask<Report?>> Run, TimeSpan Timeout, TaskCompletionSource? Done = null);
 
 /// <summary>
 /// The calls waiting for one plugin. They run one at a time, in the order they were raised, so a plugin sees events
@@ -15,13 +16,15 @@ internal sealed class PluginQueue
 
     private readonly LoadedPlugin _plugin;
     private readonly PluginLog _log;
+    private readonly PluginActivity _activity;
     private readonly Channel<QueueItem> _channel;
     private int _dropped;
 
-    public PluginQueue(LoadedPlugin plugin, PluginLog log)
+    public PluginQueue(LoadedPlugin plugin, PluginLog log, PluginActivity activity)
     {
         _plugin = plugin;
         _log = log;
+        _activity = activity;
         _channel = Channel.CreateBounded<QueueItem>(
             new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
             OnDropped);
@@ -54,9 +57,15 @@ internal sealed class PluginQueue
         {
             try
             {
-                var result = await PluginCall.RunAsync(ct => item.Run(ct).AsTask(), item.Timeout).ConfigureAwait(false);
+                // What the plugin says it did is read only when it finished in time.
+                Report? report = null;
+                var result = await PluginCall.RunAsync(async ct => report = await item.Run(ct).ConfigureAwait(false), item.Timeout).ConfigureAwait(false);
                 switch (result.Outcome)
                 {
+                    case CallOutcome.Completed:
+                        if (report is not null)
+                            _activity.Report(_plugin.Info.Name, report.What);
+                        break;
                     case CallOutcome.TimedOut:
                         _log.Problem(_plugin, item.Hook, $"Didn't finish within {item.Timeout.TotalSeconds:0} seconds.");
                         break;

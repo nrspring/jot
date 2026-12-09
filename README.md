@@ -505,12 +505,11 @@ public sealed class RulesPlugin : IJotPlugin
             : new Veto("Start the title with the date, like \"2026-03-14 Budget review\"."));
     }
 
-    // An "after" hook: the note exists. Tell the log, and show the user a short message.
-    public ValueTask NoteCreatedAsync(NoteArgs e, CancellationToken ct)
+    // An "after" hook: the note exists. Tell the log, and report what was done: Jot shows it in the footer.
+    public ValueTask<Report?> NoteCreatedAsync(NoteArgs e, CancellationToken ct)
     {
         _host?.Log.Info($"New meeting note: {e.RelativePath}");
-        _host?.Notify($"Meeting note added: {e.RelativePath}");
-        return ValueTask.CompletedTask;
+        return Report.Of($"Meeting note added: {e.RelativePath}");
     }
 }
 ```
@@ -560,6 +559,9 @@ exceptions are `JotStartedAsync` and `JotClosingAsync`, which every plugin hears
   throws or times out that counts as "no objection", so a broken plugin can't stop anyone working on their own notes.
   A plugin that misses twice in a row is left out of "before" hooks for 5 minutes. While Jot waits for one, the footer
   shows a spinner and a **Skip** button.
+- **Say what you did.** Notifications and "after" hooks return a `Report?`: `Report.Of("Added a line to Activity")`
+  when the plugin did something, or `Report.Nothing` when it did not. The latest is shown at the right of Jot's footer,
+  and pointing at it lists everything plugins did this session, newest first.
 - **Notifications and "after" hooks are queued.** The user's action finishes first. Each plugin has its own queue, and
   a slow plugin delays only itself. You see events in the order they happened, and each call's `CancellationToken`
   is cancelled after 30 seconds.
@@ -741,10 +743,11 @@ in the project so the build puts them in the output, then copy the whole output 
 
 ### Versions
 
-`Jot.Plugins` has a version, and its **major** number is the contract version (it is 1 now). A plugin built against a
-newer major than your Jot is **Refused**. A plugin built against the same major always loads: within a major the
+`Jot.Plugins` has a version, and its **major** number is the contract version (it is 2 now). A plugin built against a
+newer or older major than your Jot is **Refused**. A plugin built against the same major always loads: within a major the
 contract only grows, and new hooks arrive as default methods, so an old plugin keeps working and just never overrides
-them.
+them. Contract 2 changed the notification and "after" hooks to return a `Report?` (see below), so plugins built for
+1.x must be changed to return `Report.Nothing` and built again.
 
 ### Good plugin manners
 

@@ -268,7 +268,7 @@ internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log, Plu
     private static string Spoken(TimeSpan time) =>
         time.TotalSeconds < 90 ? $"{time.TotalSeconds:0.#} seconds" : $"{time.TotalMinutes:0.#} minutes";
 
-    private void Raise<TArgs>(string hook, TArgs args, Func<TArgs, EventReach> reachOf, Func<IJotPlugin, TArgs, CancellationToken, ValueTask> call)
+    private void Raise<TArgs>(string hook, TArgs args, Func<TArgs, EventReach> reachOf, Func<IJotPlugin, TArgs, CancellationToken, ValueTask<Report?>> call)
     {
         EventReach? reach = null;
         foreach (var plugin in catalog.Active)
@@ -286,5 +286,5 @@ internal sealed class PluginDispatcher(PluginCatalog catalog, PluginLog log, Plu
         }
     }
 
-    private PluginQueue QueueFor(LoadedPlugin plugin) => _queues.GetOrAdd(plugin, static (p, l) => new PluginQueue(p, l), log);
+    private PluginQueue QueueFor(LoadedPlugin plugin) => _queues.GetOrAdd(plugin, static (p, a) => new PluginQueue(p, a.log, a.activity), (log, activity));
 }

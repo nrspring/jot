@@ -46,3 +46,9 @@ public sealed class PluginWait
 /// <param name="PluginName">The plugin it is about.</param>
 /// <param name="Message">What to say, written for the user and complete in itself.</param>
 public sealed record PluginNotice(string PluginName, string Message);
+
+/// <summary>Something a plugin said it did, told back to Jot by a hook that returned a <c>Report</c>.</summary>
+/// <param name="When">When Jot heard it.</param>
+/// <param name="PluginName">The plugin that did it.</param>
+/// <param name="What">What it did, as the plugin worded it, cleaned up for showing.</param>
+public sealed record PluginReport(DateTime When, string PluginName, string What);

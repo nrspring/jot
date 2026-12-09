@@ -20,7 +20,7 @@ internal static class PluginLoader
     public const string ContractAssemblyName = "Jot.Plugins";
 
     /// <summary>The oldest contract version (its major number) that this Jot still supports.</summary>
-    public const int OldestSupportedContractMajor = 1;
+    public const int OldestSupportedContractMajor = 2;
 
     /// <summary>Members of <see cref="IJotPlugin"/> that aren't hooks, so aren't listed as overridden.</summary>
     private static readonly string[] NotHooks = [nameof(IJotPlugin.InitializeAsync)];

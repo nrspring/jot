@@ -184,6 +184,19 @@ try
     status.ShowMessage("Sample: it went wrong", isWarning: true);
     app.Wait(() => FooterText("Sample: it went wrong") is not null);
     Equal("a warning replaces it", true, status.IsWarning && FooterText("Sample: all done") is null);
+
+    // ----- What plugins did is kept for the session, and shown when the footer is pointed at. -----
+    status.Record("Sorter", "Put the notes in order");
+    status.Record("Mailer", "Sent the summary");
+    Equal("the latest is first in the list", "Mailer|Sorter", string.Join('|', status.History.Select(x => x.Plugin)));
+    status.ShowMessage("");
+    app.Wait(() => !status.IsWarning && FooterText("Mailer: Sent the summary") is not null || false);
+    status.PointerEntered();
+    app.Wait(() => FooterText("Put the notes in order") is not null);
+    Equal("pointing at the footer lists them", true, status.IsListOpen && FooterText("Put the notes in order") is not null);
+    status.PointerLeft();
+    app.Wait(() => !status.IsListOpen);
+    Equal("and moving away closes the list", false, status.IsListOpen);
 }
 catch (Exception ex)
 {

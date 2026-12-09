@@ -13,6 +13,34 @@ internal sealed class PluginActivity : IPluginActivity
 
     public event Action<PluginNotice>? Noticed;
 
+    public event Action<PluginReport>? Reported;
+
+    /// <summary>The longest a report is kept to.</summary>
+    public const int LongestReport = 200;
+
+    /// <summary>
+    /// A plugin said it did something. Line breaks become spaces and a long text is cut. Blank text says nothing, so
+    /// nothing is shown.
+    /// </summary>
+    public void Report(string pluginName, string? what)
+    {
+        var text = what?.ReplaceLineEndings(" ").Trim();
+        if (string.IsNullOrEmpty(text))
+            return;
+
+        if (text.Length > LongestReport)
+            text = text[..(LongestReport - 1)].TrimEnd() + "…";
+
+        try
+        {
+            Reported?.Invoke(new PluginReport(DateTime.Now, pluginName, text));
+        }
+        catch (Exception)
+        {
+            // A screen that can't show it must not stop what Jot was doing.
+        }
+    }
+
     public PluginWait? Current
     {
         get

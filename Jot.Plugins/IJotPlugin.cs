@@ -10,7 +10,7 @@ namespace Jot.Plugins;
 /// plugins for people who will trust them, and only install ones you trust.
 /// </para>
 /// <para>
-/// Every hook has an empty default body, so a plugin overrides only the ones it cares about. Hooks are always
+/// Every hook has a default body that does nothing, so a plugin overrides only the ones it cares about. Hooks are always
 /// called on a background thread, never the UI thread: don't touch Avalonia types. The <see cref="CancellationToken"/>
 /// is cancelled when Jot stops waiting; honour it, because a plugin that ignores it keeps running but is no longer
 /// listened to.
@@ -22,6 +22,10 @@ namespace Jot.Plugins;
 /// </para>
 /// <para>
 /// A plugin that writes files itself raises none of these events: they are about what is done inside Jot.
+/// </para>
+/// <para>
+/// Notifications and "after" hooks return a <see cref="Report"/> when the plugin did something, or null when it did
+/// not. Jot shows the latest report in its footer, and lists every one from the session when the user points at it.
 /// </para>
 /// </summary>
 public interface IJotPlugin
@@ -35,25 +39,25 @@ public interface IJotPlugin
     #region Notifications
 
     /// <summary>Jot has finished starting.</summary>
-    ValueTask JotStartedAsync(JotStartedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> JotStartedAsync(JotStartedArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>Jot is shutting down. Jot waits for this, for at most 3 seconds across all plugins.</summary>
-    ValueTask JotClosingAsync(JotClosingArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> JotClosingAsync(JotClosingArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>The user went into a project.</summary>
-    ValueTask ProjectOpenedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> ProjectOpenedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>The user left a project.</summary>
-    ValueTask ProjectClosedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> ProjectClosedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>The user selected a folder in the project tree.</summary>
-    ValueTask FolderOpenedAsync(FolderArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> FolderOpenedAsync(FolderArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>The user selected a note, or any other file, to view or edit.</summary>
-    ValueTask NoteOpenedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteOpenedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>The user went from a note to something else.</summary>
-    ValueTask NoteClosedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteClosedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
 
     #endregion
 
@@ -88,25 +92,25 @@ public interface IJotPlugin
     #region "After" hooks
 
     /// <summary>A note was made, or a file imported.</summary>
-    ValueTask NoteCreatedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteCreatedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>Jot wrote a note. Only saves made inside Jot count, not changes made by other programs.</summary>
-    ValueTask NoteUpdatedAsync(NoteArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteUpdatedAsync(NoteArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>A note was given a new title.</summary>
-    ValueTask NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>A note or folder was moved to another folder, or a folder was renamed.</summary>
-    ValueTask NoteMovedAsync(NoteMovedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> NoteMovedAsync(NoteMovedArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>A folder was made.</summary>
-    ValueTask FolderCreatedAsync(FolderArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> FolderCreatedAsync(FolderArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>A project was made.</summary>
-    ValueTask ProjectCreatedAsync(ProjectArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> ProjectCreatedAsync(ProjectArgs e, CancellationToken ct) => Report.Nothing;
 
     /// <summary>A project was renamed.</summary>
-    ValueTask ProjectRenamedAsync(ProjectRenamedArgs e, CancellationToken ct) => ValueTask.CompletedTask;
+    ValueTask<Report?> ProjectRenamedAsync(ProjectRenamedArgs e, CancellationToken ct) => Report.Nothing;
 
     #endregion
 }

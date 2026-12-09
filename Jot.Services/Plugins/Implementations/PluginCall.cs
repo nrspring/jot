@@ -30,9 +30,17 @@ internal static class PluginCall
             await task.WaitAsync(timeout).ConfigureAwait(false);
             return new CallResult(CallOutcome.Completed);
         }
-        catch (TimeoutException) when (!task.IsCompleted)
+        catch (TimeoutException)
         {
-            abandoned = true;
+            // The wait and the token run out together, so the plugin can have finished (or been cancelled) in the
+            // instant between the two. Say what actually happened, and only treat a call still running as abandoned.
+            if (task.IsCompletedSuccessfully)
+                return new CallResult(CallOutcome.Completed);
+
+            if (task.IsFaulted)
+                return new CallResult(CallOutcome.Failed, task.Exception!.GetBaseException());
+
+            abandoned = !task.IsCompleted;
             return new CallResult(CallOutcome.TimedOut);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)

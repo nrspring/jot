@@ -28,11 +28,12 @@ public sealed class ActivityPlugin : IJotPlugin
         return ValueTask.CompletedTask;
     }
 
-    // Jot has finished starting. Notify shows a toast and is safe to call from this background thread.
-    public ValueTask JotStartedAsync(JotStartedArgs e, CancellationToken ct)
+    // Jot has finished starting. Notify puts a message in the footer and is safe to call from this background thread.
+    // Nothing was done to a note, so there is nothing to report back.
+    public ValueTask<Report?> JotStartedAsync(JotStartedArgs e, CancellationToken ct)
     {
         _host?.Notify("Hello From Sample Plugin");
-        return ValueTask.CompletedTask;
+        return Report.Nothing;
     }
 
     // A "before" hook sees whether the save is Jot's autosave. The "after" hook doesn't say, so it is passed along here.
@@ -43,27 +44,28 @@ public sealed class ActivityPlugin : IJotPlugin
         return ValueTask.FromResult<Veto?>(null);
     }
 
-    public ValueTask NoteCreatedAsync(NoteArgs e, CancellationToken ct) => Record(e, "Created", ct);
+    public ValueTask<Report?> NoteCreatedAsync(NoteArgs e, CancellationToken ct) => Record(e, "Created", ct);
 
-    public ValueTask NoteUpdatedAsync(NoteArgs e, CancellationToken ct)
+    public ValueTask<Report?> NoteUpdatedAsync(NoteArgs e, CancellationToken ct)
     {
         // Autosave writes every few seconds while someone types. One line per keystroke burst would drown the log.
         if (_autosaves.TryRemove(e.FullPath, out var autosave) && autosave)
-            return ValueTask.CompletedTask;
+            return Report.Nothing;
 
         return Record(e, "Saved", ct);
     }
 
-    public ValueTask NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) =>
+    public ValueTask<Report?> NoteRenamedAsync(NoteRenamedArgs e, CancellationToken ct) =>
         Record(e, $"Renamed \"{e.OldTitle}\" to \"{e.NewTitle}\"", ct);
 
-    private async ValueTask Record(NoteArgs note, string what, CancellationToken ct)
+    // Returns what it did, which Jot shows in the footer: a line was added to the Activity note. Null when it did nothing.
+    private async ValueTask<Report?> Record(NoteArgs note, string what, CancellationToken ct)
     {
         // Writing the Activity note is this plugin's own doing, so Jot raises nothing for it. A person saving it
         // in Jot does raise NoteUpdated, and that mustn't add a line about the log itself.
         var relative = note.RelativePath.Replace(Path.DirectorySeparatorChar, '/');
         if (string.Equals(relative, ActivityFile, StringComparison.OrdinalIgnoreCase))
-            return;
+            return null;
 
         var file = Path.Combine(note.ProjectPath, ActivityFile);
         var line = $"- {DateTime.Now:yyyy-MM-dd HH:mm}: {what}: {relative}{Environment.NewLine}";
@@ -87,12 +89,15 @@ public sealed class ActivityPlugin : IJotPlugin
 
                 // The note now exists or has changed on disk; ask Jot to show it. Safe from this background thread.
                 _host?.RefreshFolder(note.ProjectPath);
-                return;
+                return new Report($"{what}: added a line to Activity for {relative}");
             }
             catch (IOException)
             {
                 await Task.Delay(50, ct).ConfigureAwait(false);
             }
         }
+
+        // Still busy after every try: nothing was written, so nothing is reported.
+        return null;
     }
 }

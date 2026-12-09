@@ -22,7 +22,7 @@ public sealed class PluginUi(PluginStatusViewModel status) : IPluginUi
     public void Detach(ProjectViewModel projectPage) => _projectPages.Remove(projectPage);
 
     public void ShowMessage(string pluginName, string message) =>
-        OnUiThread(() => status.ShowMessage($"{pluginName}: {message}"));
+        OnUiThread(() => status.Record(pluginName, message));
 
     public void RefreshProject() => OnUiThread(() =>
     {

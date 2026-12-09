@@ -36,6 +36,13 @@ public partial class MainWindow : Window
         };
     }
 
+    // The footer's plugin area and the list that opens above it count as one place to point at.
+    private void OnPluginStatusEntered(object? sender, PointerEventArgs e) =>
+        (DataContext as MainWindowViewModel)?.PluginStatus.PointerEntered();
+
+    private void OnPluginStatusExited(object? sender, PointerEventArgs e) =>
+        (DataContext as MainWindowViewModel)?.PluginStatus.PointerLeft();
+
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Shift)

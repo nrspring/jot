@@ -28,22 +28,48 @@
 					Content="← Back to your tabs"
 					Command="{Binding ToggleAdministrationCommand}" />
 
-			<!-- The right of the footer is for plugins: that Jot is waiting for one, and what it or a plugin has to say. -->
-			<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center"
-						DataContext="{Binding PluginStatus}" IsVisible="{Binding HasText}">
+			<!-- The right of the footer is for plugins: that Jot is waiting for one, and the latest thing one did or said.
+			     Pointing at it lists everything plugins did this session, newest first. -->
+			<StackPanel x:Name="PluginStatusArea" Grid.Column="1" Orientation="Horizontal" Spacing="6"
+						HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent"
+						DataContext="{Binding PluginStatus}" IsVisible="{Binding HasText}"
+						PointerEntered="OnPluginStatusEntered" PointerExited="OnPluginStatusExited">
 				<Viewbox Width="12" Height="12" IsVisible="{Binding IsBusy}">
 					<mvvm:FormSpinnerControl Foreground="{StaticResource AccentBrush}" />
 				</Viewbox>
 				<TextBlock Classes="Caption" FontSize="11" VerticalAlignment="Center" MaxWidth="560"
 						   TextTrimming="CharacterEllipsis"
 						   Classes.warn="{Binding IsWarning}"
-						   Text="{Binding Text}" ToolTip.Tip="{Binding Text}" />
+						   Text="{Binding Text}" />
 				<Button Classes="ghost" Padding="6,1" FontSize="11"
 						IsVisible="{Binding CanSkip}"
 						Content="Skip"
 						ToolTip.Tip="Stop waiting. The action goes ahead as though the plugin had no objection."
 						Command="{Binding SkipCommand}" />
 			</StackPanel>
+			<Popup Grid.Column="1" DataContext="{Binding PluginStatus}"
+				   PlacementTarget="{Binding #PluginStatusArea}" Placement="TopEdgeAlignedRight" VerticalOffset="-4"
+				   IsOpen="{Binding IsListOpen, Mode=TwoWay}">
+				<Border Classes="Card" Padding="12,10" MinWidth="340" MaxWidth="620"
+						PointerEntered="OnPluginStatusEntered" PointerExited="OnPluginStatusExited">
+					<StackPanel Spacing="8">
+						<TextBlock Classes="Eyebrow" Text="DONE BY PLUGINS THIS SESSION" />
+						<ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
+							<ItemsControl ItemsSource="{Binding History}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate>
+										<Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="0,2">
+											<TextBlock Classes="Caption" FontSize="11" VerticalAlignment="Top" Text="{Binding Time}" />
+											<TextBlock Grid.Column="1" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Top" Text="{Binding Plugin}" />
+											<TextBlock Grid.Column="2" FontSize="12" TextWrapping="Wrap" Text="{Binding What}" />
+										</Grid>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</ScrollViewer>
+					</StackPanel>
+				</Border>
+			</Popup>
 			<TextBlock Grid.Column="2" Classes="Caption" FontSize="11" VerticalAlignment="Center" Text="{Binding Version}" />
 			<Button Grid.Column="3" Classes="ghost tool" Padding="5,3"
 					Classes.current="{Binding IsAdministrationOpen}"

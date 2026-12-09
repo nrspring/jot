@@ -18,6 +18,7 @@ Version 1.1.0 -
 - Changed: A plugin that keeps not answering is skipped for 5 minutes
 - Added: The footer shows when Jot is waiting for a plugin, with a spinner and a Skip button
 - Changed: Messages from plugins appear in the footer instead of a pop-up
+- Changed: Plugins report what they did, shown in the footer, and listed with the latest first when you point at it (plugin contract 2: plugins built for 1.x must be updated)
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release

@@ -17,6 +17,9 @@ public interface IPluginActivity
     /// <summary>Jot has something to say about a plugin, such as that it was too slow and is being skipped.</summary>
     event Action<PluginNotice>? Noticed;
 
+    /// <summary>A plugin's hook said it did something: the footer shows it, and keeps it for the list of the session.</summary>
+    event Action<PluginReport>? Reported;
+
     /// <summary>The wait that has gone on longest, or null when Jot isn't waiting for any plugin.</summary>
     PluginWait? Current { get; }
 }
