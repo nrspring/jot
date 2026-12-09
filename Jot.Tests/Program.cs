@@ -4,6 +4,8 @@ using Jot.Services.Export;
 using Jot.Services.Notes;
 using Jot.Services.Projects;
 using Jot.Services.Projects.Implementations;
+using Jot.Services.Projects.Models;
+using Jot.Services.Search;
 
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 
@@ -760,6 +762,126 @@ foreach (var order in new[] { "d,c,new,a", "a,c,d,new", "c,a,new,d", "new,d,a,c"
 }
 
 Equal("emptied", "", Merged(list, ""));
+
+// ----- Searching every project. -----
+
+Equal("words", "kitchen|plan", string.Join('|', ProjectSearch.Terms("  kitchen   plan ")));
+Equal("a phrase stays together", "the plan|tiles", string.Join('|', ProjectSearch.Terms("\"the plan\" tiles")));
+Equal("a quote not yet closed", "a|b c", string.Join('|', ProjectSearch.Terms("a \"b c")));
+Equal("the same word twice", "Tile", string.Join('|', ProjectSearch.Terms("Tile tile")));
+Equal("nothing but quotes", 0, ProjectSearch.Terms(" \"\" ").Count);
+
+var searched = Path.Combine(Path.GetTempPath(), "jot-search-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var age = 0;
+    string Put(string path, string text)
+    {
+        var full = Path.Combine(searched, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
+        // Each written later than the one before, so "latest first" has an order to be.
+        File.SetLastWriteTimeUtc(full, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(age++));
+        return full;
+    }
+
+    Put("home/plan.md", "# Kitchen plan\n\nOrder the oak worktop.\n");
+    Put("home/quotes/folder.json", "{ \"Name\": \"Quotes in\" }");
+    Put("home/quotes/joinery.md", "# Joinery\n\n- The **oak** costs more than the kitchen budget.\n");
+    Put("home/list.txt", "screws\noak dowels\n");
+    Put("home/oak.png", "not text");
+    Put("home/page.html", "<p>oak</p>");
+    Put("home/.trash/old.md", "oak");
+    Put("home/plugins/Thing/oak.txt", "oak");
+    Put("home/plan.assets/oak.txt", "oak");
+    Put("home/project.json", "{ \"Name\": \"oak\" }");
+    Put("garden/beds.md", "# Raised beds\n\nOak sleepers.\n");
+
+    var projects = new[]
+    {
+        new ProjectInfo("Home Renovation", "home", Path.Combine(searched, "home"), DateTime.Now, true),
+        new ProjectInfo("Oak Garden", "garden", Path.Combine(searched, "garden"), DateTime.Now, true),
+    };
+    var search = new ProjectSearch(new ProjectContentService(useRecycleBin: false));
+    var hits = new List<SearchHit>();
+
+    SearchSummary Find(string query)
+    {
+        hits.Clear();
+        return search.Run(projects, query, hits.Add);
+    }
+
+    static string Shown(IReadOnlyList<MatchRun> runs) => string.Concat(runs.Select(x => x.IsMatch ? $"[{x.Text}]" : x.Text));
+
+    string Names() => string.Join(", ", hits.Select(x => x.RelativePath?.Replace('\\', '/') ?? x.Project.Name));
+
+    Find("oak");
+    Equal("projects, then names, then text latest first, without hidden things or web pages' text",
+        "Oak Garden, oak.png, beds.md, list.txt, quotes/joinery.md, plan.md", Names());
+    Equal("a project's own page of results has no file", true, hits[0].RelativePath is null);
+    Equal("the line that matched", "The **[oak]** costs more than the kitchen budget.", Shown(hits.Single(x => x.RelativePath?.EndsWith("joinery.md") == true).Snippet));
+    Equal("the folder's title", "Quotes in", string.Join('/', hits.Single(x => x.RelativePath?.EndsWith("joinery.md") == true).Folder));
+
+    Find("KITCHEN oak");
+    Equal("every word, wherever it is", "quotes/joinery.md, plan.md", Names());
+    Equal("a title is marked", "[Kitchen] plan", Shown(hits[1].Title));
+    Equal("with a line for the other word", "Order the [oak] worktop.", Shown(hits[1].Snippet));
+    Find("joinery oak");
+    Equal("words split between title and text", "quotes/joinery.md", Names());
+    Find("kitchen plan");
+    Equal("a title with every word, and no line to add", "[Kitchen] [plan]|0", $"{Shown(hits[0].Title)}|{hits[0].Snippet.Count}");
+    Find("\"oak worktop\"");
+    Equal("a phrase", "plan.md", Names());
+    Find("md");
+    Equal("a note's extension isn't its name", "", Names());
+    Find("renovation");
+    Equal("a project by name", "Home Renovation", Names());
+    Equal("no words, no results", 0, Find("  ").Found);
+
+    Put("home/long.md", "# Long\n\n" + new string('a', 300) + " walnut " + new string('b', 300));
+    Find("walnut");
+    var cut = Shown(hits[0].Snippet);
+    Equal("a long line is cut around the match", true, cut.StartsWith('…') && cut.EndsWith('…') && cut.Contains("[walnut]") && cut.Length < 180);
+
+    Put("home/huge.txt", "walnut " + new string('x', ProjectContentService.MaxViewableBytes));
+    Find("walnut");
+    Equal("a file too large to show isn't read", "long.md", Names());
+
+    var online = Put("home/cloud.md", "# Heading in the cloud\n\nwalnut\n");
+    File.SetAttributes(online, FileAttributes.Offline);
+    if (File.GetAttributes(online).HasFlag(FileAttributes.Offline))
+    {
+        Equal("a file kept online isn't read", 1, Find("walnut").OnlineOnly);
+        Equal("so its text isn't found", "long.md", Names());
+        Find("cloud");
+        Equal("but its name is", "cloud.md", Names());
+        Equal("with no title or line read from it", "[cloud]|0", $"{Shown(hits[0].Title)}|{hits[0].Snippet.Count}");
+    }
+
+    for (var i = 0; i <= ProjectSearch.MaxResults; i++)
+        Put($"home/many/{i}.txt", "elm");
+
+    var summary = Find("elm");
+    Equal("stops at the most it gives", $"{ProjectSearch.MaxResults}|True", $"{hits.Count}|{summary.Stopped}");
+
+    var stop = new CancellationTokenSource();
+    stop.Cancel();
+    var cancelled = false;
+    try
+    {
+        search.Run(projects, "elm", hits.Add, stop.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        cancelled = true;
+    }
+
+    Equal("can be called off", true, cancelled);
+}
+finally
+{
+    Directory.Delete(searched, recursive: true);
+}
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

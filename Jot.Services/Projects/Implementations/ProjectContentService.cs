@@ -126,14 +126,14 @@ public partial class ProjectContentService : IProjectContentService
             || folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsHidden(FileSystemInfo item) =>
+    internal static bool IsHidden(FileSystemInfo item) =>
         item.Name.StartsWith('.') || item.Name.EndsWith(".jot-tmp", StringComparison.OrdinalIgnoreCase) || item.Attributes.HasFlag(FileAttributes.Hidden) || item.Attributes.HasFlag(FileAttributes.System)
         || (item is DirectoryInfo && (item.Name.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase)
             // Where plugins are kept: machinery, not notes.
             || Plugins.PluginFolders.IsPluginsFolder(item.Name)));
 
     /// <summary>Jot's own files: project.json at the root of the project, and folder.json in each folder.</summary>
-    private static bool IsSettingsFile(FileSystemInfo item, bool isRoot) =>
+    internal static bool IsSettingsFile(FileSystemInfo item, bool isRoot) =>
         item is FileInfo
         && (item.Name.Equals(FolderSettingsFileName, StringComparison.OrdinalIgnoreCase)
             || (isRoot && item.Name.Equals(ProjectService.SettingsFileName, StringComparison.OrdinalIgnoreCase)));
@@ -147,7 +147,7 @@ public partial class ProjectContentService : IProjectContentService
     }
 
     /// <summary>The name from the folder's settings file, or the folder's own name when it has none or it can't be read.</summary>
-    private static string ReadDisplayName(DirectoryInfo directory)
+    internal static string ReadDisplayName(DirectoryInfo directory)
     {
         try
         {
@@ -178,7 +178,7 @@ public partial class ProjectContentService : IProjectContentService
     }
 
     /// <summary>The text of a note's first line when that is a level-one heading (<c>#</c>), or null when it isn't or the note can't be read.</summary>
-    private static string? ReadNoteHeading(FileInfo file)
+    internal static string? ReadNoteHeading(FileInfo file)
     {
         try
         {

@@ -12,6 +12,9 @@ public static class AppMessageConstants
     /// <summary>A project was chosen from the list in a new tab. The data is its <c>ProjectInfo</c>.</summary>
     public const string OPEN_PROJECT = "OpenProject";
 
+    /// <summary>From a list of projects: open what a search found. The data is a SearchOpenRequest.</summary>
+    public const string OPEN_SEARCH_RESULT = "OpenSearchResult";
+
     /// <summary>An open project was given a new name. The data is its updated <c>ProjectInfo</c>.</summary>
     public const string PROJECT_RENAMED = "ProjectRenamed";
 

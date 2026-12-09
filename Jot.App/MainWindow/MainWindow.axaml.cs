@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Jot.App.Support.Services;
 
@@ -23,12 +25,26 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = $"Jot - {VersionInfo.VERSION}";
 
+        // Heard before whatever has the cursor, such as the editor.
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+
         PositionChanged += (_, _) => NotePlacementSoon();
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty || e.Property == ClientSizeProperty)
                 NotePlacementSoon();
         };
+    }
+
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
+            || DataContext is not MainWindowViewModel viewModel)
+            return;
+
+        e.Handled = true;
+        _ = viewModel.Search();
     }
 
     // Posted, because a window being maximized reports its new size before it reports that it is maximized.

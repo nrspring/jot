@@ -182,11 +182,33 @@ public partial class ProjectTabsViewModel(
         Add(tab, Tabs.Count);
     }
 
+    /// <summary>Puts the cursor in a search box: this tab's if it is a list of projects, otherwise a new tab's.</summary>
+    public async Task SearchAsync()
+    {
+        if (Selected?.Page is not HomeViewModel)
+            await NewTab();
+
+        (Selected?.Page as HomeViewModel)?.FocusSearch();
+    }
+
+    /// <summary>Opens what a search found in a tab of its own, next to the search, which stays as it is.</summary>
+    public async Task OpenBesideAsync(ProjectTab chooser, ProjectInfo project, string? relativePath)
+    {
+        var tab = await BuildAsync(project, lookForNewFolders: !TabsOf(project.Path).Any());
+        var index = Tabs.IndexOf(chooser);
+        if (index < 0)
+            return;
+
+        Add(tab, index + 1);
+        if (relativePath is not null)
+            tab.Project!.OpenFoundFile(relativePath);
+    }
+
     /// <summary>The new tab whose list of projects <paramref name="page"/> is, or null when it is some other page.</summary>
     public ProjectTab? ChooserTab(object page) => Tabs.FirstOrDefault(x => x.Page == page && x.Page is HomeViewModel);
 
-    /// <summary>Opens the project chosen in a new tab, in that tab.</summary>
-    public async Task ChooseAsync(ProjectTab chooser, ProjectInfo project)
+    /// <summary>Opens the project chosen in a new tab, in that tab, with a file of it showing if one was chosen.</summary>
+    public async Task ChooseAsync(ProjectTab chooser, ProjectInfo project, string? relativePath = null)
     {
         var tab = await BuildAsync(project, lookForNewFolders: true);
         var index = Tabs.IndexOf(chooser);
@@ -202,6 +224,9 @@ public partial class ProjectTabsViewModel(
         Attach(tab, first);
         if (wasSelected)
             Select(tab);
+
+        if (relativePath is not null)
+            tab.Project!.OpenFoundFile(relativePath);
     }
 
     /// <summary>Shows a tab. The one being left is saved.</summary>

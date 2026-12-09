@@ -193,6 +193,15 @@ public partial class ProjectViewModel
         await TrySaveAsync(force: false);
     }
 
+    /// <summary>Opens a file that a search found, as if it had been chosen in the list.</summary>
+    public void OpenFoundFile(string relativePath)
+    {
+        if (File.Exists(Path.Combine(Project.Path, relativePath)) && FindNode(relativePath) is { } node)
+            SelectedNode = node;
+        else
+            ShowToast($"\"{Path.GetFileName(relativePath)}\" is no longer there.");
+    }
+
     /// <summary>
     /// Opens a file of this project that a link in a note or page leads to, as if it had been chosen in the list. A link
     /// that leads out of the project, or to nothing, is explained rather than followed.

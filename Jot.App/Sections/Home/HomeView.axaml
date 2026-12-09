@@ -3,11 +3,30 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:styles="using:Jot.App.Support.Styles"
+             xmlns:home="using:Jot.App.Sections.Home"
              mc:Ignorable="d"
              d:DesignWidth="1400"
              d:DesignHeight="900"
              x:CompileBindings="False"
              x:Class="Jot.App.Sections.Home.HomeView">
+	<UserControl.Styles>
+		<Style Selector="ListBoxItem">
+			<Setter Property="Padding" Value="10,7" />
+			<Setter Property="Margin" Value="0,0,0,2" />
+			<Setter Property="CornerRadius" Value="7" />
+			<Setter Property="Cursor" Value="Hand" />
+		</Style>
+		<Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource CardBrush}" />
+		</Style>
+		<Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
+		</Style>
+		<Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource CardHoverBrush}" />
+		</Style>
+	</UserControl.Styles>
+
 	<Grid>
 		<ScrollViewer>
 			<StackPanel Margin="20,14" Spacing="14">
@@ -56,8 +75,47 @@
 					</Grid>
 				</Border>
 
+				<!-- Searches every project. The keys for moving through the results are handled in the code behind. -->
+				<TextBox x:Name="SearchBox"
+						 Text="{Binding SearchText}"
+						 PlaceholderText="Search all projects"
+						 IsVisible="{Binding !HasNoProjects}">
+					<TextBox.InnerRightContent>
+						<Button Classes="ghost tool" Margin="0,0,4,0" Focusable="False"
+								ToolTip.Tip="Clear the search (Esc)"
+								IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+								Command="{Binding ClearSearchCommand}">
+							<PathIcon Data="{x:Static styles:JotIcons.Close}" />
+						</Button>
+					</TextBox.InnerRightContent>
+				</TextBox>
+
+				<StackPanel Spacing="8" IsVisible="{Binding IsSearching}">
+					<TextBlock Classes="Caption" Text="{Binding SearchStatus}" TextWrapping="Wrap" />
+					<ListBox x:Name="ResultList"
+							 ItemsSource="{Binding Results}"
+							 SelectedIndex="{Binding SelectedResult}"
+							 Background="Transparent">
+						<ListBox.ItemTemplate>
+							<DataTemplate>
+								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Background="Transparent">
+									<Border Classes="IconBadge" VerticalAlignment="Top">
+										<PathIcon Data="{Binding Icon}" />
+									</Border>
+									<StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+										<home:HighlightedText Classes="CardTitle" Runs="{Binding Title}" TextTrimming="CharacterEllipsis" />
+										<TextBlock Classes="Caption" Text="{Binding Where}" TextTrimming="CharacterEllipsis" />
+										<home:HighlightedText Classes="Body" Runs="{Binding Snippet}" IsVisible="{Binding HasSnippet}"
+															  TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+									</StackPanel>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</StackPanel>
+
 				<!-- One card per project folder. -->
-				<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding !HasNoProjects}" Margin="0,0,-8,0">
+				<ItemsControl ItemsSource="{Binding Projects}" IsVisible="{Binding ShowsCards}" Margin="0,0,-8,0">
 					<ItemsControl.ItemsPanel>
 						<ItemsPanelTemplate>
 							<WrapPanel />

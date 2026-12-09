@@ -8,6 +8,7 @@ using Jot.Mvvm.Models;
 using Jot.Mvvm.Support.Constants;
 using Jot.Mvvm.ViewModels;
 using Jot.App.Sections.Administration;
+using Jot.App.Sections.Home;
 using Jot.App.Sections.PluginApproval;
 using Jot.App.Sections.Project;
 using Jot.App.Support.Constants;
@@ -365,6 +366,23 @@ public partial class MainWindowViewModel(
         await LoadPage(IsAdministrationOpen ? SectionConstants.PROJECT : SectionConstants.ADMINISTRATION);
     }
 
+    /// <summary>Goes to a search box, from anywhere: this tab's if it is a list of projects, otherwise a new tab's.</summary>
+    [RelayCommand]
+    public async Task Search()
+    {
+        if (_projectTabs is null)
+            return;
+
+        if (IsAdministrationOpen)
+        {
+            await ToggleAdministration();
+            if (IsAdministrationOpen)
+                return;
+        }
+
+        await _projectTabs.SearchAsync();
+    }
+
     public async Task SendMessage(object parent, string message, object? data = null)
     {
         if (message == MessageConstants.NAVIGATE_TO_PAGE && data is PageNavigation navigation)
@@ -374,6 +392,16 @@ public partial class MainWindowViewModel(
             // The list of projects is only ever shown in a new tab, and the project opens in that tab.
             if (_projectTabs?.ChooserTab(parent) is { } chooser)
                 await _projectTabs.ChooseAsync(chooser, project);
+        }
+        else if (message == AppMessageConstants.OPEN_SEARCH_RESULT && data is SearchOpenRequest found)
+        {
+            if (_projectTabs?.ChooserTab(parent) is not { } searching)
+                return;
+
+            if (found.InNewTab)
+                await _projectTabs.OpenBesideAsync(searching, found.Project, found.RelativePath);
+            else
+                await _projectTabs.ChooseAsync(searching, found.Project, found.RelativePath);
         }
         else if (message == AppMessageConstants.OPEN_IN_NEW_TAB && parent is ProjectViewModel source && data is string relativePath)
         {

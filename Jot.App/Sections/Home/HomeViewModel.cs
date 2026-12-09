@@ -18,6 +18,7 @@ public partial class HomeViewModel(
     ISendMessage mainWindow,
     ISettingsService settingsService,
     IProjectService projectService,
+    IProjectContentService content,
     IPluginDispatcher plugins) : PageViewModel(mainWindow)
 {
     /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>
@@ -39,6 +40,7 @@ public partial class HomeViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProjectCountText))]
+    [NotifyPropertyChangedFor(nameof(ShowsCards))]
     private bool hasNoProjects = true;
 
     /// <summary>"1 project", "4 projects".</summary>
@@ -60,6 +62,8 @@ public partial class HomeViewModel(
     {
         _skipped.Clear();
         Scan();
+        if (IsSearching)
+            _ = SearchAsync(TimeSpan.Zero);
     }
 
     /// <summary>Looks again on coming back to the list, which may be out of date. A question that is open is left as it is.</summary>
@@ -158,6 +162,7 @@ public partial class HomeViewModel(
         }
 
         IsNewProjectVisible = false;
+        ClearSearch();
         Scan();
 
         var folderName = ProjectNaming.Normalize(typed.Trim());

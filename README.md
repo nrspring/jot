@@ -11,6 +11,7 @@ back them up, sync them or open them in any other program. Next to notes, Jot sh
 - **Tabs** keep several projects and files open, and Jot reopens them next time.
 - **Room for your notes.** A compact layout gives most of the window to what you are reading or writing.
 - **Links between notes** with `[[Title]]`, and notes shown inside other notes with `![[Title]]`.
+- **Search** every project at once, by name or by what is written in your notes.
 - **Checklists** you can tick, **pictures, stars** and drag and drop.
 - **Tables** edited as a grid, or pasted straight from a spreadsheet.
 - **Paste from web pages** and documents, keeping headings, lists, tables and links.
@@ -69,6 +70,25 @@ folder as a card.
 - The circular arrow looks for projects added outside Jot. If you drop a folder into your notes folder, press it and
   Jot asks about the folder it didn't create: rename it to a folder name Jot likes (the original name is kept as the
   project's title), keep its current name, or decide later.
+
+### Searching
+
+The Projects screen has a box that searches every project at once. The cursor is already in it on a new tab, and
+`Ctrl+Shift+F` takes you to it from anywhere: on a project's tab it opens a new one. Results replace the project cards as
+you type, and `Esc` brings the cards back.
+
+- **What is searched:** project names, the titles and names of all files, and the text of notes and other text files.
+  Pictures, PDFs, workbooks and web pages are found by name only, as are text files over 512 KB.
+- **What matches:** every word has to be somewhere in the file, whatever the capitals. Put words in quotes to find them
+  together (`"oak worktop"`).
+- **Order:** projects, then files whose title or name has all the words, then files where some are in the text. The most
+  recently changed come first. The list stops at 200.
+- **Opening:** click a result, or choose it with the arrow keys and press `Enter`. The tab becomes that project with the
+  file open. `Ctrl`+click, `Ctrl+Enter`, a middle click or right-click **Open in new tab** keeps your results in this tab.
+- **Files kept online** by OneDrive and the like are not downloaded to be searched: they are found by their file names,
+  and the results say how many there were.
+
+Nothing is indexed, so the first search after starting your computer can be slow with thousands of notes.
 
 ### Working in a project
 
@@ -736,12 +756,12 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | Folder | What it is |
 |---|---|
 | `Jot.App` | The Avalonia application: windows, screens and view models. |
-| `Jot.Services` | Everything that isn't screen: projects and files, notes and exporting, settings, the plugin runtime, logging. |
+| `Jot.Services` | Everything that isn't screen: projects and files, notes, searching and exporting, settings, the plugin runtime, logging. |
 | `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm`, `Jot.Validation` | Small shared libraries the app uses. |
-| `Jot.Tests` | Checks for tables, links, exporting, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.
