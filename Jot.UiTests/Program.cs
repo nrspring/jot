@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Jot.App.Sections.Project;
@@ -151,6 +152,11 @@ try
     Equal("with it selected", "Kitchen plan", app.Project.SelectedNode?.Name);
     Move("Empty", "elm");
     Equal("and one whose folder is moved", Path.Combine("elm", "empty", "plan.md"), app.Project.DocumentPath);
+
+    // ----- The file list never scrolls sideways, so it always shows the left of its names. -----
+    var treeScroller = app.Named<Control>("FileTree").GetVisualDescendants().OfType<ScrollViewer>().First();
+    Equal("the file list doesn't scroll sideways", ScrollBarVisibility.Disabled, treeScroller.HorizontalScrollBarVisibility);
+    Equal("and is at the left", 0.0, treeScroller.Offset.X);
 }
 catch (Exception ex)
 {

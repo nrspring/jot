@@ -120,6 +120,7 @@
 					<TreeView x:Name="FileTree" Grid.Row="2"
 							  Margin="4"
 							  SelectionMode="Multiple"
+							  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
 							  DragDrop.AllowDrop="True"
 							  ItemsSource="{Binding Tree}"
 							  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
