@@ -1,4 +1,4 @@
-Version 1.1.0 - 
+Version 2.0.0 - Wednesday, December 9th, 2026
 - Added: Zoom for notes
 - Added: Paste HTML in to MD documents
 - Added: Right click to open folder in windows explorer
