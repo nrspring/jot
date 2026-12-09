@@ -949,10 +949,71 @@ try
     }
 
     Equal("can be called off", true, cancelled);
+
+    // What a search has read is kept, and read again only for a file that has changed.
+    var cache = new SearchTextCache();
+    var cached = new ProjectSearch(new ProjectContentService(useRecycleBin: false), cache);
+    var cachedHits = new List<SearchHit>();
+    string Cached(string query)
+    {
+        cachedHits.Clear();
+        cached.Run(projects, query, cachedHits.Add);
+        return string.Join(", ", cachedHits.Select(x => x.RelativePath?.Replace('\\', '/') ?? x.Project.Name));
+    }
+
+    var before = Cached("walnut");
+    Equal("the same words again, from what was kept", before, Cached("walnut"));
+    var tool = Put("home/tools.md", "# Tools\n\nwalnut mallet\n");
+    Equal("a new file is found", true, Cached("walnut").Contains("tools.md"));
+    File.WriteAllText(tool, "# Tools\n\nbeech mallet and a few more words\n");
+    File.SetLastWriteTimeUtc(tool, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+    Equal("a file that has changed is read again", false, Cached("walnut").Contains("tools.md"));
+    Equal("and its new text is found", true, Cached("beech").Contains("tools.md"));
+    cache.Clear();
+    Equal("a cleared cache reads again and finds the same", before.Contains("long.md"), Cached("walnut").Contains("long.md"));
+    Find("oak");
+    Equal("the same results, in the same order, with or without what was kept", Names(), Cached("oak"));
+    Equal("and again from what is kept", Names(), Cached("oak"));
 }
 finally
 {
     Directory.Delete(searched, recursive: true);
+}
+
+// ----- One file's entry, without listing the folder. -----
+var described = Directory.CreateTempSubdirectory("jot-describe-").FullName;
+try
+{
+    var content = new ProjectContentService(useRecycleBin: false);
+    Directory.CreateDirectory(Path.Combine(described, "kitchen"));
+    File.WriteAllText(Path.Combine(described, "kitchen", "plan.md"), "# Kitchen plan\n\ntext");
+    File.WriteAllText(Path.Combine(described, "kitchen", "plain.md"), "no heading");
+    File.WriteAllText(Path.Combine(described, "kitchen", "folder.json"), "{ \"Name\": \"The Kitchen\" }");
+    File.WriteAllText(Path.Combine(described, "kitchen", "notes.txt"), "x");
+    File.WriteAllText(Path.Combine(described, "project.json"), "{ \"Name\": \"Home\" }");
+    content.SetStarred(described, "kitchen/plan.md", true);
+
+    string Entry(string path) => content.Describe(described, path) is { } e ? $"{e.Name}|{e.DisplayName}|{e.IsFolder}|{e.IsStarred}" : "none";
+    string Listed(string path) => content.List(described, Path.GetDirectoryName(path) ?? string.Empty).Entries
+        .Where(x => x.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase))
+        .Select(e => $"{e.Name}|{e.DisplayName}|{e.IsFolder}|{e.IsStarred}").FirstOrDefault("none");
+
+    Equal("a note by its heading, starred", "plan.md|Kitchen plan|False|True", Entry(Path.Combine("kitchen", "plan.md")));
+    Equal("a note without a heading", "plain.md|plain|False|False", Entry(Path.Combine("kitchen", "plain.md")));
+    Equal("another file by its name", "notes.txt|notes.txt|False|False", Entry(Path.Combine("kitchen", "notes.txt")));
+    Equal("a folder by its own name", "kitchen|The Kitchen|True|False", Entry("kitchen"));
+    foreach (var path in new[] { Path.Combine("kitchen", "plan.md"), Path.Combine("kitchen", "plain.md"), Path.Combine("kitchen", "notes.txt"), "kitchen" })
+        Equal($"the same as the listing: {path}", Listed(path), Entry(path));
+
+    Equal("a file that isn't there", "none", Entry(Path.Combine("kitchen", "gone.md")));
+    Equal("a settings file isn't listed", "none", Entry(Path.Combine("kitchen", "folder.json")));
+    Equal("nor the project's", "none", Entry("project.json"));
+    Equal("the project itself", "none", Entry(string.Empty));
+    Equal("outside the project", "none", Entry(Path.Combine("..", "elsewhere.md")));
+}
+finally
+{
+    Directory.Delete(described, recursive: true);
 }
 
 // ----- Text files that aren't UTF-8 come through a save unchanged. -----

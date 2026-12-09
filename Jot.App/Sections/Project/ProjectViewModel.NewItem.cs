@@ -215,6 +215,7 @@ public partial class ProjectViewModel
         // If the folder hasn't been read yet, opening it reads the new item along with the rest.
         parent.AddChild(created);
         _treeVersion++;
+        ForgetLinks();
         parent.IsExpanded = true;
 
         if (FindNode(newPath, expand: false) is { } node)

@@ -16,6 +16,14 @@ public interface IProjectContentService
     FolderListing List(string projectPath, string relativePath);
 
     /// <summary>
+    /// How <see cref="List"/> shows one file or folder, without reading the rest of the folder it is in: for finding out a
+    /// note's title after it is saved. Null when it isn't there, or isn't something a listing shows.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file or folder, relative to the project folder.</param>
+    ProjectEntry? Describe(string projectPath, string relativePath);
+
+    /// <summary>
     /// A summary of what <see cref="List"/> would show for a folder, made without opening any file, so it is cheap enough
     /// to ask for again and again to notice changes made by other programs. It differs once something in the folder has been
     /// added, removed or renamed, a note has been written to, a folder has got a new name or its first item, or the

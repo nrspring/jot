@@ -95,7 +95,7 @@ public partial class ProjectViewModel
                 if (!link.Contains(':'))
                     path = Path.GetFullPath(Uri.UnescapeDataString(link), folder);
             }
-            else if (new NoteLinks(content, Project.Path).Find(match.Groups["name"].Value, Path.GetDirectoryName(DocumentPath) ?? string.Empty) is { Kind: FileKind.Image } target)
+            else if (Links().Find(match.Groups["name"].Value, Path.GetDirectoryName(DocumentPath) ?? string.Empty) is { Kind: FileKind.Image } target)
             {
                 path = Path.GetFullPath(Path.Combine(Project.Path, target.RelativePath));
             }
@@ -113,11 +113,39 @@ public partial class ProjectViewModel
 
     /// <summary>The text as the formatted view draws it. Notes it links to or shows are looked up afresh each time, so it always matches what is in the project.</summary>
     private string ForDisplay(string text) =>
-        NoteMarkdown.ForDisplay(text, new NoteLinks(content, Project.Path), DocumentPath ?? string.Empty);
+        NoteMarkdown.ForDisplay(text, Links(), DocumentPath ?? string.Empty);
 
     /// <summary>Text of the open note as it goes into an exported page.</summary>
     public string ForExport(string text) =>
-        NoteMarkdown.ForExport(text, new NoteLinks(content, Project.Path), DocumentPath ?? string.Empty);
+        NoteMarkdown.ForExport(text, Links(), DocumentPath ?? string.Empty);
+
+    /// <summary>
+    /// How long what <see cref="NoteLinks"/> found is kept. It is dropped sooner whenever Jot adds, renames, moves, deletes or
+    /// retitles something, or reads the tree again, and when the window is brought back to the front; this is only for
+    /// changes that Jot can't see, such as another tab of the same project.
+    /// </summary>
+    private static readonly TimeSpan LinksKeptFor = TimeSpan.FromSeconds(10);
+
+    private NoteLinks? _links;
+    private DateTime _linksMadeAt;
+
+    /// <summary>
+    /// The finder of the project's files that links name. Listing the project's folders is the costly part of drawing a note
+    /// that has links, or a table with pictures, so one finder is kept and used until something changes.
+    /// </summary>
+    private NoteLinks Links()
+    {
+        if (_links is null || DateTime.UtcNow - _linksMadeAt > LinksKeptFor)
+        {
+            _links = new NoteLinks(content, Project.Path);
+            _linksMadeAt = DateTime.UtcNow;
+        }
+
+        return _links;
+    }
+
+    /// <summary>Drops what the finder has found, because the project's files or their titles have changed.</summary>
+    private void ForgetLinks() => _links = null;
 
     /// <summary>The notes a link typed into the open note can lead to: all of the project's, except this one.</summary>
     public IReadOnlyList<NoteLinks.Target> NotesToLink() => new NoteLinks(content, Project.Path).Notes()

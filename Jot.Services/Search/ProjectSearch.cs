@@ -10,8 +10,17 @@ namespace Jot.Services.Search;
 /// A file matches when each word is somewhere in it, whatever the capitals. Nothing is indexed: the files are read as
 /// they are searched.
 /// </summary>
-public sealed class ProjectSearch(IProjectContentService content)
+public sealed class ProjectSearch(IProjectContentService content, SearchTextCache? cache = null)
 {
+    /// <summary>What has been read from files, so a search that only adds a letter to the last one reads nothing again.</summary>
+    private readonly SearchTextCache _cache = cache ?? new SearchTextCache();
+
+    /// <summary>How many files are read at once. Files on a synced or network drive are slow one at a time, not for want of processors.</summary>
+    private static readonly int Workers = Math.Clamp(Environment.ProcessorCount, 2, 8);
+
+    /// <summary>How many files are read before their results are given. Each chunk is read at once, then given in order, so a search that fills up stops early.</summary>
+    private const int ChunkSize = 64;
+
     /// <summary>The most results given. Past this the words are too common to be worth listing.</summary>
     public const int MaxResults = 200;
 
@@ -89,44 +98,95 @@ public sealed class ProjectSearch(IProjectContentService content)
 
         // Names first, which is quick: only the matching files and the first lines of notes are read.
         var rest = new List<(Candidate Candidate, string Title)>();
-        foreach (var candidate in files)
+        InChunks(files, candidate => Look(candidate, terms), (candidate, probe) =>
         {
-            cancel.ThrowIfCancellationRequested();
             if (stopped)
-                break;
+                return false;
 
-            var file = candidate.File;
-            var isNote = FileKinds.Of(file.Name) == FileKind.Note;
-            var online = IsOnlineOnly(file);
+            switch (probe.Outcome)
+            {
+                case Outcome.Hit:
+                    Give(probe.Hit!);
+                    break;
+                case Outcome.OnlineOnly:
+                    onlineOnly++;
+                    break;
+                case Outcome.Later:
+                    rest.Add((candidate, probe.Title));
+                    break;
+            }
 
-            // Reading a file that is only online would download it.
-            var title = !isNote ? file.Name
-                : (online ? null : ProjectContentService.ReadNoteHeading(file)) ?? Path.GetFileNameWithoutExtension(file.Name);
-
-            // A note's ".md" isn't part of its name, or searching for "md" would find every note.
-            var name = isNote ? Path.GetFileNameWithoutExtension(file.Name) : file.Name;
-            if (terms.All(x => Has(title, x) || Has(name, x)))
-                Give(Hit(candidate, title, online ? null : TextOf(candidate), terms));
-            else if (online && HasText(file))
-                onlineOnly++;
-            else if (!online)
-                rest.Add((candidate, title));
-        }
+            return true;
+        }, cancel);
 
         // Then what is in them.
-        foreach (var (candidate, title) in rest)
+        InChunks(rest, item => Dig(item.Candidate, item.Title, terms), (_, hit) =>
         {
-            cancel.ThrowIfCancellationRequested();
             if (stopped)
-                break;
+                return false;
 
-            if (TextOf(candidate) is { } text
-                && terms.All(x => Has(title, x) || Has(Path.GetFileNameWithoutExtension(candidate.File.Name), x) || Has(text, x)))
-                Give(Hit(candidate, title, text, terms));
-        }
+            if (hit is not null)
+                Give(hit);
+
+            return true;
+        }, cancel);
 
         return new SearchSummary(count, stopped, onlineOnly);
     }
+
+    private enum Outcome { Nothing, Hit, OnlineOnly, Later }
+
+    private readonly record struct Probe(Outcome Outcome, string Title, SearchHit? Hit);
+
+    /// <summary>
+    /// Does <paramref name="work"/> on each item, a chunk at a time with the files of a chunk read at once, and gives the
+    /// results to <paramref name="give"/> in the order of the items, until it says to stop.
+    /// </summary>
+    private static void InChunks<TItem, TResult>(IReadOnlyList<TItem> items, Func<TItem, TResult> work, Func<TItem, TResult, bool> give, CancellationToken cancel)
+    {
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Workers, CancellationToken = cancel };
+        for (var start = 0; start < items.Count; start += ChunkSize)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var count = Math.Min(ChunkSize, items.Count - start);
+            var results = new TResult[count];
+            Parallel.For(0, count, options, i => results[i] = work(items[start + i]));
+            for (var i = 0; i < count; i++)
+            {
+                if (!give(items[start + i], results[i]))
+                    return;
+            }
+        }
+    }
+
+    /// <summary>The first look at a file: whether its title or name has every word, which needs only a note's first lines.</summary>
+    private Probe Look(Candidate candidate, IReadOnlyList<string> terms)
+    {
+        var file = candidate.File;
+        var isNote = FileKinds.Of(file.Name) == FileKind.Note;
+        var online = IsOnlineOnly(file);
+
+        // Reading a file that is only online would download it.
+        var title = !isNote ? file.Name
+            : (online ? null : _cache.Heading(file, ProjectContentService.ReadNoteHeading)) ?? Path.GetFileNameWithoutExtension(file.Name);
+
+        // A note's ".md" isn't part of its name, or searching for "md" would find every note.
+        var name = isNote ? Path.GetFileNameWithoutExtension(file.Name) : file.Name;
+        if (terms.All(x => Has(title, x) || Has(name, x)))
+            return new Probe(Outcome.Hit, title, Hit(candidate, title, online ? null : TextOf(candidate), terms));
+
+        if (online && HasText(file))
+            return new Probe(Outcome.OnlineOnly, title, null);
+
+        return new Probe(online ? Outcome.Nothing : Outcome.Later, title, null);
+    }
+
+    /// <summary>The second look, at the text of a file whose name didn't have every word.</summary>
+    private SearchHit? Dig(Candidate candidate, string title, IReadOnlyList<string> terms) =>
+        TextOf(candidate) is { } text
+            && terms.All(x => Has(title, x) || Has(Path.GetFileNameWithoutExtension(candidate.File.Name), x) || Has(text, x))
+                ? Hit(candidate, title, text, terms)
+                : null;
 
     private static SearchHit Hit(Candidate candidate, string title, string? text, IReadOnlyList<string> terms) =>
         new(candidate.Project, Path.GetRelativePath(candidate.Project.Path, candidate.File.FullName), Mark(title, terms), candidate.Folder,
@@ -138,7 +198,7 @@ public sealed class ProjectSearch(IProjectContentService content)
     /// <summary>A file's text, or null when it has none to search: not a text file, too large to show, or unreadable.</summary>
     private string? TextOf(Candidate candidate) =>
         HasText(candidate.File)
-            ? content.ReadFile(candidate.Project.Path, Path.GetRelativePath(candidate.Project.Path, candidate.File.FullName)).Text
+            ? _cache.Text(candidate.File, () => content.ReadFile(candidate.Project.Path, Path.GetRelativePath(candidate.Project.Path, candidate.File.FullName)).Text)
             : null;
 
     /// <summary>True for a file that a sync service, such as OneDrive, keeps online and fetches when it is read.</summary>

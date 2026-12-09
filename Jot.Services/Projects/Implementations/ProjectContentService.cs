@@ -46,11 +46,7 @@ public partial class ProjectContentService : IProjectContentService
                 if (IsHidden(item) || IsSettingsFile(item, isRoot))
                     continue;
 
-                var relative = Path.GetRelativePath(root, item.FullName);
-                var isStarred = starred.Contains(StarKey(relative));
-                entries.Add(item is DirectoryInfo directory
-                    ? new ProjectEntry(item.Name, ReadDisplayName(directory), relative, true, item.LastWriteTime, 0, HasVisibleChildren(directory), isStarred)
-                    : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false, isStarred));
+                entries.Add(EntryOf(item, root, starred));
             }
 
             return new FolderListing(entries
@@ -62,6 +58,36 @@ public partial class ProjectContentService : IProjectContentService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new FolderListing([], $"Jot couldn't read this folder: {ex.Message}");
+        }
+    }
+
+    /// <summary>How a file or folder is listed: its title, whether it is starred, and so on.</summary>
+    private static ProjectEntry EntryOf(FileSystemInfo item, string root, HashSet<string> starred)
+    {
+        var relative = Path.GetRelativePath(root, item.FullName);
+        var isStarred = starred.Contains(StarKey(relative));
+        return item is DirectoryInfo directory
+            ? new ProjectEntry(item.Name, ReadDisplayName(directory), relative, true, item.LastWriteTime, 0, HasVisibleChildren(directory), isStarred)
+            : new ProjectEntry(item.Name, ReadNoteTitle((FileInfo)item), relative, false, item.LastWriteTime, ((FileInfo)item).Length, false, isStarred);
+    }
+
+    public ProjectEntry? Describe(string projectPath, string relativePath)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        try
+        {
+            FileSystemInfo item = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            var isRoot = string.Equals(Path.GetDirectoryName(path), root, StringComparison.OrdinalIgnoreCase);
+            if (!item.Exists || IsHidden(item) || IsSettingsFile(item, isRoot))
+                return null;
+
+            return EntryOf(item, root, ReadStarred(root));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

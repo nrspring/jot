@@ -19,6 +19,9 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         return result;
     }
 
+    // Asked after each save, and a miss isn't an error, so nothing is logged.
+    public ProjectEntry? Describe(string projectPath, string relativePath) => inner.Describe(projectPath, relativePath);
+
     // Asked every few seconds, so nothing is logged.
     public string? Stamp(string projectPath, string relativePath) => inner.Stamp(projectPath, relativePath);
 

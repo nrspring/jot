@@ -41,6 +41,9 @@ public partial class HomeViewModel
 
     private CancellationTokenSource? _search;
 
+    /// <summary>What searching has read from files. Typing one more letter then reads nothing again; it is let go when the box is emptied.</summary>
+    private readonly SearchTextCache _searchCache = new();
+
     [ObservableProperty]
     private string searchText = string.Empty;
 
@@ -86,6 +89,7 @@ public partial class HomeViewModel
             Results.Clear();
             SearchStatus = string.Empty;
             IsSearching = false;
+            _searchCache.Clear();
             return;
         }
 
@@ -99,7 +103,7 @@ public partial class HomeViewModel
             var projects = Projects.ToList();
 
             // Results are shown as they turn up. Those of a search that has been replaced are dropped.
-            var summary = await Task.Run(() => new ProjectSearch(content).Run(projects, query,
+            var summary = await Task.Run(() => new ProjectSearch(content, _searchCache).Run(projects, query,
                 hit => Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested)

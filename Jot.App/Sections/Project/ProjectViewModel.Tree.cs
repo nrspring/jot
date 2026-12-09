@@ -170,6 +170,7 @@ public partial class ProjectViewModel
     private void RebuildTree(Func<string, string>? remap = null, string? alsoExpand = null, bool keepEdits = false)
     {
         remap ??= static path => path;
+        ForgetLinks();
         var selectedPath = SelectedNode is { IsPlaceholder: false } selected ? remap(selected.RelativePath) : string.Empty;
         var expanded = new List<string>();
         CollectExpanded(_root, expanded);
@@ -289,6 +290,7 @@ public partial class ProjectViewModel
 
     private void ApplyOutsideChanges(List<(FolderNode Node, string Stamp, IReadOnlyList<ProjectEntry> Entries)> changed)
     {
+        ForgetLinks();
         var selected = SelectedNode;
 
         // The selected item and the folders it is in stay put, and the rest are reordered round them.

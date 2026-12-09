@@ -252,16 +252,16 @@ public partial class ProjectViewModel
     /// <summary>A note is listed by its first heading, which an edit may have changed.</summary>
     private void UpdateTitleFromFile(string path) => ApplyTitle(path, EntryOf(path));
 
-    /// <summary>How the file is listed in its folder now, or null if it isn't. Reads the disk.</summary>
+    /// <summary>How the file is listed in its folder now, or null if it isn't. Reads only that file, not the folder.</summary>
     private ProjectEntry? EntryOf(string path, string? projectPath = null) =>
-        content.List(projectPath ?? Project.Path, Path.GetDirectoryName(path) ?? string.Empty).Entries
-            .FirstOrDefault(x => x.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        content.Describe(projectPath ?? Project.Path, path);
 
     private void ApplyTitle(string path, ProjectEntry? entry)
     {
         if (entry is null)
             return;
 
+        ForgetLinks();
         DocumentTitle = entry.DisplayName;
         if (FindNode(path, expand: false) is { } node)
         {
@@ -313,6 +313,8 @@ public partial class ProjectViewModel
     /// </summary>
     public void ReloadIfChangedOnDisk()
     {
+        // Coming back to the window, other programs may have added, renamed or retitled files.
+        ForgetLinks();
         if (DocumentPath is not { } path || IsLoadingMedia || IsDirty)
             return;
 
