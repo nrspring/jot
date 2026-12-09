@@ -67,6 +67,7 @@ public partial class ProjectView : UserControl
         }, RoutingStrategies.Tunnel);
 
         SetUpTreeDragging();
+        SetUpShortcuts();
         NoteViewer.ContextRequested += OnNoteContextRequested;
         NoteViewer.Plugins.Plugins.Add(new NoteInlines());
         NoteViewer.PropertyChanged += (_, e) =>
@@ -874,6 +875,7 @@ public partial class ProjectView : UserControl
     private void CloseOverlays()
     {
         LinkPicker.Dismiss();
+        QuickOpen.Dismiss();
         TableEditor.Dismiss();
     }
 

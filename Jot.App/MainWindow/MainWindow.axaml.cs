@@ -43,15 +43,38 @@ public partial class MainWindow : Window
     private void OnPluginStatusExited(object? sender, PointerEventArgs e) =>
         (DataContext as MainWindowViewModel)?.PluginStatus.PointerLeft();
 
+    /// <summary>
+    /// The shortcuts that work anywhere in the window. They are listed in <see cref="ShortcutHelp"/>, which is what the footer's
+    /// help button shows. Those that belong to a project (editing, going to a file, renaming) are the project page's own.
+    /// </summary>
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0
-            || DataContext is not MainWindowViewModel viewModel)
+        if (DataContext is not MainWindowViewModel viewModel || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+            return;
+
+        var command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        if (e.Key == Key.F1 && e.KeyModifiers == KeyModifiers.None)
+            viewModel.ToggleShortcuts();
+        else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && viewModel.IsShortcutsOpen)
+            viewModel.IsShortcutsOpen = false;
+        else if (!command)
+            return;
+        else if (e.Key == Key.F && shift)
+            _ = viewModel.Search();
+        else if (e.Key == Key.T && !shift)
+            _ = viewModel.NewTabShortcut();
+        else if (e.Key == Key.W && !shift)
+            _ = viewModel.CloseTabShortcut();
+        else if (e.Key == Key.Tab)
+            viewModel.CycleTabShortcut(forward: !shift);
+        else if (e.Key is Key.PageDown or Key.PageUp && !shift)
+            viewModel.CycleTabShortcut(forward: e.Key == Key.PageDown);
+        else
             return;
 
         e.Handled = true;
-        _ = viewModel.Search();
     }
 
     // Posted, because a window being maximized reports its new size before it reports that it is maximized.

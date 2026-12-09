@@ -544,6 +544,9 @@
 		<!-- Where a link should lead, over the note or the table grid, whichever asked. -->
 		<project:LinkPickerView x:Name="LinkPicker" ZIndex="7" IsVisible="False" />
 
+		<!-- Which note or file to go to (Ctrl+P). -->
+		<project:QuickOpenView x:Name="QuickOpen" ZIndex="7" IsVisible="False" />
+
 		<!-- A toast: something that went wrong in passing, over the bottom corner for a few seconds. -->
 		<Border x:Name="Toast" Classes.beside-page="{Binding IsHtmlVisible}"
 				IsVisible="{Binding ToastMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

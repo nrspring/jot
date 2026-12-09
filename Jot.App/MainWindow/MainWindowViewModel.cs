@@ -370,6 +370,30 @@ public partial class MainWindowViewModel(
         await LoadPage(IsAdministrationOpen ? SectionConstants.PROJECT : SectionConstants.ADMINISTRATION);
     }
 
+    /// <summary>True while the footer's list of keyboard shortcuts is showing.</summary>
+    [ObservableProperty]
+    private bool isShortcutsOpen;
+
+    [RelayCommand]
+    public void ToggleShortcuts() => IsShortcutsOpen = !IsShortcutsOpen;
+
+    /// <summary>The tab shortcuts work on the tabs, so only while they are what is showing and nothing is being asked.</summary>
+    private bool TabsAreShowing => _projectTabs is not null && !IsAdministrationOpen && !IsSpinning && !IsNotesRootPromptVisible;
+
+    /// <summary>Ctrl+T: another tab.</summary>
+    public Task NewTabShortcut() => TabsAreShowing ? _projectTabs!.NewTab() : Task.CompletedTask;
+
+    /// <summary>Ctrl+W: closes the tab showing. One that can't be saved stays open, and says why.</summary>
+    public Task CloseTabShortcut() =>
+        TabsAreShowing && _projectTabs!.Selected is { } tab ? _projectTabs.Close(tab) : Task.CompletedTask;
+
+    /// <summary>Ctrl+Tab and Ctrl+Shift+Tab: the next tab or the one before, going round.</summary>
+    public void CycleTabShortcut(bool forward)
+    {
+        if (TabsAreShowing)
+            _projectTabs!.SelectNeighbour(forward ? 1 : -1);
+    }
+
     /// <summary>Goes to a search box, from anywhere: this tab's if it is a list of projects, otherwise a new tab's.</summary>
     [RelayCommand]
     public async Task Search()

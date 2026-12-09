@@ -22,7 +22,7 @@
 		</Border>
 
 		<!-- The footer: the way into Administration and back out of it, and the version. -->
-		<Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="6,0,4,0" Height="24" ColumnSpacing="6">
+		<Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="6,0,4,0" Height="24" ColumnSpacing="6">
 			<Button Classes="ghost" Padding="8,2" FontSize="11"
 					IsVisible="{Binding IsAdministrationOpen}"
 					Content="← Back to your tabs"
@@ -71,7 +71,55 @@
 				</Border>
 			</Popup>
 			<TextBlock Grid.Column="2" Classes="Caption" FontSize="11" VerticalAlignment="Center" Text="{Binding Version}" />
-			<Button Grid.Column="3" Classes="ghost tool" Padding="5,3"
+
+			<!-- Lists the keyboard shortcuts above the button. F1 does the same. Clicking the button while the list is open
+			     closes it: the button is the one place a click doesn't dismiss the list on its own, so that click is the toggle's. -->
+			<Button x:Name="ShortcutsButton" Grid.Column="3" Classes="ghost tool" Padding="5,3"
+					Classes.current="{Binding IsShortcutsOpen}"
+					ToolTip.Tip="Keyboard shortcuts (F1)"
+					Command="{Binding ToggleShortcutsCommand}">
+				<TextBlock Text="?" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+			</Button>
+			<Popup Grid.Column="3"
+				   PlacementTarget="{Binding #ShortcutsButton}" Placement="TopEdgeAlignedRight" VerticalOffset="-4"
+				   IsLightDismissEnabled="True"
+				   OverlayInputPassThroughElement="{Binding #ShortcutsButton}"
+				   IsOpen="{Binding IsShortcutsOpen, Mode=TwoWay}">
+				<Border Classes="Card" Padding="16,14" Width="420">
+					<StackPanel Spacing="10">
+						<TextBlock Classes="Eyebrow" Text="KEYBOARD SHORTCUTS" />
+						<ScrollViewer MaxHeight="440" HorizontalScrollBarVisibility="Disabled">
+							<ItemsControl ItemsSource="{x:Static section:ShortcutHelp.Groups}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate>
+										<StackPanel Spacing="4" Margin="0,0,0,10">
+											<TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Text="{Binding Title}" />
+											<ItemsControl ItemsSource="{Binding Items}">
+												<ItemsControl.ItemTemplate>
+													<DataTemplate>
+														<Grid ColumnDefinitions="140,*" ColumnSpacing="10" Margin="0,2">
+															<Border HorizontalAlignment="Left" VerticalAlignment="Top" Padding="6,1" CornerRadius="4"
+																	Background="{StaticResource CardHoverBrush}"
+																	BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+																<TextBlock FontSize="11" FontFamily="Cascadia Mono,Consolas,monospace"
+																		   Foreground="{StaticResource StrongTextBrush}" Text="{Binding Keys}" />
+															</Border>
+															<TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+																	   Foreground="{StaticResource MutedTextBrush}" Text="{Binding What}" />
+														</Grid>
+													</DataTemplate>
+												</ItemsControl.ItemTemplate>
+											</ItemsControl>
+										</StackPanel>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</ScrollViewer>
+					</StackPanel>
+				</Border>
+			</Popup>
+
+			<Button Grid.Column="4" Classes="ghost tool" Padding="5,3"
 					Classes.current="{Binding IsAdministrationOpen}"
 					ToolTip.Tip="Administration"
 					Command="{Binding ToggleAdministrationCommand}">

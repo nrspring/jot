@@ -272,6 +272,19 @@ public partial class ProjectTabsViewModel(
         _ = SaveThenLookAgainAsync(previous, tab);
     }
 
+    /// <summary>Shows the tab <paramref name="step"/> places along, going round from the last to the first and back.</summary>
+    public void SelectNeighbour(int step)
+    {
+        if (Tabs.Count < 2 || Selected is null)
+            return;
+
+        var index = Tabs.IndexOf(Selected);
+        if (index < 0)
+            return;
+
+        Select(Tabs[((index + step) % Tabs.Count + Tabs.Count) % Tabs.Count]);
+    }
+
     /// <summary>
     /// Saves the tab that was left, then brings the one now showing up to date. In that order, because both can be on the
     /// same project, or the same file.
