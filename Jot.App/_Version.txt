@@ -1,6 +1,8 @@
 Version 1.1.0 - 
 - Added: Zoom for notes
 - Added: Paste HTML in to MD documents
+- Added: Right click to open folder in windows explorer
+- Misc: Large source file cleanup
 
 Version 1.0.0 - Monday, December 7th, 2026
 - Initial release
