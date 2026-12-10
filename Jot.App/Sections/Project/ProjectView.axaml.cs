@@ -88,7 +88,6 @@ public partial class ProjectView : UserControl
         EditorBox.Options.IndentationSize = 2;
         EditorBox.Options.EnableHyperlinks = false;
         EditorBox.Options.EnableEmailHyperlinks = false;
-        DisallowedHtmlMarks.Install(EditorBox, () => _viewModel?.IsMarkdownDocument == true);
         // Pasting is looked at before the editor handles it, because a picture on the clipboard needs saving first.
         EditorBox.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         EditorBox.TextArea.TextEntered += OnEditorTextEntered;

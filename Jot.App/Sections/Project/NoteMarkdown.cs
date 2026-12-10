@@ -209,19 +209,6 @@ public static partial class NoteMarkdown
                 continue;
             }
 
-            // HTML typed in the note (a table, a heading, a "div") is drawn as the Markdown it stands for. Done a block at a time,
-            // and the line numbers kept as they are in the note, which a clicked checklist box or table is found by.
-            if (HtmlInNotes.BlockEnd(lines, number) is { } last)
-            {
-                AddHtmlBlock(output, HtmlInNotes.BlockToMarkdown(lines, number, last), context.Export);
-                number = last;
-                blanks = 0;
-                continue;
-            }
-
-            if (line.Contains('<'))
-                line = OutsideCode(line, HtmlInNotes.Inline);
-
             // Each "<br>" on a line of its own is an empty line.
             if (BreakLine().Match(line) is { Success: true } breaks)
             {
@@ -269,28 +256,6 @@ public static partial class NoteMarkdown
         }
 
         return output;
-    }
-
-    /// <summary>
-    /// Adds what an HTML block came to as Markdown, set apart from what is above and below. As for any table, a bar inside a
-    /// cell is hidden from the viewer's renderer; a checklist box is drawn but can't be clicked, as it isn't a line of the note.
-    /// </summary>
-    private static void AddHtmlBlock(List<string> output, List<string> markdown, bool export)
-    {
-        if (markdown.Count == 0)
-            return;
-
-        if (output.Count > 0 && output[^1].Length > 0)
-            output.Add(string.Empty);
-
-        foreach (var written in markdown)
-        {
-            var line = TaskItem().Replace(written, m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "□" : "▣"));
-            line = LinkBareAddresses(line);
-            output.Add(export ? line : EscapedBar().Replace(line, "$1" + CellBar));
-        }
-
-        output.Add(string.Empty);
     }
 
     /// <summary>Puts the mark in front of what is in a heading row's first cell, after any quote marks, bar and spaces.</summary>

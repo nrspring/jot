@@ -176,15 +176,6 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 - **Where a note opens.** A note you open starts at its top, whatever you had scrolled to in the one before.
 - **Highlighting and line breaks.** `==like this==` is shown highlighted, and `<br>` starts a new line, which is the
   way to get two lines in a table cell. Both are shown as typed inside code.
-- **HTML in a note.** Headings (`<h1>` to `<h6>`), `<p>`, `<div>` and the other page-section tags, lists, `<table>` with
-  its rows and cells, `<blockquote>`, `<pre>`, `<hr>`, and inline `<b>`, `<strong>`, `<i>`, `<em>`, `<s>`, `<del>`,
-  `<mark>`, `<code>`, `<kbd>` and `<a href>` are shown as the Markdown they stand for, in the preview and in exports.
-  Styling only (`<span>`, `<u>`, `<font>`, colours, classes) is dropped and the words kept. Scripts, frames, forms, event
-  attributes and styles never run: a `<script>` or `<iframe>` is shown as the text you typed, and a link that isn't a web
-  or mail address is just its words. While you edit, such a tag is boxed in red with a small **i** in front of it; point
-  at the **i** to read that it isn't allowed and why. Tags in backticks or a code block are left alone. Your file is
-  never changed. Markdown inside an HTML block is not formatted, so
-  `<div>**not bold**</div>` shows its stars, and an HTML table can't be edited in the table editor.
 - **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
   Many other Markdown tools show any number of blank lines as one gap.
 - **Pasting formatted text.** Copy from a web page, an email or a word processor and paste (`Ctrl+V`) into a note:

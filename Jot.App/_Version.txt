@@ -2,9 +2,7 @@ Version 2.1.0
 - Fixed: Performance improvements
 - Added: Setting for time period for file system checks outside the system
 - Fixed: Minor UI tweaks
-- Added: HTML typed in a note (headings, div, tables, bold, links and the like) is shown formatted, without running anything
 - Added: Rename a file from its right-click menu (Rename file…), or with F2 for a file that is not a note; links, pictures and stars follow
-- Added: HTML that a note may not use (a script, a frame, a form) is boxed in red in the editor, with an icon that says why
 
 Version 2.0.0 - Wednesday, December 9th, 2026
 - Added: Zoom for notes

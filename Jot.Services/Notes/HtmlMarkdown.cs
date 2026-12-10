@@ -58,17 +58,6 @@ public static partial class HtmlMarkdown
         return writer.Formatted && markdown.Length > 0 ? markdown : null;
     }
 
-    /// <summary>
-    /// The HTML as Markdown whether or not it has formatting. For HTML typed in a note, where even a plain "div" is to be
-    /// shown as its words. Scripts, frames, forms and the like are left out, as when pasting.
-    /// </summary>
-    public static string ToMarkdown(string html)
-    {
-        var document = new HtmlDocument();
-        document.LoadHtml(html);
-        return string.Join("\n\n", new Writer().Blocks(document.DocumentNode, default));
-    }
-
     /// <summary>Whether Markdown needs lines of its own, rather than going in the middle of one.</summary>
     public static bool IsBlock(string markdown) =>
         markdown.Contains('\n') || markdown.StartsWith('#') || markdown.StartsWith('|') || markdown.StartsWith('>')
