@@ -11,9 +11,10 @@ using Markdig.Syntax.Inlines;
 namespace Jot.Services.Export;
 
 /// <summary>
-/// A note's Markdown as a web page that stands on its own, for exporting. A note can hold anything, so HTML typed in it is
-/// shown as typed (except "&lt;br&gt;", as in the preview), only web and mail links stay links, and the only files put into
-/// the page are pictures from the note's own project.
+/// A note's Markdown as a web page that stands on its own, for exporting. A note can hold anything, so HTML is never passed
+/// through: the tags Jot knows (<see cref="Notes.HtmlInNotes"/>) have already been turned into Markdown by the time it gets
+/// here, and any other HTML typed in a note is shown as typed (except "&lt;br&gt;", as in the preview). Only web and mail links
+/// stay links, and the only files put into the page are pictures from the note's own project.
 /// </summary>
 public static partial class NoteHtml
 {
