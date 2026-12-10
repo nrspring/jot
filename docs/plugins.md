@@ -601,8 +601,7 @@ sections, with the CSS `:target` rule showing the one chosen, works with scripts
 - **No viewer in that place** for a file Jot knows is a workbook (`.xlsx`, `.xlsm`): the viewer says so, in words: "Jot
   has no plugin that can show Excel workbooks here. Open it in Excel to see it.", with the **Open in Excel**
   button. Any other file is as it is today: text if it is text, otherwise the usual message.
-- A viewer can claim any extension but the ones Jot shows itself: `.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`, `.html`,
-  `.htm`. Others, including `.txt` or `.csv`, are shown by the viewer in its place instead of as text. An extension
+- A viewer can claim any extension but the ones Jot shows itself: `.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`. Others, including `.txt` or `.csv`, are shown by the viewer in its place instead of as text. An extension
   that is blank, has more than one segment, or has anything but letters and digits after the dot is dropped and
   logged, as a bad file type is.
 - Two viewers claiming one extension in one place: the one nearest the file wins (a folder's over a project's over the
@@ -1019,7 +1018,7 @@ File viewer plugins (see "File viewer plugins") come next, in this order. None i
     Built as specified, with these details: `ViewFileArgs` carries the project path as a full path, as `CreateFileArgs`
     does; the extensions a viewer lists are trimmed, lowered and de-duplicated, and are dropped, with a line in
     `plugins.log`, when they aren't a dot and one to ten letters or digits or are one Jot shows itself (`.md`, `.png`,
-    `.jpg`, `.jpeg`, `.pdf`, `.html`, `.htm`); a plugin whose `Extensions` throws or hangs is switched off whole and shown
+    `.jpg`, `.jpeg`, `.pdf`; `.html` and `.htm` were on the list until step 34); a plugin whose `Extensions` throws or hangs is switched off whole and shown
     as Failed (and so is a class that is also a file type plugin whose `FileTypes` fails). "Nearest" is the longest place
     path, which works because every viewer in reach is in the file's folder or above it. `ViewAsync` also refuses an
     extension the plugin doesn't claim and a folder outside its place. Tested with the viewers at the notes folder, in
@@ -1278,3 +1277,24 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     restart 44, administration types 9, not allowed 11, remove 41, render, viewers, file types, scope, log levels, new file,
     Excel). The two oldest harnesses (the first loader and dispatcher runs) no longer build, since they were written before
     several constructors changed; what they covered is covered by the later runs.
+34. **Done.** Web pages move out of the app, as workbooks did. `.html` and `.htm` are no longer reserved: a viewer plugin
+    can claim them, and `Jot.Plugins.Html` does. Jot no longer reads a web page file straight into its web view. With no
+    viewer in reach the file shows "Jot has no plugin that can show web pages here. Open it in your browser to see it."
+    and an **Open in browser** button, as a workbook does with Open in Excel.
+
+    The plugin (`HtmlFilePlugin`, with `HtmlPage` doing the work, and HtmlAgilityPack to read the file) shows a cleaned
+    copy: scripts, frames, plugins, `base`, refreshes, event attributes, `srcdoc` and form targets are removed, links that
+    are not web, mail or the project's own are dropped, and a content security policy
+    (`default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'`)
+    stops anything loading from the web. Pictures, style sheets (with their pictures and fonts) from inside the same
+    project are put into the page; anything outside the project, from the web, or over 5 MB (8 MB all together) is left
+    out and counted. Links to other files of the project become `file:` addresses, which Jot opens itself. A bar at the
+    top says what was removed and has **Page** and **Source** links; Source is a `:target` section with the file as
+    written, escaped, up to 2 MB.
+
+    Checked: 27 new checks in `Jot.Tests` (449 pass). In the real app, on throwaway data, with the plugin built into a
+    scratch plugins folder and approved in the popup: the page showed its heading, table, project picture and project
+    style sheet, its two scripts and two web loads reported in the bar, its tracker picture empty, and Source showing the
+    original file; without the plugin, the message and button. Not checked: the page as WebView2 itself draws it (the
+    pictures were drawn by headless Edge from the page the plugin made, laid over Jot's window), clicking Page/Source or a
+    project link inside the live web view, and the plugin approval on a machine that already has other plugins.

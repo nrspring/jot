@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>A Jot plugin that shows web pages (.html, .htm) in the viewer: with scripts removed, nothing loaded from the web, and the page's source a click away.</Description>
+		<Version>1.0.0</Version>
+		<!-- Puts the dependencies in the output beside the plugin, as a plugin loaded on its own needs. -->
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+		<!-- Where a build is copied for trying out: a "plugins" folder, which Jot looks in at startup. Name it with
+		     -p:JotPluginsFolder=D:\Notes\plugins (the notes folder's, a project's, or a folder's) or the environment
+		     variable JOT_PLUGINS_DIR. With neither, nothing is copied. -->
+		<JotPluginsFolder Condition="'$(JotPluginsFolder)' == ''">$(JOT_PLUGINS_DIR)</JotPluginsFolder>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Reads the page to clean it. It is copied beside the plugin, where the plugin's own load context finds it. -->
+		<PackageReference Include="HtmlAgilityPack" Version="1.11.42" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Jot supplies this assembly itself, so it isn't copied next to the plugin. -->
+		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
+	</ItemGroup>
+
+	<Target Name="CopyToJotPlugins" AfterTargets="Build" Condition="'$(JotPluginsFolder)' != ''">
+		<ItemGroup>
+			<!-- The plugin and everything it needs, folders such as runtimes included, but not the contract: Jot supplies that. -->
+			<PluginFile Include="$(OutDir)**\*" Exclude="$(OutDir)Jot.Plugins.dll;$(OutDir)Jot.Plugins.pdb;$(OutDir)*.runtimeconfig*.json" />
+		</ItemGroup>
+		<!-- A copy can fail while Jot is running and has a DLL open; that warns and the build carries on. -->
+		<Copy SourceFiles="@(PluginFile)" DestinationFiles="@(PluginFile->'$(JotPluginsFolder)\$(AssemblyName)\%(RecursiveDir)%(Filename)%(Extension)')" ContinueOnError="WarnAndContinue" />
+	</Target>
+
+</Project>

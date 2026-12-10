@@ -10,7 +10,7 @@ internal static partial class ViewerCheck
     private static partial Regex Extension();
 
     /// <summary>What Jot shows itself, so a viewer may not claim it.</summary>
-    private static readonly string[] Builtin = [".md", ".png", ".jpg", ".jpeg", ".pdf", ".html", ".htm"];
+    private static readonly string[] Builtin = [".md", ".png", ".jpg", ".jpeg", ".pdf"];
 
     /// <summary>The extensions that can be used, in lower case and in order without repeats, and a reason for each one that can't.</summary>
     public static (List<string> Valid, List<string> Dropped) Check(IReadOnlyList<string?>? listed)

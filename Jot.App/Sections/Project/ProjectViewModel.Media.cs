@@ -37,10 +37,13 @@ public partial class ProjectViewModel
     /// <summary>What a workbook shows when no viewer plugin in reach can show it.</summary>
     public const string NoViewerMessage = "Jot has no plugin that can show Excel workbooks here. Open it in Excel to see it.";
 
-    /// <summary>A workbook, and no viewer plugin in reach of it: it says so, and offers Excel.</summary>
-    public bool HasNoViewer => IsSpreadsheet && !IsViewerPage && DocumentError is null;
+    /// <summary>What a web page shows when no viewer plugin in reach can show it.</summary>
+    public const string NoPageViewerMessage = "Jot has no plugin that can show web pages here. Open it in your browser to see it.";
 
-    /// <summary>A web page: shown in a browser view, never edited here.</summary>
+    /// <summary>A workbook or web page, and no viewer plugin in reach of it: it says so, and offers the program that can open it.</summary>
+    public bool HasNoViewer => (IsSpreadsheet || IsHtml) && !IsViewerPage && DocumentError is null;
+
+    /// <summary>A web page, which a viewer plugin shows and which is never edited here. Without one in reach it is not shown.</summary>
     public bool IsHtml => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Html;
 
     /// <summary>
@@ -55,11 +58,11 @@ public partial class ProjectViewModel
     /// <summary>The open file is shown by a viewer plugin: its page goes in the web view, and the file is never edited here.</summary>
     public bool IsViewerPage => DocumentPath is not null && _viewer is not null;
 
-    /// <summary>The Open button: for a file a viewer shows that isn't a workbook, which has its own Open in Excel.</summary>
-    public bool CanOpenInApp => IsViewerPage && !IsSpreadsheet;
+    /// <summary>The Open button: for a file a viewer shows that isn't a workbook or a web page, which have their own Open in Excel and Open in browser.</summary>
+    public bool CanOpenInApp => IsViewerPage && !IsSpreadsheet && !IsHtml;
 
     /// <summary>The page is ready to be shown.</summary>
-    public bool IsHtmlView => (IsHtml || IsViewerPage) && DocumentError is null && !IsLoadingMedia;
+    public bool IsHtmlView => IsViewerPage && DocumentError is null && !IsLoadingMedia;
 
     /// <summary>
     /// The page is on screen. The browser view is a window of its own that sits on top of anything Jot draws over it, so
@@ -67,7 +70,7 @@ public partial class ProjectViewModel
     /// </summary>
     public bool IsHtmlVisible => IsHtmlView && !IsNewItemVisible && !IsReviewVisible && !IsDeleteVisible;
 
-    /// <summary>The full path of the page to show, or null when none is open. The browser view reads the file from here, so the pictures and styles beside it load.</summary>
+    /// <summary>The full path of the page to show, or null when none is open. It is the page a viewer plugin made, in a cache folder of Jot's own.</summary>
     [ObservableProperty]
     private string? htmlFilePath;
 
@@ -109,24 +112,8 @@ public partial class ProjectViewModel
         var fullPath = Path.Combine(Project.Path, relativePath);
         _mediaWriteUtc = File.GetLastWriteTimeUtc(fullPath);
 
-        // A page is read by the browser view itself, from where it is, so it isn't loaded here.
-        if (FileKinds.Of(relativePath) == FileKind.Html)
-        {
-            if (!File.Exists(fullPath))
-                DocumentError = "This file no longer exists. Refresh to see what is there now.";
-
-            RaiseViewState();
-            if (DocumentError is null)
-            {
-                HtmlFilePath = fullPath;
-                HtmlVersion++;
-            }
-
-            return;
-        }
-
-        // A workbook is shown by a viewer plugin. With none in reach there is nothing to read it for: the page says so.
-        if (_viewer is null && FileKinds.Of(relativePath) == FileKind.Spreadsheet)
+        // A workbook or a web page is shown by a viewer plugin. With none in reach there is nothing to read it for: the page says so.
+        if (_viewer is null && FileKinds.Of(relativePath) is FileKind.Spreadsheet or FileKind.Html)
         {
             if (!File.Exists(fullPath))
                 DocumentError = "This file no longer exists. Refresh to see what is there now.";

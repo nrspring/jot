@@ -367,10 +367,19 @@
 									</ItemsControl.ItemTemplate>
 								</ItemsControl>
 							</ScrollViewer>
-							<!-- A workbook no viewer plugin can show: say so, and offer Excel. -->
+							<!-- A workbook or web page no viewer plugin can show: say so, and offer Excel or the browser. -->
 							<StackPanel IsVisible="{Binding HasNoViewer}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="16">
-								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" Text="{x:Static project:ProjectViewModel.NoViewerMessage}" />
-								<Button Classes="accent compact" HorizontalAlignment="Center"
+								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsSpreadsheet}" Text="{x:Static project:ProjectViewModel.NoViewerMessage}" />
+								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsHtml}" Text="{x:Static project:ProjectViewModel.NoPageViewerMessage}" />
+								<Button Classes="accent compact" HorizontalAlignment="Center" IsVisible="{Binding IsHtml}"
+										ToolTip.Tip="Open this page in your browser, with its scripts and links working"
+										Command="{Binding OpenInBrowserCommand}">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.Globe}" />
+										<TextBlock Text="Open in browser" />
+									</StackPanel>
+								</Button>
+								<Button Classes="accent compact" HorizontalAlignment="Center" IsVisible="{Binding IsSpreadsheet}"
 										ToolTip.Tip="Edit this workbook in Excel. Changes show here when you come back."
 										Command="{Binding OpenInExcelCommand}">
 									<StackPanel Orientation="Horizontal" Spacing="8">

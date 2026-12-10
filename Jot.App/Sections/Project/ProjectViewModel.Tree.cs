@@ -215,11 +215,10 @@ public partial class ProjectViewModel
             return;
         }
 
-        // Read the document again only if it changed meanwhile, or is a page whose place on disk changed (the browser view
-        // reads it from there). Otherwise what is on screen stays as it is: the same sheet, the same pages, the same place.
+        // Read the document again only if it changed meanwhile. Otherwise what is on screen stays as it is: the same sheet, the same pages, the same place.
         var name = FindNode(DocumentPath, expand: false)?.Name ?? FileLabel(DocumentPath);
         if (!(keepEdits && IsDirty)
-            && (HasChangedOnDisk(full) || (IsHtml && !string.Equals(HtmlFilePath, full, StringComparison.OrdinalIgnoreCase))))
+            && HasChangedOnDisk(full))
         {
             OpenDocument(DocumentPath, name);
             return;

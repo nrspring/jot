@@ -8,6 +8,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Jot.Services\Jot.Services.csproj" />
+		<ProjectReference Include="..\Jot.Plugins.Html\Jot.Plugins.Html.csproj" />
 	</ItemGroup>
 
 </Project>

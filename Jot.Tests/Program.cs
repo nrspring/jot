@@ -776,6 +776,68 @@ finally
     }
 }
 
+// ----- Showing a web page: the plugin that cleans it. -----
+{
+    var site = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));
+    var outside = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(site, "pages", "img"));
+    Directory.CreateDirectory(outside);
+    try
+    {
+        File.WriteAllBytes(Path.Combine(site, "pages", "img", "logo.png"), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(outside, "secret.png"), [9, 9, 9]);
+        File.WriteAllText(Path.Combine(site, "pages", "style.css"), "@import url(https://evil.example/x.css); p { color: red; background: url(img/logo.png); } i { background: url(https://evil.example/t.png) }");
+        var plugin = new Jot.Plugins.Html.HtmlFilePlugin();
+        string View(string html, string name = "page.html") =>
+            plugin.ViewAsync(new Jot.Plugins.ViewFileArgs(".html", name, System.Text.Encoding.UTF8.GetBytes(html), "Site", site, "pages"), default).AsTask().Result;
+
+        // The page without its source section, which holds the file as it was: what was cleaned out of the page is still there to read.
+        string Shown(string whole) => System.Text.RegularExpressions.Regex.Replace(whole, "<div id=\"jot-source\">.*?</div>", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+        var whole = View("<!DOCTYPE html><html><head><title>T</title><meta http-equiv=\"refresh\" content=\"0; url=https://evil.example\">"
+            + "<base href=\"https://evil.example/\"><link rel=\"stylesheet\" href=\"style.css\"><link rel=\"stylesheet\" href=\"https://evil.example/s.css\"><script src=\"https://evil.example/a.js\"></script>"
+            + "<style>@import 'https://evil.example/y.css'; h1 { color: blue }</style></head>"
+            + "<body onload=\"x()\"><h1 onclick=\"x()\">Hello</h1><script>alert(1)</script><iframe src=\"https://evil.example\"></iframe>"
+            + "<img src=\"img/logo.png\" alt=\"logo\"><img src=\"https://evil.example/pixel.gif\"><img src=\"../../outside/secret.png\"><img src=\"data:image/png;base64,AQID\">"
+            + "<a href=\"other.html#top\">other</a> <a href=\"https://example.com/a?b=1&amp;c=2\">web</a> <a href=\"javascript:alert(1)\">js</a> <a href=\"../../outside/x.html\">out</a> <a href=\"#here\">here</a>"
+            + "<form action=\"https://evil.example/send\"><input name=\"q\"><button formaction=\"https://evil.example\">go</button></form></body></html>");
+        var page = Shown(whole);
+        Equal("the doctype is kept", true, page.StartsWith("<!DOCTYPE html>"));
+        Equal("scripts are gone", false, page.Contains("<script", StringComparison.OrdinalIgnoreCase) || page.Contains("alert(1)"));
+        Equal("and events", false, page.Contains("onclick") || page.Contains("onload"));
+        Equal("and frames, bases and refreshes", false, page.Contains("<iframe") || page.Contains("<base") || page.Contains("refresh"));
+        Equal("a form sends nowhere", false, page.Contains("evil.example/send") || page.Contains("formaction"));
+        Equal("nothing is loaded from the web", false, page.Contains("pixel.gif") || page.Contains("s.css") || page.Contains("y.css") || page.Contains("t.png") || page.Contains("a.js"));
+        Equal("a policy says so", true, page.Contains("Content-Security-Policy") && page.Contains("default-src 'none'"));
+        Equal("a project picture is put in", true, page.Contains("src=\"data:image/png;base64,AQID\"") && page.Contains("data:image/png;base64,AQID"));
+        Equal("a picture of the page's own folder", true, page.Contains("base64,AQID"));
+        Equal("a picture outside the project is not", false, page.Contains("base64,CQkJ"));
+        Equal("a style sheet is put in, with its picture", true, page.Contains("color: red") && page.Contains("url(data:image/png;base64,AQID)"));
+        Equal("a web import is taken out", false, page.Contains("@import"));
+        Equal("a link to a file of the project", true, page.Contains("href=\"" + new Uri(Path.Combine(site, "pages", "other.html")).AbsoluteUri + "#top\""));
+        Equal("a web link stays", true, page.Contains("href=\"https://example.com/a?b=1&amp;c=2\""));
+        Equal("a script link goes", false, page.Contains("javascript:"));
+        Equal("and one out of the project", false, page.Contains("outside/x.html") || page.Contains("x.html"));
+        Equal("a place in the page stays", true, page.Contains("href=\"#here\""));
+        Equal("the bar says what was left out", true, page.Contains("id=\"jot-bar\"") && page.Contains("2 scripts removed") && page.Contains("from the web not loaded"));
+        Equal("the source is a click away", true, whole.Contains("id=\"jot-source\"") && whole.Contains("&lt;h1 onclick=") && page.Contains("href=\"#jot-source\""));
+        Equal("and the inline style kept what was safe", true, page.Contains("h1 { color: blue }"));
+
+        var fragment = View("<p>Just <b>words</b></p>");
+        Equal("a fragment becomes a page", true, fragment.Contains("<html>") && fragment.Contains("<head>") && fragment.Contains("<body>") && fragment.Contains("<b>words</b>"));
+        Equal("a clean page says nothing was left out", true, fragment.Contains("Scripts and anything from the web are not loaded."));
+        Equal("no doctype is added", false, fragment.Contains("<!DOCTYPE"));
+        Equal("an empty file", true, View("").Contains("id=\"jot-bar\""));
+        Equal("a style cannot end its tag early", false, Shown(View("<style>p { content: '</style><script>x</script>' }</style>")).Contains("<script>"));
+        Equal("svg keeps its shapes but not its script", true, Shown(View("<svg onload=\"x()\"><script>x()</script><circle r=\"4\"/></svg>")) is var svg && svg.Contains("<circle") && !svg.Contains("onload") && !svg.Contains("<script"));
+        Equal("a name in the bar is escaped", true, Shown(View("<p>x</p>", "a<b>.html")).Contains("a&lt;b&gt;.html"));
+    }
+    finally
+    {
+        Directory.Delete(site, recursive: true);
+        Directory.Delete(outside, recursive: true);
+    }
+}
+
 // ----- Noticing changes made by other programs. -----
 
 var watched = Directory.CreateTempSubdirectory("jot-tests-").FullName;

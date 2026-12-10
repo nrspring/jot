@@ -270,7 +270,7 @@ Jot shows what it can, and lets you open the rest in the program your computer u
 | Markdown (`.md`) | Shown formatted, edited as text. |
 | Pictures (`.png`, `.jpg`, `.jpeg`) | Shown. **Download** saves a copy in your Downloads folder, and right-click copies the picture. |
 | PDF (`.pdf`) | Shown a page at a time. **Download** and right-click work the same way. |
-| Web pages (`.html`, `.htm`) | Shown in a browser view with scripts switched off. **Open in browser** opens it with scripts and links working. |
+| Web pages (`.html`, `.htm`) | Shown by the Web pages plugin (see [Plugins](#plugins)): scripts removed, nothing loaded from the web, and a **Source** link to read the file as it is. **Open in browser** opens it with scripts and links working. Without a plugin Jot says so and offers **Open in browser**. |
 | Other text files | Shown as text. |
 | Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
 | Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. |
@@ -349,6 +349,10 @@ This repository has two plugins you can use as they are, and as examples to read
   adding a line each time a note is created, saved or retitled.
 - [`Jot.Plugins.Excel`](Jot.Plugins.Excel), a file type plugin and a file viewer plugin. It adds **Excel workbook** to
   the new-file menu, and shows `.xlsx` and `.xlsm` files as a table per sheet.
+- [`Jot.Plugins.Html`](Jot.Plugins.Html), a file viewer plugin. It shows `.html` and `.htm` files with their scripts,
+  frames and forms' targets removed and everything that would load from the web blocked (a bar at the top says what was
+  left out). Pictures and style sheets from the same project are put into the page, links to other files of the project
+  open in Jot, and **Source** shows the file as written.
 
 | The new-file menu with the Excel plugin | A workbook, shown by the Excel plugin |
 |---|---|
@@ -436,6 +440,9 @@ To install a plugin from this repository, build it straight into a `plugins` fol
 ```powershell
 # The Excel plugin, for every project:
 dotnet build Jot.Plugins.Excel -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
+
+# The web page plugin, for every project:
+dotnet build Jot.Plugins.Html -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
 
 # The sample plugin, for one project only:
 dotnet build Jot.Plugins.Sample -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\home-renovation\plugins"
@@ -739,12 +746,12 @@ folder, and selecting a `.csv` file in that place shows the table. The Excel plu
 - **The page runs with scripts off.** Links go to the real browser, and a page that sends itself elsewhere is stopped.
   So a viewer is plain HTML and CSS, with nothing it depends on fetching from elsewhere. Put what you need in the page
   (a small picture can be a `data:` URL). For several views of one file, a row of `#section` links over sections with
-  the CSS `:target` rule works with scripts off, and that is how the Excel plugin shows a workbook's sheets.
+  the CSS `:target` rule works with scripts off, and that is how the Excel plugin shows a workbook's sheets and the
+  web page plugin switches to a page's source.
 - **The page is shown on a white background**, as `.html` files are, so style it for that.
 - **Always HTML-encode what came from the file.** The page is shown with scripts off to keep a file's contents from
   running, and you are the one who decides what goes in it.
-- A viewer can claim any extension except the ones Jot shows itself (`.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`, `.html`,
-  `.htm`). Anything else, including `.txt` and `.csv`, is shown by the viewer in its place instead of as text.
+- A viewer can claim any extension except the ones Jot shows itself (`.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`). Anything else, including `.txt` and `.csv`, is shown by the viewer in its place instead of as text.
 - Two viewers for one extension in one place: the one nearest the file wins (a folder's over a project's over the notes
   folder's).
 - Viewers are read-only. Jot still offers **Open** (in the program your computer uses for the file) and **Download**, which don't need your plugin.
@@ -821,6 +828,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins` | The plugin contract. A plugin references this and nothing else of Jot's. |
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
+| `Jot.Plugins.Html` | The web page file viewer plugin. |
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |
