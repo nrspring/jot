@@ -3,6 +3,7 @@
 	<PropertyGroup>
 		<Description>A Jot plugin that makes the common text formats (.json, .csv, .log, .xml, .yaml and others) open in Jot's own text editor, searched with the notes.</Description>
 		<Version>1.0.0</Version>
+		<!-- Puts the dependencies in the output beside the plugin, as a plugin loaded on its own needs. -->
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 		<!-- Where a build is copied for trying out: a "plugins" folder, which Jot looks in at startup. Name it with
 		     -p:JotPluginsFolder=D:\Notes\plugins (the notes folder's, a project's, or a folder's) or the environment
@@ -11,12 +12,18 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- Lays YAML out. It is copied beside the plugin, where the plugin's own load context finds it. -->
+		<PackageReference Include="YamlDotNet" Version="16.3.0" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- Jot supplies this assembly itself, so it isn't copied next to the plugin. -->
 		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
 	</ItemGroup>
 
 	<Target Name="CopyToJotPlugins" AfterTargets="Build" Condition="'$(JotPluginsFolder)' != ''">
 		<ItemGroup>
+			<!-- The plugin and everything it needs, but not the contract: Jot supplies that. -->
 			<PluginFile Include="$(OutDir)**\*" Exclude="$(OutDir)Jot.Plugins.dll;$(OutDir)Jot.Plugins.pdb;$(OutDir)*.runtimeconfig*.json" />
 		</ItemGroup>
 		<!-- A copy can fail while Jot is running and has a DLL open; that warns and the build carries on. -->

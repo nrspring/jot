@@ -1352,3 +1352,15 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     file on disk had the new values with its CRLF line endings and quoting. Not checked: Cancel, a file over 300 rows,
     semicolon files in the app, pasting from a spreadsheet into the grid, undo and redo in the grid on a file, and Find in a
     table.
+
+38. **XML and YAML laid out for reading.** `Jot.Plugins.CommonTextFormats.Layouts` adds to `FormatForReading`. XML is read
+    with `XmlReader` (no DTD, nothing fetched) and written with two-space indentation; its declaration is the file's own,
+    and comments, CDATA and entities stay. Text between tags stays on the line it was on. YAML goes through YamlDotNet's
+    parser and emitter with every mapping and sequence changed to block style, so comments, anchors, tags, quoting and `|`
+    text stay (a blank line between entries is lost). The plugin now has a dependency, `YamlDotNet.dll`, which is built
+    beside it and loaded in its own context, like the Web pages plugin's. Text that isn't valid, or is laid out already, is
+    shown as it is.
+
+    Checked: 13 new checks in `Jot.Tests` (517 pass). In the real app on throwaway data: a one-line XML file and a flow
+    style YAML file opened laid out, and so did the larger sample of each, with the plugin loading its dependency. Not
+    checked: a very large file, Find inside the laid-out text, and YAML with several documents in the app.

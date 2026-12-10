@@ -804,6 +804,26 @@ finally
     Equal("comments aren't dropped", null, formats.FormatForReading(".json", "{ /* note */ \"a\": 1 }"));
     Equal("other formats are left as they are", null, formats.FormatForReading(".csv", "a,b\n1,2"));
     Equal("an empty file", null, formats.FormatForReading(".json", ""));
+
+    // XML and YAML are laid out too.
+    string Layout(string? text) => text is null ? "(none)" : text.Replace("\r\n", "\n");
+    Equal("xml gets one element to a line", "<a x=\"1\">\n  <b>t</b>\n  <c />\n</a>", Layout(formats.FormatForReading(".xml", "<a x=\"1\"><b>t</b><c/></a>")));
+    Equal("xml keeps its declaration, comments, cdata and entities",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- note -->\n<a>\n  <b><![CDATA[1 < 2 & 3]]></b>\n  <c>x &amp; y &lt; z</c>\n</a>",
+        Layout(formats.FormatForReading(".xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!-- note --><a><b><![CDATA[1 < 2 & 3]]></b><c>x &amp; y &lt; z</c></a>")));
+    Equal("xml text between tags isn't pushed onto new lines", "(none)", Layout(formats.FormatForReading(".xml", "<p>Hello <b>big</b> world</p>")));
+    Equal("xml already laid out is left as it is", "(none)", Layout(formats.FormatForReading(".xml", formats.FormatForReading(".xml", "<a><b/></a>")!)));
+    Equal("xml that isn't xml is left as it is", "(none)", Layout(formats.FormatForReading(".xml", "<a><b></a>")));
+    Equal("a document type is left as it is, and nothing is fetched", "(none)", Layout(formats.FormatForReading(".xml", "<!DOCTYPE a SYSTEM \"http://127.0.0.1:1/x.dtd\"><a><b/></a>")));
+    Equal("yaml in flow style becomes block style", "a: 1\nb:\n  - 1\n  - 2\n  - c: d\n\"e f\": \"g\"", Layout(formats.FormatForReading(".yaml", "{a: 1, b: [1, 2, {c: d}], \"e f\": \"g\"}")).TrimEnd());
+    Equal("yaml keeps comments, anchors and multi-line text",
+        "# top\nbase: &b\n  x: 1 # one\nuse:\n  <<: *b\n  text: |\n    line one\n    line two",
+        Layout(formats.FormatForReading(".yml", "# top\nbase: &b {x: 1} # one\nuse:\n  <<: *b\n  text: |\n    line one\n    line two\n")).TrimEnd());
+    Equal("yaml with uneven indentation is made even", "a:\n  b:\n    - 1\n    - 2", Layout(formats.FormatForReading(".yaml", "a:\n     b:\n      - 1\n      - 2\n")).TrimEnd());
+    Equal("yaml already laid out is left as it is", "(none)", Layout(formats.FormatForReading(".yaml", "a:\n  b:\n    - 1\n    - 2\n")));
+    Equal("yaml that isn't yaml is left as it is", "(none)", Layout(formats.FormatForReading(".yaml", "a: [1\n")));
+    Equal("two yaml documents", true, Layout(formats.FormatForReading(".yaml", "a: {b: 1}\n---\nc: [2]\n")).Contains("---"));
+    Equal("an empty yaml file", "(none)", Layout(formats.FormatForReading(".yaml", "")));
 }
 
 // ----- Text formats: CSV and TSV as tables. -----

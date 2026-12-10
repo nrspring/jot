@@ -7,7 +7,7 @@ namespace Jot.Plugins.CommonTextFormats;
 /// <summary>
 /// Says the common text formats are text. Jot itself shows and edits only Markdown notes and <c>.txt</c> files, and
 /// says it can't show any other. A file of one of these kinds opens in Jot's own text editor instead, is saved the way
-/// any text file is, and is searched with the notes. JSON is laid out with indentation when it is read; the file and the
+/// any text file is, and is searched with the notes. JSON, XML and YAML are laid out with indentation when they are read; the file and the
 /// editor keep it as written. CSV and TSV files can be shown as a table and edited in the grid that notes' tables use. Take an extension out of the list, or add one, and rebuild.
 /// </summary>
 public sealed class CommonTextFormatsPlugin : ITextFormatPlugin
@@ -48,9 +48,15 @@ public sealed class CommonTextFormatsPlugin : ITextFormatPlugin
         MaxDepth = 256,
     };
 
-    /// <summary>JSON laid out with indentation. Anything that isn't valid JSON is shown as it is.</summary>
+    /// <summary>JSON, XML and YAML laid out with indentation. Anything that isn't valid in its format is shown as it is.</summary>
     public string? FormatForReading(string extension, string text)
     {
+        if (extension == ".xml")
+            return Layouts.Xml(text);
+
+        if (extension is ".yaml" or ".yml")
+            return Layouts.Yaml(text);
+
         if (extension != ".json")
             return null;
 
