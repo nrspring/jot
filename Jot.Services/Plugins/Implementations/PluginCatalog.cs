@@ -271,6 +271,62 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     /// <summary>The most text a text format plugin may give back for one file.</summary>
     internal const int MaxFormattedChars = 4 * 1024 * 1024;
 
+    /// <summary>The nearest text format plugin in reach of the folder that lists the extension (as a table extension, if asked).</summary>
+    private LoadedPlugin? TextPluginFor(string folderFullPath, string wanted, bool asTable)
+    {
+        var reach = EventReach.At(folderFullPath);
+        return Active
+            .Where(x => x.TextFormat is not null && (asTable ? x.TableExtensions : x.TextExtensions).Contains(wanted) && reach.Includes(x.Info.Place))
+            .OrderByDescending(x => x.Info.Place.Path.Length)
+            .FirstOrDefault();
+    }
+
+    public bool IsTableFormat(string folderFullPath, string extension) => TextPluginFor(folderFullPath, extension.ToLowerInvariant(), asTable: true) is not null;
+
+    public async Task<IReadOnlyList<IReadOnlyList<string>>?> ReadTableAsync(string folderFullPath, string extension, string text)
+    {
+        var wanted = extension.ToLowerInvariant();
+        if (TextPluginFor(folderFullPath, wanted, asTable: true) is not { } plugin)
+            return null;
+
+        IReadOnlyList<IReadOnlyList<string>>? rows = null;
+        var result = await PluginCall.RunAsync(_ =>
+        {
+            rows = plugin.TextFormat!.ReadTable(wanted, text);
+            return Task.CompletedTask;
+        }, FormatTimeout).ConfigureAwait(false);
+
+        if (result.Outcome == CallOutcome.Completed)
+            return rows;
+
+        log.Problem(plugin, nameof(ITextFormatPlugin.ReadTable), $"Reading a {wanted} file as a table: " + (result.Outcome == CallOutcome.TimedOut
+            ? $"It didn't answer within {FormatTimeout.TotalSeconds:0} seconds."
+            : PluginLoader.Describe(result.Error!)), result.Error);
+        return null;
+    }
+
+    public async Task<string?> WriteTableAsync(string folderFullPath, string extension, IReadOnlyList<IReadOnlyList<string>> rows, string original)
+    {
+        var wanted = extension.ToLowerInvariant();
+        if (TextPluginFor(folderFullPath, wanted, asTable: true) is not { } plugin)
+            return null;
+
+        string? text = null;
+        var result = await PluginCall.RunAsync(_ =>
+        {
+            text = plugin.TextFormat!.WriteTable(wanted, rows, original);
+            return Task.CompletedTask;
+        }, FormatTimeout).ConfigureAwait(false);
+
+        if (result.Outcome == CallOutcome.Completed)
+            return text;
+
+        log.Problem(plugin, nameof(ITextFormatPlugin.WriteTable), $"Writing a {wanted} file from a table: " + (result.Outcome == CallOutcome.TimedOut
+            ? $"It didn't answer within {FormatTimeout.TotalSeconds:0} seconds."
+            : PluginLoader.Describe(result.Error!)), result.Error);
+        return null;
+    }
+
     public async Task<string?> FormatForReadingAsync(string folderFullPath, string extension, string text)
     {
         var reach = EventReach.At(folderFullPath);
@@ -395,9 +451,11 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadTextExtensionsAsync(LoadedPlugin plugin, PluginInfo info)
     {
         IReadOnlyList<string?>? listed = null;
+        IReadOnlyList<string?>? tables = null;
         var result = await PluginCall.RunAsync(_ =>
         {
             listed = plugin.TextFormat!.Extensions;
+            tables = plugin.TextFormat.TableExtensions;
             return Task.CompletedTask;
         }, InitializeTimeout).ConfigureAwait(false);
 
@@ -415,6 +473,10 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
             log.FromPlugin(plugin.Info, LogLevel.Warning, "Text format extension " + reason + ".", null);
 
         plugin.TextExtensions = valid;
+
+        // A table format is a text format too: only the ones the plugin also listed as text count.
+        var (tableValid, _) = ViewerCheck.Check(tables);
+        plugin.TableExtensions = tableValid.Where(valid.Contains).ToList();
         return (plugin, info with { TextExtensions = valid }, false);
     }
 
@@ -480,6 +542,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         plugin.FileTypes = [];
         plugin.ViewerExtensions = [];
         plugin.TextExtensions = [];
+        plugin.TableExtensions = [];
         return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [], ViewerExtensions = [], TextExtensions = [] }, true);
     }
 }

@@ -83,7 +83,13 @@ public partial class ProjectView
 
         TableButton.Click += (_, _) => OnTableButton();
         EditorBox.TextArea.Caret.PositionChanged += (_, _) => UpdateTableButton();
-        TableEditor.Changed += table => WriteTable(string.Join(Newline(), table.Write()));
+        TableEditor.Changed += table =>
+        {
+            if (_fileTableOpen)
+                OnFileTableChanged(table);
+            else
+                WriteTable(string.Join(Newline(), table.Write()));
+        };
         TableEditor.Closed += OnTableEditorClosed;
         TableEditor.Inserts = this;
         TableEditor.Exporter = (header, table) => ExportItem(header, () => PartToExport(table()));
@@ -153,6 +159,13 @@ public partial class ProjectView
     /// </summary>
     private async Task EditTableFromPreviewAsync(int table, int row, int column)
     {
+        // A file that is a table (.csv) has its grid opened straight away: there is no note text behind it.
+        if (_viewModel is { ShowsTable: true })
+        {
+            await OpenFileTableAsync(row, column);
+            return;
+        }
+
         if (_viewModel is not { IsRenderedView: true } viewModel)
             return;
 
@@ -251,6 +264,12 @@ public partial class ProjectView
 
     private void OnTableEditorClosed(bool keep)
     {
+        if (_fileTableOpen)
+        {
+            OnFileTableClosed(keep);
+            return;
+        }
+
         if (!keep)
             WriteTable(_tableAsFound);
 

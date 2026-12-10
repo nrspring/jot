@@ -42,6 +42,9 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     /// <summary>The extensions it says are text that passed the checks, in lower case. Set after it starts.</summary>
     public IReadOnlyList<string> TextExtensions { get; set; } = [];
 
+    /// <summary>The extensions among those whose files are tables of cells. Set after it starts.</summary>
+    public IReadOnlyList<string> TableExtensions { get; set; } = [];
+
     private readonly object _gate = new();
     private int _strikes;
     private DateTime _benchedUntilUtc;

@@ -273,7 +273,7 @@ offer to open it in the program your computer uses for it.
 | PDF (`.pdf`) | Shown a page at a time. **Download** and right-click work the same way. |
 | Web pages (`.html`, `.htm`) | Shown by the Web pages plugin (see [Plugins](#plugins)): scripts removed, nothing loaded from the web, and a **Source** link to read the file as it is. **Open in browser** opens it with scripts and links working. Without a plugin Jot says so and offers **Open in browser**. |
 | Text (`.txt`) | Shown as text, and edited as text. |
-| Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). `.json` is shown laid out with indentation, and edited as written. Without the plugin Jot says it can't show them. |
+| Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). `.json` is shown laid out with indentation, and edited as written. `.csv` and `.tsv` open as a table, the same look as a table in a note, and **Edit** opens the grid that notes' tables use; **Text** shows and edits the file as written. Tables over 300 rows are shown as text. Without the plugin Jot says it can't show them. |
 | Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
 | Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.js`, `.lnk` and the like) are kept, but Jot never offers to open them. |
 
@@ -784,12 +784,22 @@ public sealed class MyFormatsPlugin : ITextFormatPlugin
 
     // Optional: how a file is laid out when it is read. Return null to show it as it is.
     public string? FormatForReading(string extension, string text) => null;
+
+    // Optional: extensions, from the list above, whose files are tables of cells.
+    public IReadOnlyList<string> TableExtensions { get; } = [".csv"];
+    public IReadOnlyList<IReadOnlyList<string>>? ReadTable(string extension, string text) => null; // first row is the headings
+    public string? WriteTable(string extension, IReadOnlyList<IReadOnlyList<string>> rows, string original) => null;
 }
 ```
 
 - **`FormatForReading`** is optional. It gives the text to show when the file is read rather than edited, such as JSON with
   indentation, or `null` to show the file as it is. The editor and the file keep the text as written, and what it returns is
   never saved. It has 3 seconds and up to 4 MB.
+- **`TableExtensions`, `ReadTable` and `WriteTable`** are optional. For these extensions Jot offers **Table** and **Text**
+  buttons. Table shows the cells formatted like a table in a note, and **Edit** opens the grid that notes' tables use. Each
+  change in the grid is given to `WriteTable`, which returns the file's text (`original` is the text before, so line endings
+  and the like can be kept); Jot saves that like anything typed, and **Cancel** puts the file back as it was. Each has 3
+  seconds. A file over 300 rows is shown as text only.
 - It reaches the place it is in and below, like the other kinds: a plugin in the notes folder's `plugins` folder makes
   those files text in every project, one in a project's, in that project only.
 - It can't claim `.md`, `.txt`, `.png`, `.jpg`, `.jpeg` or `.pdf`; those are dropped and logged, as for a viewer.

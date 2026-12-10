@@ -196,8 +196,12 @@ public partial class ProjectView : UserControl
         menu.Items.Add(copy);
         menu.Items.Add(all);
         menu.Items.Add(new Separator());
-        foreach (var item in ExportItems(clicked))
-            menu.Items.Add(item);
+        // Exporting is for notes: a table of a file has no note to export.
+        if (_viewModel is not { ShowsTable: true })
+        {
+            foreach (var item in ExportItems(clicked))
+                menu.Items.Add(item);
+        }
 
         menu.Open(NoteViewer);
         e.Handled = true;
@@ -674,6 +678,7 @@ public partial class ProjectView : UserControl
         {
             _viewModel.EditorFocusRequested -= OnEditorFocusRequested;
             _viewModel.ShowWordsRequested -= OnShowWordsRequested;
+            _viewModel.TableEditRequested -= OnTableEditRequested;
         }
 
         _viewModel = DataContext as ProjectViewModel;
@@ -681,6 +686,7 @@ public partial class ProjectView : UserControl
         {
             _viewModel.EditorFocusRequested += OnEditorFocusRequested;
             _viewModel.ShowWordsRequested += OnShowWordsRequested;
+            _viewModel.TableEditRequested += OnTableEditRequested;
             _viewModel.IsListInUse = IsListInUse;
 
             // The viewer would open any link, including one to a program on this PC. Jot opens only web and mail links.
@@ -704,8 +710,10 @@ public partial class ProjectView : UserControl
         if (EditorBox.Text == text)
             return;
 
-        // The note was changed from outside the editor, so a table open in the grid is no longer there to change.
-        CloseOverlays();
+        // The note was changed from outside the editor, so a table open in the grid is no longer there to change. The grid on
+        // a file's table is the one that changes the text, so it stays.
+        if (!_fileTableOpen)
+            CloseOverlays();
 
         _syncing = true;
         EditorBox.Text = text;
@@ -898,12 +906,15 @@ public partial class ProjectView : UserControl
         LinkPicker.Dismiss();
         QuickOpen.Dismiss();
         TableEditor.Dismiss();
+        EndFileTable();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // The grid goes with the note it was opened on, and with editing it.
-        if ((e.PropertyName == nameof(ProjectViewModel.DocumentPath) && _viewModel?.IsFollowingRename != true) || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true))
+        // The grid goes with the note it was opened on, and with editing it. A file's table has no editor behind it, so
+        // the editor not showing says nothing about that grid.
+        if ((e.PropertyName == nameof(ProjectViewModel.DocumentPath) && _viewModel?.IsFollowingRename != true)
+            || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true && !_fileTableOpen))
             CloseOverlays();
 
         // Nothing selected in one text file stays selected in the next. A file a search found may only now be open.

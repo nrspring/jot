@@ -179,6 +179,15 @@ public partial class ProjectViewModel
             || !pluginCatalog.IsTextFormat(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
     }
 
+    /// <summary>True when a text format plugin in reach says the file is a table of cells.</summary>
+    private bool IsTable(string relativePath)
+    {
+        var extension = Path.GetExtension(relativePath);
+        return extension.Length > 0
+            && FileKinds.Of(relativePath) == FileKind.Other
+            && pluginCatalog.IsTableFormat(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
+    }
+
     /// <summary>The viewer plugin in reach of the file, if one claims its extension.</summary>
     private OfferedViewer? FindViewer(string relativePath)
     {

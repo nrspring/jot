@@ -806,6 +806,33 @@ finally
     Equal("an empty file", null, formats.FormatForReading(".json", ""));
 }
 
+// ----- Text formats: CSV and TSV as tables. -----
+{
+    var formats = new Jot.Plugins.CommonTextFormats.CommonTextFormatsPlugin();
+    string Join(IReadOnlyList<IReadOnlyList<string>>? rows) => rows is null ? "(none)" : string.Join(" / ", rows.Select(r => string.Join("|", r)));
+    Equal("csv and tsv are tables", ".csv,.tsv", string.Join(",", formats.TableExtensions));
+    Equal("a plain file", "item|cost / cabinets|8400", Join(formats.ReadTable(".csv", "item,cost\ncabinets,8400\n")));
+    Equal("windows line endings and no final break", "a|b / 1|2", Join(formats.ReadTable(".csv", "a,b\r\n1,2")));
+    Equal("quotes, commas and doubled quotes", "name|note / Smith, J|says \"hi\"", Join(formats.ReadTable(".csv", "name,note\n\"Smith, J\",\"says \"\"hi\"\"\"\n")));
+    Equal("a line break inside quotes", "a|b / x\ny|z", Join(formats.ReadTable(".csv", "a,b\n\"x\ny\",z\n")));
+    Equal("empty cells and short rows", "a|b|c / 1||3 / 4", Join(formats.ReadTable(".csv", "a,b,c\n1,,3\n4\n")));
+    Equal("semicolons when the first line uses them", "a|b / 1,5|2", Join(formats.ReadTable(".csv", "a;b\n1,5;2\n")));
+    Equal("tabs in a tsv", "a|b / 1|2", Join(formats.ReadTable(".tsv", "a\tb\n1\t2\n")));
+    Equal("an empty file has no rows", "", Join(formats.ReadTable(".csv", "")));
+    Equal("a blank line is a row of one empty cell", "a /  / b", Join(formats.ReadTable(".csv", "a\n\nb\n")));
+    Equal("a different extension isn't read", "(none)", Join(formats.ReadTable(".json", "{}")));
+
+    // Writing keeps the file's separator and line endings, and quotes only what needs it.
+    string[][] cells = [["name", "note"], ["Smith, J", "says \"hi\""], ["x", " pad"], ["", "line\nbreak"]];
+    Equal("written with commas and quotes", "name,note\r\n\"Smith, J\",\"says \"\"hi\"\"\"\r\nx,\" pad\"\r\n,\"line\nbreak\"\r\n", formats.WriteTable(".csv", cells, "a,b\r\n1,2\r\n"));
+    Equal("no final break when the file had none", "a,b\n1,2", formats.WriteTable(".csv", [["a", "b"], ["1", "2"]], "x,y\n3,4"));
+    Equal("semicolons stay semicolons", "a;b\n1,5;2\n", formats.WriteTable(".csv", [["a", "b"], ["1,5", "2"]], "x;y\n"));
+    Equal("a tsv stays tabs", "a\tb\n", formats.WriteTable(".tsv", [["a", "b"]], "x\ty\n"));
+    // Reading what was written gives the cells back.
+    Equal("round trip", Join(cells), Join(formats.ReadTable(".csv", formats.WriteTable(".csv", cells, "a,b\n")!)));
+    Equal("a file that is already as written comes back the same", "a,b\n1,\"x,y\"\n", formats.WriteTable(".csv", formats.ReadTable(".csv", "a,b\n1,\"x,y\"\n")!, "a,b\n1,\"x,y\"\n"));
+}
+
 // ----- Showing a web page: the plugin that cleans it. -----
 {
     var site = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));

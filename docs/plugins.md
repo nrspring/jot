@@ -1332,3 +1332,22 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     Checked: 10 new checks in `Jot.Tests` (487 pass). In the real app on throwaway data: a one-line JSON file opened laid
     out, switching to editing showed the original one line and left the file unchanged, and Done laid it out again. Not
     checked: a large file near the 512 KB limit, and Find inside the laid-out text.
+
+37. **CSV and TSV as tables.** `ITextFormatPlugin` gained `TableExtensions`, `ReadTable` and `WriteTable` (all with
+    defaults). `PluginCatalog` has `IsTableFormat`, `ReadTableAsync` and `WriteTableAsync` (3 seconds each, failures logged
+    through `log.Problem`); table extensions count only if the plugin also lists them as text. `Jot.Plugins.CommonTextFormats`
+    implements them for `.csv` and `.tsv` in `Delimited.cs`: RFC 4180 quoting, the separator taken from the first line
+    (comma, semicolon or tab), and the original's line endings and final line break kept on writing.
+
+    In the app (`ProjectViewModel.Table.cs`, `ProjectView.TableFile.cs`): `ShowsTable` makes the document view the rendered
+    one, drawing `MarkdownTable.FromCells` through `ForDisplay` (at most 300 rows). **Edit** on a table opens `TableEditor`
+    with the file's cells and no picture or link inserts; each `Changed` calls `WriteTable` and puts the answer in
+    `DocumentText` (latest answer wins), then restarts autosave, since autosave otherwise runs only while editing.
+    **Cancel** restores the text from when the grid opened. The grid is not closed by the document text changing, nor by the
+    text editor not being shown, as it is for a note.
+
+    Checked: 17 new checks in `Jot.Tests` (504 pass). In the real app on throwaway data: a CSV with a quoted comma and
+    doubled quotes opened as a table; Text showed the raw file; the grid edited a number and a quoted cell, and after Done the
+    file on disk had the new values with its CRLF line endings and quoting. Not checked: Cancel, a file over 300 rows,
+    semicolon files in the app, pasting from a spreadsheet into the grid, undo and redo in the grid on a file, and Find in a
+    table.

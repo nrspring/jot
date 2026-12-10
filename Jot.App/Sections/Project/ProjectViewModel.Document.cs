@@ -46,6 +46,7 @@ public partial class ProjectViewModel
         {
             RenderedText = ForDisplay(value);
             UpdatePlainViewText();
+            UpdateTablePreview();
         }
     }
 
@@ -104,6 +105,7 @@ public partial class ProjectViewModel
         {
             RenderedText = ForDisplay(DocumentText);
             UpdatePlainViewText();
+            UpdateTablePreview();
         }
 
         RaiseViewState();
@@ -150,10 +152,10 @@ public partial class ProjectViewModel
     public bool CanInsertTable => IsEditorVisible && IsMarkdownDocument;
 
     /// <summary>A Markdown note, shown formatted.</summary>
-    public bool IsRenderedView => CanEdit && !IsEditing && IsMarkdownDocument;
+    public bool IsRenderedView => CanEdit && !IsEditing && (IsMarkdownDocument || ShowsTable);
 
     /// <summary>Some other file, shown as it is in the file.</summary>
-    public bool IsPlainView => CanEdit && !IsEditing && !IsMarkdownDocument;
+    public bool IsPlainView => CanEdit && !IsEditing && !IsMarkdownDocument && !ShowsTable;
 
     /// <summary>The button that switches between editing and viewing: it names what clicking it does.</summary>
     public string ModeButtonText => !IsEditing ? "Edit" : IsMarkdownDocument ? "Preview" : "Done";
@@ -162,7 +164,7 @@ public partial class ProjectViewModel
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(HasNoViewer), nameof(IsUnshownFile), nameof(UnshownMessage), nameof(IsProgram), nameof(CanOpenUnshown), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(IsViewerPage), nameof(CanOpenInApp), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(HasNoViewer), nameof(IsUnshownFile), nameof(IsTableFormat), nameof(ShowsTable), nameof(CanSwitchTableView), nameof(UnshownMessage), nameof(IsProgram), nameof(CanOpenUnshown), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(IsViewerPage), nameof(CanOpenInApp), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
             OnPropertyChanged(property);
     }
 
@@ -170,6 +172,13 @@ public partial class ProjectViewModel
     [RelayCommand]
     public async Task ToggleEdit()
     {
+        // A table has its own way of being edited: the grid.
+        if (!IsEditing && ShowsTable)
+        {
+            AskForTableGrid();
+            return;
+        }
+
         if (IsEditing && !await TrySaveAsync(force: false))
             return;
 
@@ -318,6 +327,7 @@ public partial class ProjectViewModel
         ClearMedia();
         _viewer = FindViewer(relativePath);
         _unshown = _viewer is null && IsUnshown(relativePath);
+        _tableFormat = _viewer is null && !_unshown && IsTable(relativePath);
 
         if (_viewer is not null || _unshown || FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
         {
@@ -340,6 +350,10 @@ public partial class ProjectViewModel
         SaveError = null;
         IsConflict = false;
         UpdateDocumentLocation();
+
+        // The text may be the same as the last document's, which leaves the handlers unheard.
+        UpdatePlainViewText();
+        UpdateTablePreview();
         RaiseViewState();
     }
 

@@ -42,4 +42,25 @@ public interface ITextFormatPlugin
     /// <param name="extension">The file's extension in lower case, with its dot.</param>
     /// <param name="text">What the file holds.</param>
     string? FormatForReading(string extension, string text) => null;
+
+    /// <summary>
+    /// The extensions, from <see cref="Extensions"/>, whose files are tables of cells, such as ".csv". For a file of one of
+    /// these Jot offers to show it as a table, like a table in a note, as well as the text as written, and to edit it in the
+    /// grid that notes' tables are edited in. It needs <see cref="ReadTable"/> and <see cref="WriteTable"/>. Read once, with
+    /// <see cref="Extensions"/>. The default is none.
+    /// </summary>
+    IReadOnlyList<string> TableExtensions => [];
+
+    /// <summary>
+    /// The file's cells, one list per row, the first row being the headings, or null if the text can't be read as a table
+    /// (it is then shown as written). Rows may have different lengths. It has 3 seconds.
+    /// </summary>
+    IReadOnlyList<IReadOnlyList<string>>? ReadTable(string extension, string text) => null;
+
+    /// <summary>
+    /// The file's text for these cells, or null if it can't be made. <paramref name="original"/> is the text the cells came
+    /// from, so the new text can keep its line endings and the like. It has 3 seconds. What it gives becomes the text of the
+    /// file, saved like anything typed.
+    /// </summary>
+    string? WriteTable(string extension, IReadOnlyList<IReadOnlyList<string>> rows, string original) => null;
 }

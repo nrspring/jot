@@ -8,7 +8,7 @@ namespace Jot.Plugins.CommonTextFormats;
 /// Says the common text formats are text. Jot itself shows and edits only Markdown notes and <c>.txt</c> files, and
 /// says it can't show any other. A file of one of these kinds opens in Jot's own text editor instead, is saved the way
 /// any text file is, and is searched with the notes. JSON is laid out with indentation when it is read; the file and the
-/// editor keep it as written. Take an extension out of the list, or add one, and rebuild.
+/// editor keep it as written. CSV and TSV files can be shown as a table and edited in the grid that notes' tables use. Take an extension out of the list, or add one, and rebuild.
 /// </summary>
 public sealed class CommonTextFormatsPlugin : ITextFormatPlugin
 {
@@ -23,6 +23,16 @@ public sealed class CommonTextFormatsPlugin : ITextFormatPlugin
         // The text of the web and of queries
         ".css", ".svg", ".sql"
     ];
+
+    public IReadOnlyList<string> TableExtensions { get; } = [".csv", ".tsv"];
+
+    /// <summary>The cells of a comma, semicolon or tab separated file. The first row is the headings.</summary>
+    public IReadOnlyList<IReadOnlyList<string>>? ReadTable(string extension, string text) =>
+        extension is ".csv" or ".tsv" ? Delimited.Read(text, Delimited.SeparatorOf(extension, text)) : null;
+
+    /// <summary>The file's text for these cells: its own separator and line endings, and quotes only where a cell needs them.</summary>
+    public string? WriteTable(string extension, IReadOnlyList<IReadOnlyList<string>> rows, string original) =>
+        extension is ".csv" or ".tsv" ? Delimited.Write(rows, Delimited.SeparatorOf(extension, original), original) : null;
 
     private static readonly JsonWriterOptions Indented = new()
     {

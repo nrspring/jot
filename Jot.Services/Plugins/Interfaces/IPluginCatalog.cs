@@ -88,6 +88,15 @@ public interface IPluginCatalog
     /// <param name="extension">The file's extension with its dot, in any case.</param>
     bool IsTextFormat(string folderFullPath, string extension);
 
+    /// <summary>True if the nearest text format plugin in reach that lists the extension also lists it as a table format. False until <see cref="InitializeAsync"/> has run.</summary>
+    bool IsTableFormat(string folderFullPath, string extension);
+
+    /// <summary>The cells of a table format file (see <see cref="ITextFormatPlugin.ReadTable"/>), or null if it can't be read as a table, the plugin failed or took too long. Never throws.</summary>
+    Task<IReadOnlyList<IReadOnlyList<string>>?> ReadTableAsync(string folderFullPath, string extension, string text);
+
+    /// <summary>The text of a table format file made from cells (see <see cref="ITextFormatPlugin.WriteTable"/>), or null if it can't be made, the plugin failed or took too long. Never throws.</summary>
+    Task<string?> WriteTableAsync(string folderFullPath, string extension, IReadOnlyList<IReadOnlyList<string>> rows, string original);
+
     /// <summary>
     /// The text to show for a text file that is being read, not edited, as the nearest text format plugin in reach that
     /// lists its extension lays it out (see <see cref="ITextFormatPlugin.FormatForReading"/>), or null to show it as it
