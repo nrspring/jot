@@ -7,7 +7,7 @@ namespace Jot.App.Sections.Project;
 
 /// <summary>
 /// Colours behind a text that is laid out with indentation, one colour for each level, so where a group starts and ends can
-/// be seen. A group is a stripe in its own colour, the width of one indent, running down the lines inside it, and the lines
+/// be seen. A group is a stripe, the width of one indent, running down the lines inside it, and the lines
 /// that are directly in the group are coloured out to the right edge. It sits under the text block it is for, in the same
 /// place, and draws from that block's own layout, so it follows the text however it wraps and at whatever zoom.
 /// </summary>
@@ -19,16 +19,39 @@ public sealed class LevelBands : Control
     public static readonly StyledProperty<IndentLevels.Result?> LevelsProperty =
         AvaloniaProperty.Register<LevelBands, IndentLevels.Result?>(nameof(Levels));
 
-    /// <summary>One light colour for each level, going round again after the last. Translucent, so they sit on any background.</summary>
-    private static readonly IBrush[] Brushes =
-    [
-        new SolidColorBrush(Color.FromArgb(0x30, 0x4C, 0x9A, 0xFF)),
-        new SolidColorBrush(Color.FromArgb(0x30, 0x45, 0xC4, 0x86)),
-        new SolidColorBrush(Color.FromArgb(0x30, 0xF2, 0xB8, 0x4B)),
-        new SolidColorBrush(Color.FromArgb(0x30, 0xF0, 0x62, 0x92)),
-        new SolidColorBrush(Color.FromArgb(0x30, 0xA7, 0x7B, 0xEA)),
-        new SolidColorBrush(Color.FromArgb(0x30, 0x26, 0xC6, 0xDA)),
-    ];
+    /// <summary>The colours of the levels: one blue, darker the closer a level is to the outside, lighter the deeper it goes.</summary>
+    private const int Shades = 8;
+
+    /// <summary>The band across a line that is directly in a group, one blue for each level.</summary>
+    private static readonly IBrush[] Bands = Enumerable.Range(0, Shades).Select(i => (IBrush)new SolidColorBrush(Blue(i, lift: 0))).ToArray();
+
+    /// <summary>The stripe down the inside of a group: the same blue a little brighter, so a group reads as one piece from its first line to its last.</summary>
+    private static readonly IBrush[] Spines = Enumerable.Range(0, Shades).Select(i => (IBrush)new SolidColorBrush(Blue(i, lift: 0.06))).ToArray();
+
+    /// <summary>A blue, level 0 the darkest and level 7 the lightest, still dark enough for light text on it.</summary>
+    private static Color Blue(int level, double lift)
+    {
+        var lightness = 0.19 + 0.045 * level + lift;
+        return FromHsl(215, 0.52, lightness);
+    }
+
+    private static Color FromHsl(double hue, double saturation, double lightness)
+    {
+        var c = (1 - Math.Abs(2 * lightness - 1)) * saturation;
+        var x = c * (1 - Math.Abs(hue / 60 % 2 - 1));
+        var m = lightness - c / 2;
+        var (r, g, b) = hue switch
+        {
+            < 60 => (c, x, 0.0),
+            < 120 => (x, c, 0.0),
+            < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c),
+            < 300 => (x, 0.0, c),
+            _ => (c, 0.0, x)
+        };
+
+        return Color.FromRgb((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
+    }
 
     private SelectableTextBlock? _watching;
 
@@ -103,11 +126,13 @@ public sealed class LevelBands : Control
             var depth = index >= 0 && index < levels.Depth.Length ? levels.Depth[index] : 0;
             for (var level = 1; level <= depth; level++)
             {
-                // A level is a stripe from where its group's heading starts to where the next level starts, and, for the
-                // lines directly in the group, on to the right edge.
+                // A level is a stripe from where its group's heading starts, one indent wide. On the lines directly in the
+                // group the colour goes on, lighter, to the right edge.
                 var from = left + (level - 1) * step;
-                var to = level == depth ? right : left + level * step;
-                context.FillRectangle(Brushes[(level - 1) % Brushes.Length], new Rect(from, y, Math.Max(0, to - from), line.Height));
+                var which = Math.Min(level - 1, Shades - 1);
+                context.FillRectangle(Spines[which], new Rect(from, y, step, line.Height));
+                if (level == depth)
+                    context.FillRectangle(Bands[which], new Rect(from + step, y, Math.Max(0, right - from - step), line.Height));
             }
 
             y += line.Height;

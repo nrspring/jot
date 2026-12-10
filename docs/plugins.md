@@ -1404,10 +1404,12 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
 
     `LevelBands` (Jot.App) is a control under the plain view's text block, in the same grid so the zoom applies to both. It
     draws from the text block's own `TextLayout`, so wrapped lines are coloured with their line. For a line at level d it
-    fills, for each level k up to d, the width of one indent from where level k's group begins; the last one, the line's own
-    level, runs to the right edge. So a group is a stripe that starts at its first line and stops after its last, and the
-    line that opens or closes it is the colour of the level outside. The colours are six light, translucent hues going round
-    again after the sixth, so they sit on a light or a dark background. The editor isn't coloured.
+    fills, for each level k up to d, the width of one indent from where level k's group begins, in a stronger tint (the spine);
+    for the line's own level it then goes on to the right edge in a lighter one. So a group is a stripe that starts at its
+    first line and stops after its last, and the line that opens or closes it is the colour of the level outside. Every level
+    is a shade of one blue (hue 215), the darkest for the level nearest the outside and a little lighter for each level in,
+    through eight shades, the last used for every level deeper; the spine is the same blue a little brighter. They are solid,
+    and the lightest is still dark enough for light text, because the app only has a dark theme. The editor isn't coloured.
 
     Checked: 10 new checks in `Jot.Tests` (537 pass). In the real app on throwaway data: the sample JSON, XML and YAML each
     opened with levels coloured, a YAML list's items each starting a stripe, and the text still selectable. Not checked: a
