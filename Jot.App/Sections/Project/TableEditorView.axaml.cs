@@ -83,6 +83,26 @@ public partial class TableEditorView : UserControl
     /// <summary>Where pictures and links come from. Without it the grid offers neither.</summary>
     public ICellInserts? Inserts { get; set; }
 
+    private const string NoteHint = "Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in. To export part of the table, drag across cells, or click a letter or number (Ctrl or Shift for more).";
+    private const string FileHint = "Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted. The first row is the headings.";
+
+    private bool _forFile;
+
+    /// <summary>
+    /// True when the grid is changing a file's table (a .csv file) and not a table in a note. A file's cells are plain text:
+    /// they have no alignment, pictures or links, and nothing to export, so the grid offers none of those.
+    /// </summary>
+    public bool ForFile
+    {
+        get => _forFile;
+        set
+        {
+            _forFile = value;
+            AlignButton.IsVisible = PictureButton.IsVisible = LinkButton.IsVisible = ExportButton.IsVisible = !value;
+            Hint.Text = value ? FileHint : NoteHint;
+        }
+    }
+
     /// <summary>The table was changed.</summary>
     public event Action<MarkdownTable>? Changed;
 
@@ -427,10 +447,14 @@ public partial class TableEditorView : UserControl
                 menu.Items.Add(new Separator());
             }
 
-            foreach (var item in AlignItems(() => column))
-                menu.Items.Add(item);
+            if (!_forFile)
+            {
+                foreach (var item in AlignItems(() => column))
+                    menu.Items.Add(item);
 
-            menu.Items.Add(new Separator());
+                menu.Items.Add(new Separator());
+            }
+
             menu.Items.Add(Item("Sort A to Z", () => Change(t => t.Sort(column, descending: false), 1, column), table.RowCount > 2));
             menu.Items.Add(Item("Sort Z to A", () => Change(t => t.Sort(column, descending: true), 1, column), table.RowCount > 2));
             menu.Items.Add(new Separator());

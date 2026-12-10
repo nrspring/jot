@@ -48,6 +48,7 @@ public partial class ProjectView
         // Pictures and links are a note's, and mean nothing in a cell of a file.
         _insertsBeforeFileTable = TableEditor.Inserts;
         TableEditor.Inserts = null;
+        TableEditor.ForFile = true;
         TableEditor.Open(MarkdownTable.FromCells(rows), Math.Min(row, rows.Count - 1), column);
     }
 
@@ -68,6 +69,7 @@ public partial class ProjectView
 
         _fileTableOpen = false;
         TableEditor.Inserts = _insertsBeforeFileTable;
+        TableEditor.ForFile = false;
         if (_viewModel is not null)
             _viewModel.TableGridOpen = false;
     }
@@ -76,6 +78,7 @@ public partial class ProjectView
     {
         _fileTableOpen = false;
         TableEditor.Inserts = _insertsBeforeFileTable;
+        TableEditor.ForFile = false;
         if (_viewModel is not { } viewModel)
             return;
 

@@ -250,7 +250,7 @@ public partial class TableEditorView
 
     private MenuItem? ExportSelectionItem()
     {
-        if (_table is null || Exporter is null || _picked == Picked.Nothing)
+        if (_table is null || Exporter is null || _forFile || _picked == Picked.Nothing)
             return null;
 
         var header = _picked switch
@@ -269,7 +269,7 @@ public partial class TableEditorView
     private void FillExportMenu(MenuFlyout menu)
     {
         menu.Items.Clear();
-        if (_table is null || Exporter is null)
+        if (_table is null || Exporter is null || _forFile)
             return;
 
         var whole = Exporter("Export table", () => _table!.Clone());

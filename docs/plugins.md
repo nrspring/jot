@@ -1341,7 +1341,8 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
 
     In the app (`ProjectViewModel.Table.cs`, `ProjectView.TableFile.cs`): `ShowsTable` makes the document view the rendered
     one, drawing `MarkdownTable.FromCells` through `ForDisplay` (at most 300 rows). **Edit** on a table opens `TableEditor`
-    with the file's cells and no picture or link inserts; each `Changed` calls `WriteTable` and puts the answer in
+    with the file's cells, `ForFile` set (no Align, Picture, Link or Export, since a file's cells are plain text, and a hint
+    without pictures or exporting) and no picture or link inserts; each `Changed` calls `WriteTable` and puts the answer in
     `DocumentText` (latest answer wins), then restarts autosave, since autosave otherwise runs only while editing.
     **Cancel** restores the text from when the grid opened. The grid is not closed by the document text changing, nor by the
     text editor not being shown, as it is for a note.

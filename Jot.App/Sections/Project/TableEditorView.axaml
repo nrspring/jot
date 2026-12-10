@@ -92,7 +92,7 @@
 					<Grid x:Name="Cells" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,12,12" />
 				</ScrollViewer>
 
-				<TextBlock Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
+				<TextBlock x:Name="Hint" Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
 						   Text="Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in. To export part of the table, drag across cells, or click a letter or number (Ctrl or Shift for more)." />
 			</Grid>
 		</Border>
