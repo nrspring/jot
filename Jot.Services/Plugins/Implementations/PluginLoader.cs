@@ -154,7 +154,7 @@ internal static class PluginLoader
 
         if (types.Length == 0)
         {
-            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin, IFileTypePlugin or IFileViewerPlugin."));
+            all.Add(Failed(folder, place, inspected.Version, "The DLL has no public class that implements IJotPlugin, IFileTypePlugin, IFileViewerPlugin or ITextFormatPlugin."));
             return;
         }
 
@@ -172,7 +172,7 @@ internal static class PluginLoader
         try
         {
             instance = Activator.CreateInstance(type)!;
-            name = (instance as IJotPlugin)?.Name ?? (instance as IFileTypePlugin)?.Name ?? ((IFileViewerPlugin)instance).Name;
+            name = (instance as IJotPlugin)?.Name ?? (instance as IFileTypePlugin)?.Name ?? (instance as IFileViewerPlugin)?.Name ?? ((ITextFormatPlugin)instance).Name;
         }
         catch (Exception ex)
         {
@@ -186,6 +186,7 @@ internal static class PluginLoader
         {
             IsFileTypePlugin = typeof(IFileTypePlugin).IsAssignableFrom(type),
             IsFileViewerPlugin = typeof(IFileViewerPlugin).IsAssignableFrom(type),
+            IsTextFormatPlugin = typeof(ITextFormatPlugin).IsAssignableFrom(type),
         };
         active.Add(new LoadedPlugin(instance, type.FullName ?? type.Name, info));
         return info;
@@ -218,9 +219,10 @@ internal static class PluginLoader
         return hooks;
     }
 
-    /// <summary>True for a class Jot should make: an event plugin, a file type plugin, a file viewer plugin, or any mix.</summary>
+    /// <summary>True for a class Jot should make: an event plugin, a file type plugin, a file viewer plugin, a text format plugin, or any mix.</summary>
     private static bool IsPlugin(Type type) =>
-        typeof(IJotPlugin).IsAssignableFrom(type) || typeof(IFileTypePlugin).IsAssignableFrom(type) || typeof(IFileViewerPlugin).IsAssignableFrom(type);
+        typeof(IJotPlugin).IsAssignableFrom(type) || typeof(IFileTypePlugin).IsAssignableFrom(type)
+        || typeof(IFileViewerPlugin).IsAssignableFrom(type) || typeof(ITextFormatPlugin).IsAssignableFrom(type);
 
     private readonly record struct Problem(PluginStatus Status, string Reason);
 

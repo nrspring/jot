@@ -258,6 +258,13 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         return viewer is null ? null : new OfferedViewer(viewer.Info.Name, viewer.Key);
     }
 
+    public bool IsTextFormat(string folderFullPath, string extension)
+    {
+        var reach = EventReach.At(folderFullPath);
+        var wanted = extension.ToLowerInvariant();
+        return Active.Any(x => x.TextExtensions.Contains(wanted) && reach.Includes(x.Info.Place));
+    }
+
     public async Task<ViewedPage> ViewAsync(OfferedViewer viewer, ViewFileArgs e)
     {
         var plugin = Active.FirstOrDefault(x => x.Key == viewer.PluginKey);
@@ -312,7 +319,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     /// </summary>
     private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadCapabilitiesAsync(LoadedPlugin plugin)
     {
-        if (plugin.Files is null && plugin.Viewer is null)
+        if (plugin.Files is null && plugin.Viewer is null && plugin.TextFormat is null)
             return (plugin, null, false);
 
         var info = plugin.Info;
@@ -334,7 +341,43 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
             info = read.Info!;
         }
 
+        if (plugin.TextFormat is not null)
+        {
+            var read = await ReadTextExtensionsAsync(plugin, info).ConfigureAwait(false);
+            if (read.Off)
+                return read;
+
+            info = read.Info!;
+        }
+
         return (plugin, info, false);
+    }
+
+    /// <summary>Asks a text format plugin which extensions are text, and keeps the ones that pass the checks.</summary>
+    private async Task<(LoadedPlugin Plugin, PluginInfo? Info, bool Off)> ReadTextExtensionsAsync(LoadedPlugin plugin, PluginInfo info)
+    {
+        IReadOnlyList<string?>? listed = null;
+        var result = await PluginCall.RunAsync(_ =>
+        {
+            listed = plugin.TextFormat!.Extensions;
+            return Task.CompletedTask;
+        }, InitializeTimeout).ConfigureAwait(false);
+
+        string? problem = result.Outcome switch
+        {
+            CallOutcome.TimedOut => $"Extensions didn't answer within {InitializeTimeout.TotalSeconds:0} seconds.",
+            CallOutcome.Failed => "Extensions failed: " + PluginLoader.Describe(result.Error!),
+            _ => null,
+        };
+        if (problem is not null)
+            return SwitchOff(plugin, nameof(ITextFormatPlugin.Extensions), problem, result.Error);
+
+        var (valid, dropped) = ViewerCheck.Check(listed);
+        foreach (var reason in dropped)
+            log.FromPlugin(plugin.Info, LogLevel.Warning, "Text format extension " + reason + ".", null);
+
+        plugin.TextExtensions = valid;
+        return (plugin, info with { TextExtensions = valid }, false);
     }
 
     /// <summary>Asks a viewer plugin what it can show, and keeps the extensions that pass the checks.</summary>
@@ -398,6 +441,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         log.Problem(plugin, where, problem + " The plugin is switched off until Jot is restarted.", error);
         plugin.FileTypes = [];
         plugin.ViewerExtensions = [];
-        return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [], ViewerExtensions = [] }, true);
+        plugin.TextExtensions = [];
+        return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [], ViewerExtensions = [], TextExtensions = [] }, true);
     }
 }

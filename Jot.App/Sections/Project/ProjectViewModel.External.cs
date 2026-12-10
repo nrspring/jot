@@ -36,6 +36,31 @@ public partial class ProjectViewModel
         }
     }
 
+    /// <summary>Opens a file Jot can't show in the program the computer uses for it. Never a program or script: a file that runs when opened is not opened.</summary>
+    [RelayCommand]
+    public void OpenUnshown()
+    {
+        if (DocumentPath is not { } path || !CanOpenUnshown)
+            return;
+
+        var full = Path.Combine(Project.Path, path);
+        if (!File.Exists(full))
+        {
+            ShowToast("This file no longer exists. Refresh to see what is there now.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(full) { UseShellExecute = true })?.Dispose();
+            DownloadNotice = "Opened. Changes show here when you come back.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            ShowToast($"Jot couldn't open the file: {ex.Message}");
+        }
+    }
+
     /// <summary>Opens a file that a viewer plugin shows in the program the system uses for it, to edit it there. Jot shows the new version when the user comes back.</summary>
     [RelayCommand]
     public void OpenInApp()

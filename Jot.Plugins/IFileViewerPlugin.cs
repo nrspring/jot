@@ -29,7 +29,7 @@ public interface IFileViewerPlugin
     /// <summary>
     /// The extensions of the files this plugin can show, each with its dot: ".xlsx", ".xlsm". Jot reads it once, after
     /// <see cref="InitializeAsync"/>. An extension that isn't a dot and one to ten letters or digits, or that is one
-    /// Jot shows itself (".md", ".png", ".jpg", ".jpeg", ".pdf"), is dropped and logged.
+    /// Jot shows itself (".md", ".txt", ".png", ".jpg", ".jpeg", ".pdf"), is dropped and logged.
     /// </summary>
     IReadOnlyList<string> Extensions { get; }
 

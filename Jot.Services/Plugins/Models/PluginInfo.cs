@@ -46,6 +46,12 @@ public sealed record PluginInfo(
     /// <summary>The extensions a file viewer plugin shows, once it has started, in lower case with their dots. Empty for any other plugin, or if it failed.</summary>
     public IReadOnlyList<string> ViewerExtensions { get; init; } = [];
 
+    /// <summary>True if the plugin's class implements <c>ITextFormatPlugin</c>, whether or not it kept any extensions.</summary>
+    public bool IsTextFormatPlugin { get; init; }
+
+    /// <summary>The extensions a text format plugin says are text, once it has started, in lower case with their dots. Empty for any other plugin, or if it failed.</summary>
+    public IReadOnlyList<string> TextExtensions { get; init; } = [];
+
     /// <summary>The plugin's folder name, which is also the name of its DLL.</summary>
     public string FolderName => Path.GetFileName(FolderPath);
 }

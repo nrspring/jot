@@ -776,6 +776,20 @@ finally
     }
 }
 
+// ----- Adding files from outside, and what kind a file is. -----
+{
+    foreach (var name in new[] { "a.md", "b.PNG", "c.pdf", "d.xlsx", "e.html", "site.css", "Logo.SVG", "x.gif", "data.json", "a.txt", "archive.zip", "noextension", "tool.exe" })
+        Equal($"{name} can be added", true, ProjectContentService.IsImportable(name));
+
+    foreach (var name in new[] { ".hidden.css", ".env", ".gitignore" })
+        Equal($"{name} can't be added", false, ProjectContentService.IsImportable(name));
+
+    Equal("a note is a note", FileKind.Note, FileKinds.Of("a.md"));
+    Equal("a text file is text", FileKind.Text, FileKinds.Of("A.TXT"));
+    foreach (var name in new[] { "data.json", "sheet.csv", "run.log", "style.css", "logo.svg", "archive.zip", "noextension" })
+        Equal($"{name} is another kind", FileKind.Other, FileKinds.Of(name));
+}
+
 // ----- Showing a web page: the plugin that cleans it. -----
 {
     var site = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));
@@ -1030,6 +1044,19 @@ try
     Equal("a phrase", "plan.md", Names());
     Find("md");
     Equal("a note's extension isn't its name", "", Names());
+    // A file of another kind is searched only when a text format plugin says it is text.
+    Put("home/notes.json", "{ \"wood\": \"oak beams\" }");
+    Put("home/notes.log", "oak in the log");
+    Find("oak");
+    Equal("another kind of file is found by name only without a plugin", false, hits.Any(x => x.RelativePath?.EndsWith("notes.json") == true));
+    var withPlugin = new ProjectSearch(new ProjectContentService(useRecycleBin: false), null, path => path.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+    hits.Clear();
+    withPlugin.Run(projects, "oak", hits.Add);
+    Equal("a file a plugin calls text is searched", true, hits.Any(x => x.RelativePath?.EndsWith("notes.json") == true));
+    Equal("and one it doesn't isn't", false, hits.Any(x => x.RelativePath?.EndsWith("notes.log") == true));
+    File.Delete(Path.Combine(searched, "home", "notes.json"));
+    File.Delete(Path.Combine(searched, "home", "notes.log"));
+
     Find("renovation");
     Equal("a project by name", "Home Renovation", Names());
     Equal("no words, no results", 0, Find("  ").Found);

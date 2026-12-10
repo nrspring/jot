@@ -5,7 +5,7 @@ namespace Jot.Services.Plugins.Implementations;
 
 /// <summary>
 /// A plugin that was made, with the hooks it overrides worked out once so calling it can skip the rest. It is an
-/// <see cref="IJotPlugin"/>, an <see cref="IFileTypePlugin"/>, an <see cref="IFileViewerPlugin"/>, or any mix.
+/// <see cref="IJotPlugin"/>, an <see cref="IFileTypePlugin"/>, an <see cref="IFileViewerPlugin"/>, an <see cref="ITextFormatPlugin"/>, or any mix.
 /// </summary>
 internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo info)
 {
@@ -21,6 +21,9 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     /// <summary>The plugin as a file viewer plugin, or null if it isn't one.</summary>
     public IFileViewerPlugin? Viewer { get; } = instance as IFileViewerPlugin;
 
+    /// <summary>The plugin as a text format plugin, or null if it isn't one.</summary>
+    public ITextFormatPlugin? TextFormat { get; } = instance as ITextFormatPlugin;
+
     /// <summary>The plugin's class. Together with its folder it tells apart two plugins in one DLL.</summary>
     public string TypeName { get; } = typeName;
 
@@ -35,6 +38,9 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
 
     /// <summary>The extensions it shows that passed the checks, in lower case. Set after it starts.</summary>
     public IReadOnlyList<string> ViewerExtensions { get; set; } = [];
+
+    /// <summary>The extensions it says are text that passed the checks, in lower case. Set after it starts.</summary>
+    public IReadOnlyList<string> TextExtensions { get; set; } = [];
 
     private readonly object _gate = new();
     private int _strikes;
@@ -81,7 +87,8 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     public ValueTask InitializeAsync(IJotHost host, CancellationToken ct) =>
         _events is not null ? _events.InitializeAsync(host, ct)
         : Files is not null ? Files.InitializeAsync(host, ct)
-        : Viewer!.InitializeAsync(host, ct);
+        : Viewer is not null ? Viewer.InitializeAsync(host, ct)
+        : TextFormat!.InitializeAsync(host, ct);
 }
 
 /// <summary>How a plugin class is named in a list of file types.</summary>

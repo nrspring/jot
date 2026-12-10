@@ -3,6 +3,9 @@ Version 2.1.0
 - Added: Setting for time period for file system checks outside the system
 - Fixed: Minor UI tweaks
 - Added: Rename a file from its right-click menu (Rename file…), or with F2 for a file that is not a note; links, pictures and stars follow
+- Added: Any file can be dragged into a project (hidden files aside). A file Jot can't show says so and offers Open in the program your computer uses for it; programs and scripts are never opened
+- Added: Text format plugins: a plugin can say that .json, .csv, .log and the like are text, so Jot edits and searches them. The new Common text formats plugin does this
+- Changed: Jot itself now shows and edits only notes and .txt files as text; other text files need the Common text formats plugin
 - Changed: Web pages (.html, .htm) are now shown by the Web pages plugin (Jot.Plugins.Html), which removes scripts, loads nothing from the web and has a Source view. Without the plugin Jot offers Open in browser
 
 Version 2.0.0 - Wednesday, December 9th, 2026

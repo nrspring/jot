@@ -110,7 +110,7 @@ public partial class HomeViewModel
             var projects = Projects.ToList();
 
             // Results are shown as they turn up. Those of a search that has been replaced are dropped.
-            var summary = await Task.Run(() => new ProjectSearch(content, _searchCache).Run(projects, query,
+            var summary = await Task.Run(() => new ProjectSearch(content, _searchCache, path => pluginCatalog.IsTextFormat(Path.GetDirectoryName(path) ?? string.Empty, Path.GetExtension(path))).Run(projects, query,
                 hit => Dispatcher.UIThread.Post(() =>
                 {
                     if (cancel.IsCancellationRequested)

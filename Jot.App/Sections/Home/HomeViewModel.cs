@@ -21,6 +21,7 @@ public partial class HomeViewModel(
     IProjectService projectService,
     IProjectContentService content,
     IPluginDispatcher plugins,
+    IPluginCatalog pluginCatalog,
     IRecentNotes recentNotes) : PageViewModel(mainWindow)
 {
     /// <summary>Folders found without a settings file and with a name that breaks the rules, waiting for the user to decide.</summary>

@@ -80,7 +80,7 @@ public sealed partial class PluginRow : ObservableObject
             ? null
             : info.Hooks.Count > 0
                 ? "Hooks: " + string.Join(", ", info.Hooks.Select(x => x.EndsWith("Async", StringComparison.Ordinal) ? x[..^5] : x))
-                : info.IsFileTypePlugin || info.IsFileViewerPlugin ? null : "Doesn't override any hooks.";
+                : info.IsFileTypePlugin || info.IsFileViewerPlugin || info.IsTextFormatPlugin ? null : "Doesn't override any hooks.";
 
         FileTypes = info is not { Status: PluginStatus.Loaded, IsFileTypePlugin: true }
             ? null
@@ -88,11 +88,17 @@ public sealed partial class PluginRow : ObservableObject
                 ? "Offers no file types."
                 : "File types: " + string.Join(", ", info.FileTypes.Select(x => $"{x.Name} ({x.Extension})"));
 
-        Viewer = info is not { Status: PluginStatus.Loaded, IsFileViewerPlugin: true }
+        var viewer = info is not { Status: PluginStatus.Loaded, IsFileViewerPlugin: true }
             ? null
             : info.ViewerExtensions.Count == 0
                 ? "Views no file types."
                 : "File viewer: " + string.Join(", ", info.ViewerExtensions);
+        var text = info is not { Status: PluginStatus.Loaded, IsTextFormatPlugin: true }
+            ? null
+            : info.TextExtensions.Count == 0
+                ? "Lists no text formats."
+                : "Text formats: " + string.Join(", ", info.TextExtensions);
+        Viewer = viewer is null ? text : text is null ? viewer : viewer + "\n" + text;
     }
 
     /// <summary>The plugin's own name, or its folder's if it never got far enough to say.</summary>

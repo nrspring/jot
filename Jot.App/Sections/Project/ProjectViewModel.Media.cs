@@ -40,8 +40,38 @@ public partial class ProjectViewModel
     /// <summary>What a web page shows when no viewer plugin in reach can show it.</summary>
     public const string NoPageViewerMessage = "Jot has no plugin that can show web pages here. Open it in your browser to see it.";
 
-    /// <summary>A workbook or web page, and no viewer plugin in reach of it: it says so, and offers the program that can open it.</summary>
-    public bool HasNoViewer => (IsSpreadsheet || IsHtml) && !IsViewerPage && DocumentError is null;
+    /// <summary>
+    /// A file Jot can't show and no plugin in reach shows or calls text: not a note, a text file, a picture, a PDF, a
+    /// workbook or a web page. Worked out when it is opened.
+    /// </summary>
+    public bool IsUnshownFile => DocumentPath is not null && _unshown;
+
+    private bool _unshown;
+
+    /// <summary>What a file nothing can show says, naming its kind.</summary>
+    public string UnshownMessage => DocumentPath is null
+        ? string.Empty
+        : IsProgram
+            ? "Jot keeps this file in the project, but it won't open programs or scripts. Find it in File Explorer to use it."
+            : $"Jot can't show {KindName()} files. A plugin could, or you can open it in the program your computer uses for it.";
+
+    private string KindName() => Path.GetExtension(DocumentPath ?? string.Empty) is { Length: > 0 } extension ? extension.ToLowerInvariant() : "this kind of";
+
+    /// <summary>The kinds of file that run when they are opened. Jot never offers to open one, since a click would run something that arrived in a notes folder.</summary>
+    private static readonly string[] ProgramExtensions =
+    [
+        ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".scr", ".lnk",
+        ".reg", ".hta", ".jar", ".cpl", ".dll", ".pif", ".url", ".scf", ".appx", ".msix", ".application", ".gadget", ".xll", ".sh", ".command", ".app"
+    ];
+
+    /// <summary>The open file runs when opened.</summary>
+    public bool IsProgram => DocumentPath is not null && ProgramExtensions.Contains(Path.GetExtension(DocumentPath), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Open for a file Jot can't show, with the program the computer uses for it. Not for a program or script.</summary>
+    public bool CanOpenUnshown => IsUnshownFile && !IsProgram;
+
+    /// <summary>A workbook, web page or other file no viewer plugin can show: it says so, and offers the program that can open it.</summary>
+    public bool HasNoViewer => (IsSpreadsheet || IsHtml || IsUnshownFile) && !IsViewerPage && DocumentError is null;
 
     /// <summary>A web page, which a viewer plugin shows and which is never edited here. Without one in reach it is not shown.</summary>
     public bool IsHtml => DocumentPath is not null && FileKinds.Of(DocumentPath) == FileKind.Html;
@@ -84,6 +114,7 @@ public partial class ProjectViewModel
     private void ClearMedia()
     {
         _mediaVersion++;
+        _unshown = false;
         HtmlFilePath = null;
         pluginCatalog.DiscardPage(_pagePath);
         _pagePath = null;
@@ -113,7 +144,7 @@ public partial class ProjectViewModel
         _mediaWriteUtc = File.GetLastWriteTimeUtc(fullPath);
 
         // A workbook or a web page is shown by a viewer plugin. With none in reach there is nothing to read it for: the page says so.
-        if (_viewer is null && FileKinds.Of(relativePath) is FileKind.Spreadsheet or FileKind.Html)
+        if (_viewer is null && (_unshown || FileKinds.Of(relativePath) is FileKind.Spreadsheet or FileKind.Html))
         {
             if (!File.Exists(fullPath))
                 DocumentError = "This file no longer exists. Refresh to see what is there now.";
@@ -135,6 +166,17 @@ public partial class ProjectViewModel
         _ = _viewer is { } viewer
             ? ShowWithViewerAsync(viewer, relativePath, bytes.Data, _mediaVersion)
             : DrawMediaAsync(relativePath, bytes.Data, _mediaVersion);
+    }
+
+    /// <summary>True when the file is of a kind Jot can't show itself and no text format plugin in reach calls it text.</summary>
+    private bool IsUnshown(string relativePath)
+    {
+        if (FileKinds.Of(relativePath) != FileKind.Other)
+            return false;
+
+        var extension = Path.GetExtension(relativePath);
+        return extension.Length == 0
+            || !pluginCatalog.IsTextFormat(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
     }
 
     /// <summary>The viewer plugin in reach of the file, if one claims its extension.</summary>

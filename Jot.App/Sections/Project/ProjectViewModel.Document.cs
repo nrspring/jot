@@ -94,7 +94,7 @@ public partial class ProjectViewModel
     public bool IsMarkdownDocument => DocumentPath?.EndsWith(ProjectContentService.NoteExtension, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>True when there is a document that can be edited: not one that couldn't be read.</summary>
-    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml && !IsViewerPage;
+    public bool CanEdit => HasDocument && DocumentError is null && !IsMedia && !IsSpreadsheet && !IsHtml && !IsViewerPage && !IsUnshownFile;
 
     /// <summary>The open document is a note whose title can be changed.</summary>
     public bool CanRenameNote => IsMarkdownDocument && DocumentError is null;
@@ -106,7 +106,7 @@ public partial class ProjectViewModel
     public bool IsPlainTitle => !CanRenameNote;
 
     /// <summary>The Download button. A file that couldn't be drawn can still be copied out and tried elsewhere.</summary>
-    public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml || IsViewerPage;
+    public bool CanDownload => IsMedia || IsSpreadsheet || IsHtml || IsViewerPage || IsUnshownFile;
 
     public bool IsEditorVisible => CanEdit && IsEditing;
 
@@ -126,7 +126,7 @@ public partial class ProjectViewModel
 
     private void RaiseViewState()
     {
-        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(HasNoViewer), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(IsViewerPage), nameof(CanOpenInApp), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
+        foreach (var property in new[] { nameof(IsMarkdownDocument), nameof(DocumentFolderPath), nameof(CanEdit), nameof(IsEditorVisible), nameof(IsRenderedView), nameof(IsPlainView), nameof(ModeButtonText), nameof(IsMedia), nameof(IsMediaView), nameof(IsSpreadsheet), nameof(HasNoViewer), nameof(IsUnshownFile), nameof(UnshownMessage), nameof(IsProgram), nameof(CanOpenUnshown), nameof(IsHtml), nameof(IsHtmlView), nameof(IsHtmlVisible), nameof(IsViewerPage), nameof(CanOpenInApp), nameof(CanDownload), nameof(CanRenameNote), nameof(IsNoteTitleButton), nameof(IsPlainTitle), nameof(IsDocumentStarred), nameof(CanStar), nameof(CanInsertTable) })
             OnPropertyChanged(property);
     }
 
@@ -281,8 +281,9 @@ public partial class ProjectViewModel
         _autosave?.Stop();
         ClearMedia();
         _viewer = FindViewer(relativePath);
+        _unshown = _viewer is null && IsUnshown(relativePath);
 
-        if (_viewer is not null || FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
+        if (_viewer is not null || _unshown || FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
         {
             OpenMedia(relativePath, title);
             return;
@@ -344,7 +345,7 @@ public partial class ProjectViewModel
     /// <summary>True when the open document's file has been changed since Jot read or last saved it.</summary>
     private bool HasChangedOnDisk(string fullPath)
     {
-        var known = IsMedia || IsSpreadsheet || IsHtml || IsViewerPage ? _mediaWriteUtc : _fileWriteUtc;
+        var known = IsMedia || IsSpreadsheet || IsHtml || IsViewerPage || IsUnshownFile ? _mediaWriteUtc : _fileWriteUtc;
         try
         {
             return File.GetLastWriteTimeUtc(fullPath) != known;

@@ -80,6 +80,15 @@ public interface IPluginCatalog
     OfferedViewer? ViewerFor(string folderFullPath, string extension);
 
     /// <summary>
+    /// True if a text format plugin whose place is the folder or above it says files of the extension are text, so Jot
+    /// shows and edits them itself. False until <see cref="InitializeAsync"/> has run. A viewer for the same extension
+    /// takes precedence, which the caller asks first.
+    /// </summary>
+    /// <param name="folderFullPath">The folder the file is in, as a full path.</param>
+    /// <param name="extension">The file's extension with its dot, in any case.</param>
+    bool IsTextFormat(string folderFullPath, string extension);
+
+    /// <summary>
     /// Asks <paramref name="viewer"/> for a web page showing the file. The plugin has 10 seconds; one that throws, times
     /// out, gives nothing, gives more than 16 MB, no longer shows the extension, or whose place doesn't include the file's
     /// folder, gives an <see cref="ViewedPage.Error"/> worded for the user instead, and the problem is written to

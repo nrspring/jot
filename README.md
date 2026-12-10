@@ -89,8 +89,8 @@ you type, and `Esc` brings the cards back. The tab is named after what you are s
 
 ![A search across three projects, with the matching words highlighted](docs/images/search.png)
 
-- **What is searched:** project names, the titles and names of all files, and the text of notes and other text files.
-  Pictures, PDFs, workbooks and web pages are found by name only, as are text files over 512 KB.
+- **What is searched:** project names, the titles and names of all files, and the text of notes, `.txt` files and the
+  files a text format plugin says are text. Everything else is found by name only, as are text files over 512 KB.
 - **What matches:** every word has to be somewhere in the file, whatever the capitals. Put words in quotes to find them
   together (`"oak worktop"`).
 - **Order:** projects, then files whose title or name has all the words, then files where some are in the text. The most
@@ -147,7 +147,7 @@ out.
 | Go to a file by name | `Ctrl+P`, then type part of its name and press `Enter`. It looks through the whole project, including folders that are closed. |
 | Open a folder outside Jot | Right-click it in the list and choose **Open in File Explorer** (**Open in Finder** on a Mac). |
 | Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. Links in notes to what you move, and from it, are updated. |
-| Add files from outside Jot | Drag them onto the file list. They are copied into the project. |
+| Add files from outside Jot | Drag them onto the file list. They are copied into the project. Any file can be added except a hidden one (a name starting with a dot, such as `.env`). What Jot can then do with it depends on its kind (see [Other kinds of file](#other-kinds-of-file)). |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
 | Delete files and folders | Right-click one and choose **Delete…**, or select it and press `Delete`, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |
 | Check at once for changes made by another program | The circular arrow above the file list. |
@@ -263,7 +263,8 @@ picture export need Microsoft Edge or Google Chrome, which Jot runs out of sight
 
 ### Other kinds of file
 
-Jot shows what it can, and lets you open the rest in the program your computer uses for it.
+Jot itself knows notes, text files, pictures and PDFs. Plugins add the rest, and anything nothing can show is kept, with an
+offer to open it in the program your computer uses for it.
 
 | File | What Jot does |
 |---|---|
@@ -271,9 +272,10 @@ Jot shows what it can, and lets you open the rest in the program your computer u
 | Pictures (`.png`, `.jpg`, `.jpeg`) | Shown. **Download** saves a copy in your Downloads folder, and right-click copies the picture. |
 | PDF (`.pdf`) | Shown a page at a time. **Download** and right-click work the same way. |
 | Web pages (`.html`, `.htm`) | Shown by the Web pages plugin (see [Plugins](#plugins)): scripts removed, nothing loaded from the web, and a **Source** link to read the file as it is. **Open in browser** opens it with scripts and links working. Without a plugin Jot says so and offers **Open in browser**. |
-| Other text files | Shown as text. |
+| Text (`.txt`) | Shown as text, and edited as text. |
+| Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). Without it Jot says it can't show them. |
 | Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
-| Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. |
+| Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.js`, `.lnk` and the like) are kept, but Jot never offers to open them. |
 
 ![An image shown in Jot](docs/images/image.png)
 
@@ -334,21 +336,25 @@ in the notes folder, `logs`.
 Prefer to watch? The [plugin tutorial on YouTube](https://youtu.be/0usKsUwEC1s) shows installing, using, removing and
 writing a plugin in about 6 minutes.
 
-A plugin is a .NET assembly (a DLL) that Jot loads when it starts. There are three kinds, and one plugin can be more
+A plugin is a .NET assembly (a DLL) that Jot loads when it starts. There are four kinds, and one plugin can be more
 than one:
 
 | Kind | What it does | Example |
 |---|---|---|
 | **Event plugin** | Reacts to what happens in Jot (a note is created, saved, renamed, a project opens), and can refuse some actions before they happen. | `Jot.Plugins.Sample` keeps an Activity note. |
 | **File type plugin** | Adds kinds of file to the new-file menu. | Excel workbooks (`.xlsx`). |
-| **File viewer plugin** | Shows files that Jot can't show itself. | Excel workbooks and macro workbooks (`.xlsx`, `.xlsm`). |
+| **File viewer plugin** | Shows files that Jot can't show itself. | Excel workbooks and macro workbooks (`.xlsx`, `.xlsm`); web pages (`.html`). |
+| **Text format plugin** | Says that some kinds of file are text, so Jot shows and edits them in its own editor and searches them. | `.json`, `.csv`, `.log`, `.xml`, `.yaml` and more. |
 
-This repository has two plugins you can use as they are, and as examples to read:
+This repository has plugins you can use as they are, and as examples to read:
 
 - [`Jot.Plugins.Sample`](Jot.Plugins.Sample), an event plugin. It writes an `Activity` note at the top of a project,
   adding a line each time a note is created, saved or retitled.
 - [`Jot.Plugins.Excel`](Jot.Plugins.Excel), a file type plugin and a file viewer plugin. It adds **Excel workbook** to
   the new-file menu, and shows `.xlsx` and `.xlsm` files as a table per sheet.
+- [`Jot.Plugins.CommonTextFormats`](Jot.Plugins.CommonTextFormats), a text format plugin. It makes `.json`, `.csv`, `.tsv`, `.xml`,
+  `.yaml`, `.yml`, `.toml`, `.ini`, `.log`, `.css`, `.svg`, `.sql` and a few more open in Jot's text editor. Edit its list of
+  extensions and rebuild to add your own.
 - [`Jot.Plugins.Html`](Jot.Plugins.Html), a file viewer plugin. It shows `.html` and `.htm` files with their scripts,
   frames and forms' targets removed and everything that would load from the web blocked (a bar at the top says what was
   left out). Pictures and style sheets from the same project are put into the page, links to other files of the project
@@ -440,6 +446,9 @@ To install a plugin from this repository, build it straight into a `plugins` fol
 ```powershell
 # The Excel plugin, for every project:
 dotnet build Jot.Plugins.Excel -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
+
+# The common text formats plugin, for every project:
+dotnet build Jot.Plugins.CommonTextFormats -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
 
 # The web page plugin, for every project:
 dotnet build Jot.Plugins.Html -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
@@ -751,10 +760,35 @@ folder, and selecting a `.csv` file in that place shows the table. The Excel plu
 - **The page is shown on a white background**, as `.html` files are, so style it for that.
 - **Always HTML-encode what came from the file.** The page is shown with scripts off to keep a file's contents from
   running, and you are the one who decides what goes in it.
-- A viewer can claim any extension except the ones Jot shows itself (`.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`). Anything else, including `.txt` and `.csv`, is shown by the viewer in its place instead of as text.
+- A viewer can claim any extension except the ones Jot shows itself (`.md`, `.txt`, `.png`, `.jpg`, `.jpeg`, `.pdf`). Anything else, including `.csv`, is shown by the viewer in its place. If a text format plugin also calls the extension text, the viewer wins.
 - Two viewers for one extension in one place: the one nearest the file wins (a folder's over a project's over the notes
   folder's).
 - Viewers are read-only. Jot still offers **Open** (in the program your computer uses for the file) and **Download**, which don't need your plugin.
+
+### Kind 4: a text format plugin
+
+A text format plugin implements `ITextFormatPlugin`. Jot itself shows and edits only Markdown notes and `.txt` files. A file
+of any other kind says "Jot can't show this" and offers **Open**. A text format plugin tells Jot that some extensions are
+text, and Jot then opens those files in its own editor, saves them the way it saves any text file, and searches them.
+
+```csharp
+using Jot.Plugins;
+
+namespace MyFormats;
+
+public sealed class MyFormatsPlugin : ITextFormatPlugin
+{
+    public string Name => "My text formats";
+
+    public IReadOnlyList<string> Extensions { get; } = [".json", ".csv", ".log"];
+}
+```
+
+- It reaches the place it is in and below, like the other kinds: a plugin in the notes folder's `plugins` folder makes
+  those files text in every project, one in a project's, in that project only.
+- It can't claim `.md`, `.txt`, `.png`, `.jpg`, `.jpeg` or `.pdf`; those are dropped and logged, as for a viewer.
+- A file over 512 KB is still too large to show, and one with zero bytes in it is still "not text".
+- [`Jot.Plugins.CommonTextFormats`](Jot.Plugins.CommonTextFormats/CommonTextFormatsPlugin.cs) is a real one.
 
 ### One class, several kinds
 
@@ -829,6 +863,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Plugins.Html` | The web page file viewer plugin. |
+| `Jot.Plugins.CommonTextFormats` | The text format plugin for `.json`, `.csv`, `.log` and other common text files. |
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
 | `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |

@@ -371,6 +371,15 @@
 							<StackPanel IsVisible="{Binding HasNoViewer}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Spacing="16">
 								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsSpreadsheet}" Text="{x:Static project:ProjectViewModel.NoViewerMessage}" />
 								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsHtml}" Text="{x:Static project:ProjectViewModel.NoPageViewerMessage}" />
+								<TextBlock Classes="Body" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsUnshownFile}" Text="{Binding UnshownMessage}" />
+								<Button Classes="accent compact" HorizontalAlignment="Center" IsVisible="{Binding CanOpenUnshown}"
+										ToolTip.Tip="Open this file in the program your computer uses for it"
+										Command="{Binding OpenUnshownCommand}">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.File}" />
+										<TextBlock Text="Open" />
+									</StackPanel>
+								</Button>
 								<Button Classes="accent compact" HorizontalAlignment="Center" IsVisible="{Binding IsHtml}"
 										ToolTip.Tip="Open this page in your browser, with its scripts and links working"
 										Command="{Binding OpenInBrowserCommand}">

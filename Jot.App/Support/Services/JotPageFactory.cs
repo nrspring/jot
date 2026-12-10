@@ -46,7 +46,7 @@ public class JotPageFactory(
                     return new ProjectTab(page, new ProjectView { DataContext = page });
                 }, () =>
                 {
-                    var chooser = new HomeViewModel(mainWindow, settingsService, projectService, projectContentService, plugins, recentNotes);
+                    var chooser = new HomeViewModel(mainWindow, settingsService, projectService, projectContentService, plugins, pluginCatalog, recentNotes);
                     return new ProjectTab(chooser, new HomeView { DataContext = chooser });
                 }, plugins, pluginUi, settingsService),
                 Control = new ProjectTabsView()

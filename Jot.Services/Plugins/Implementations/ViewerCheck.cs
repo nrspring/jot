@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Jot.Services.Plugins.Implementations;
 
-/// <summary>Checks the extensions a viewer plugin lists, so it can't take over the files Jot shows itself.</summary>
+/// <summary>Checks the extensions a viewer or text format plugin lists, so it can't take over the files Jot shows itself.</summary>
 internal static partial class ViewerCheck
 {
     // A dot, then one to ten letters or digits: ".xlsx", not ".tar.gz", not ".", not "xlsx".
@@ -10,7 +10,7 @@ internal static partial class ViewerCheck
     private static partial Regex Extension();
 
     /// <summary>What Jot shows itself, so a viewer may not claim it.</summary>
-    private static readonly string[] Builtin = [".md", ".png", ".jpg", ".jpeg", ".pdf"];
+    private static readonly string[] Builtin = [".md", ".txt", ".png", ".jpg", ".jpeg", ".pdf"];
 
     /// <summary>The extensions that can be used, in lower case and in order without repeats, and a reason for each one that can't.</summary>
     public static (List<string> Valid, List<string> Dropped) Check(IReadOnlyList<string?>? listed)

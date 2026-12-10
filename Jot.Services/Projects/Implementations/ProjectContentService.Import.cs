@@ -4,9 +4,12 @@ namespace Jot.Services.Projects.Implementations;
 
 public partial class ProjectContentService
 {
-    /// <summary>The kinds of file that can be added to a project from outside: notes, pictures and PDFs.</summary>
-    public static bool IsImportable(string fileName) =>
-        !fileName.StartsWith('.') && FileKinds.Of(fileName) != FileKind.Text;
+    /// <summary>
+    /// What can be added to a project from outside: any file. Jot keeps notes, text files, pictures and PDFs itself, and
+    /// plugins show or edit the rest; a file nothing can show is still kept, with an offer to open it in another program.
+    /// Hidden files (a name starting with a dot, such as <c>.env</c>) are the exception.
+    /// </summary>
+    public static bool IsImportable(string fileName) => !fileName.StartsWith('.');
 
     public FileCopyResult Import(string projectPath, string targetFolderRelativePath, string sourcePath)
     {
@@ -24,7 +27,7 @@ public partial class ProjectContentService
             return new FileCopyResult(false, $"\"{name}\" couldn't be found.");
 
         if (!IsImportable(name))
-            return new FileCopyResult(false, $"\"{name}\" can't be added: Jot takes notes (.md), PDFs, Excel workbooks (.xlsx), web pages (.html) and PNG or JPG pictures.");
+            return new FileCopyResult(false, $"\"{name}\" can't be added: its name starts with a dot, which makes it a hidden file.");
 
         try
         {

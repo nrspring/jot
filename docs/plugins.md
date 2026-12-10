@@ -601,7 +601,7 @@ sections, with the CSS `:target` rule showing the one chosen, works with scripts
 - **No viewer in that place** for a file Jot knows is a workbook (`.xlsx`, `.xlsm`): the viewer says so, in words: "Jot
   has no plugin that can show Excel workbooks here. Open it in Excel to see it.", with the **Open in Excel**
   button. Any other file is as it is today: text if it is text, otherwise the usual message.
-- A viewer can claim any extension but the ones Jot shows itself: `.md`, `.png`, `.jpg`, `.jpeg`, `.pdf`. Others, including `.txt` or `.csv`, are shown by the viewer in its place instead of as text. An extension
+- A viewer can claim any extension but the ones Jot shows itself: `.md`, `.txt`, `.png`, `.jpg`, `.jpeg`, `.pdf`. Others, including `.csv`, are shown by the viewer in its place instead of as text. An extension
   that is blank, has more than one segment, or has anything but letters and digits after the dot is dropped and
   logged, as a bad file type is.
 - Two viewers claiming one extension in one place: the one nearest the file wins (a folder's over a project's over the
@@ -1018,7 +1018,7 @@ File viewer plugins (see "File viewer plugins") come next, in this order. None i
     Built as specified, with these details: `ViewFileArgs` carries the project path as a full path, as `CreateFileArgs`
     does; the extensions a viewer lists are trimmed, lowered and de-duplicated, and are dropped, with a line in
     `plugins.log`, when they aren't a dot and one to ten letters or digits or are one Jot shows itself (`.md`, `.png`,
-    `.jpg`, `.jpeg`, `.pdf`; `.html` and `.htm` were on the list until step 34); a plugin whose `Extensions` throws or hangs is switched off whole and shown
+    `.jpg`, `.jpeg`, `.pdf`, and `.txt` since step 35; `.html` and `.htm` were on the list until step 34); a plugin whose `Extensions` throws or hangs is switched off whole and shown
     as Failed (and so is a class that is also a file type plugin whose `FileTypes` fails). "Nearest" is the longest place
     path, which works because every viewer in reach is in the file's folder or above it. `ViewAsync` also refuses an
     extension the plugin doesn't claim and a folder outside its place. Tested with the viewers at the notes folder, in
@@ -1298,3 +1298,24 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     original file; without the plugin, the message and button. Not checked: the page as WebView2 itself draws it (the
     pictures were drawn by headless Edge from the page the plugin made, laid over Jot's window), clicking Page/Source or a
     project link inside the live web view, and the plugin approval on a machine that already has other plugins.
+35. **Done.** Text becomes a plugin matter, and any file can be added. Jot itself shows and edits only Markdown notes and
+    `.txt` files as text (`FileKind.Text`); every other extension is the new `FileKind.Other`. A fourth kind of plugin,
+    `ITextFormatPlugin` (`Name`, `InitializeAsync`, `Extensions`), says which extensions are text; it is read after start-up
+    like a viewer's list, checked the same way (`.md`, `.txt`, `.png`, `.jpg`, `.jpeg`, `.pdf` are dropped and logged),
+    reaches its place and below (`IPluginCatalog.IsTextFormat(folder, extension)`), and shows in Administration as "Text
+    formats: ...". A viewer for the same extension wins. `ProjectSearch` takes an optional "is this file plugin text" check,
+    so those files are searched.
+
+    A file of another kind that no viewer shows and no text format plugin claims says "Jot can't show .json files. A plugin
+    could, or you can open it in the program your computer uses for it.", with **Open** and **Download**. For a program or
+    script (`.exe`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.msi`, `.lnk`, `.reg`, `.url`, `.sh` and similar) there is no
+    **Open**: it says Jot keeps the file but won't open programs or scripts. Import accepts any file but a hidden one.
+
+    `Jot.Plugins.CommonTextFormats` lists `.json`, `.jsonl`, `.csv`, `.tsv`, `.xml`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`,
+    `.conf`, `.properties`, `.log`, `.srt`, `.vtt`, `.ics`, `.vcf`, `.bib`, `.css`, `.svg` and `.sql`.
+
+    Checked: 477 checks in `Jot.Tests` pass, including kinds, import, and search with and without a plugin's answer. In the
+    real app, on throwaway data, with the plugin built into a scratch folder and approved in the popup: `.txt` edits; `.json`
+    and `.csv` open in the editor with it and say "can't show" without it; `.zip` says so either way, with Open; `.bat`
+    says Jot won't open it, with no Open. Not checked: the Open button actually launching a program, saving an edited
+    `.json`, and Administration's wording for the new kind.

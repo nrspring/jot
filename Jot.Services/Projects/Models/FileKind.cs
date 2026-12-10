@@ -6,8 +6,14 @@ public enum FileKind
     /// <summary>A Markdown note: shown formatted, and edited.</summary>
     Note,
 
-    /// <summary>Any other file, shown as text if it is text.</summary>
+    /// <summary>A plain text file (.txt): shown and edited as text, like a note without the formatting.</summary>
     Text,
+
+    /// <summary>
+    /// Any other file. Jot can't show it itself: a viewer plugin may show it, a text format plugin may say it is text, and
+    /// otherwise Jot says so and offers to open it in the program the computer uses for it.
+    /// </summary>
+    Other,
 
     /// <summary>A PNG or JPEG picture.</summary>
     Image,
@@ -18,7 +24,7 @@ public enum FileKind
     /// <summary>An Excel workbook (.xlsx or .xlsm): shown as a grid, edited in Excel.</summary>
     Spreadsheet,
 
-    /// <summary>A web page (.html or .htm): shown in a browser view with scripts switched off, opened in the browser to use.</summary>
+    /// <summary>A web page (.html or .htm): shown by a viewer plugin, opened in the browser to use.</summary>
     Html
 }
 
@@ -32,6 +38,7 @@ public static class FileKinds
         ".pdf" => FileKind.Pdf,
         ".xlsx" or ".xlsm" => FileKind.Spreadsheet,
         ".html" or ".htm" => FileKind.Html,
-        _ => FileKind.Text
+        ".txt" => FileKind.Text,
+        _ => FileKind.Other
     };
 }

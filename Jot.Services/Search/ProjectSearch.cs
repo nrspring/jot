@@ -6,11 +6,12 @@ using Jot.Services.Projects.Models;
 namespace Jot.Services.Search;
 
 /// <summary>
-/// Searches every project: their names, the titles and names of their files, and the text of notes and other text files.
+/// Searches every project: their names, the titles and names of their files, and the text of notes and other text files
+/// (<c>.txt</c>, and those a text format plugin names; <paramref name="isPluginText"/> says whether one does, given a file's full path).
 /// A file matches when each word is somewhere in it, whatever the capitals. Nothing is indexed: the files are read as
 /// they are searched.
 /// </summary>
-public sealed class ProjectSearch(IProjectContentService content, SearchTextCache? cache = null)
+public sealed class ProjectSearch(IProjectContentService content, SearchTextCache? cache = null, Func<string, bool>? isPluginText = null)
 {
     /// <summary>What has been read from files, so a search that only adds a letter to the last one reads nothing again.</summary>
     private readonly SearchTextCache _cache = cache ?? new SearchTextCache();
@@ -193,7 +194,13 @@ public sealed class ProjectSearch(IProjectContentService content, SearchTextCach
             text is null ? [] : Snippet(text, title, terms));
 
     /// <summary>Notes and other text files. Pictures, PDFs, workbooks and web pages are found by name only.</summary>
-    private static bool HasText(FileInfo file) => FileKinds.Of(file.Name) is FileKind.Note or FileKind.Text;
+    private bool HasText(FileInfo file) => FileKinds.Of(file.Name) switch
+    {
+        FileKind.Note or FileKind.Text => true,
+        // A text format plugin says it is text, for the place it reaches.
+        FileKind.Other => isPluginText?.Invoke(file.FullName) == true,
+        _ => false
+    };
 
     /// <summary>A file's text, or null when it has none to search: not a text file, too large to show, or unreadable.</summary>
     private string? TextOf(Candidate candidate) =>
