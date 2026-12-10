@@ -32,4 +32,14 @@ public interface ITextFormatPlugin
     /// shows itself (".md", ".txt", ".png", ".jpg", ".jpeg", ".pdf"), is dropped and logged.
     /// </summary>
     IReadOnlyList<string> Extensions { get; }
+
+    /// <summary>
+    /// The text to show in place of the file's own when the file is read rather than edited, such as JSON laid out with
+    /// indentation, or null to show it as it is (the default). It is for reading only: the editor and the file keep the
+    /// text as written, and Jot never saves what this returns. It has 3 seconds, and the answer may be up to 4 MB; a
+    /// throw, a timeout or too long an answer shows the file as it is and is written to <c>plugins.log</c>.
+    /// </summary>
+    /// <param name="extension">The file's extension in lower case, with its dot.</param>
+    /// <param name="text">What the file holds.</param>
+    string? FormatForReading(string extension, string text) => null;
 }

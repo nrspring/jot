@@ -43,7 +43,40 @@ public partial class ProjectViewModel
 
         // The formatted view is only drawn when it is showing, not on every keystroke.
         if (!IsEditing)
+        {
             RenderedText = ForDisplay(value);
+            UpdatePlainViewText();
+        }
+    }
+
+    /// <summary>
+    /// What a text file that isn't a note shows when it is read: the text itself, or the text as a plugin lays it out (JSON
+    /// with indentation). The editor and the file keep the text as written.
+    /// </summary>
+    [ObservableProperty]
+    private string plainViewText = string.Empty;
+
+    private int _plainViewVersion;
+
+    private void UpdatePlainViewText()
+    {
+        PlainViewText = DocumentText;
+        var version = ++_plainViewVersion;
+        if (IsMarkdownDocument || DocumentPath is not { } path || DocumentError is not null || DocumentText.Length == 0)
+            return;
+
+        var extension = Path.GetExtension(path);
+        if (extension.Length == 0)
+            return;
+
+        _ = LayOutAsync(Path.Combine(Project.Path, Path.GetDirectoryName(path) ?? string.Empty), extension, DocumentText, version);
+    }
+
+    private async Task LayOutAsync(string folder, string extension, string text, int version)
+    {
+        var formatted = await pluginCatalog.FormatForReadingAsync(folder, extension, text);
+        if (version == _plainViewVersion && formatted is not null && !IsEditing)
+            PlainViewText = formatted;
     }
 
     /// <summary>Why the document can't be shown, when it can't.</summary>
@@ -68,7 +101,10 @@ public partial class ProjectViewModel
     partial void OnIsEditingChanged(bool value)
     {
         if (!value)
+        {
             RenderedText = ForDisplay(DocumentText);
+            UpdatePlainViewText();
+        }
 
         RaiseViewState();
     }

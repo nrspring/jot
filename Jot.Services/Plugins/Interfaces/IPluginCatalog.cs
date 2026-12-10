@@ -89,6 +89,17 @@ public interface IPluginCatalog
     bool IsTextFormat(string folderFullPath, string extension);
 
     /// <summary>
+    /// The text to show for a text file that is being read, not edited, as the nearest text format plugin in reach that
+    /// lists its extension lays it out (see <see cref="ITextFormatPlugin.FormatForReading"/>), or null to show it as it
+    /// is: no plugin, none that changes it, or one that failed. The plugin has 3 seconds and may answer with up to 4 MB;
+    /// problems are written to <c>plugins.log</c>. Never throws.
+    /// </summary>
+    /// <param name="folderFullPath">The folder the file is in, as a full path.</param>
+    /// <param name="extension">The file's extension with its dot, in any case.</param>
+    /// <param name="text">What the file holds.</param>
+    Task<string?> FormatForReadingAsync(string folderFullPath, string extension, string text);
+
+    /// <summary>
     /// Asks <paramref name="viewer"/> for a web page showing the file. The plugin has 10 seconds; one that throws, times
     /// out, gives nothing, gives more than 16 MB, no longer shows the extension, or whose place doesn't include the file's
     /// folder, gives an <see cref="ViewedPage.Error"/> worded for the user instead, and the problem is written to

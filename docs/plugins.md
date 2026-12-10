@@ -1319,3 +1319,16 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     and `.csv` open in the editor with it and say "can't show" without it; `.zip` says so either way, with Open; `.bat`
     says Jot won't open it, with no Open. Not checked: the Open button actually launching a program, saving an edited
     `.json`, and Administration's wording for the new kind.
+36. **Done.** `ITextFormatPlugin.FormatForReading(extension, text)`, optional (the default gives `null`: show the file as it
+    is). Jot calls it, through `IPluginCatalog.FormatForReadingAsync`, for the nearest text format plugin in reach that lists the
+    extension, when a text file is shown rather than edited and again when editing ends. It has 3 seconds and may answer with
+    up to 4 million characters; a throw, a timeout or a longer answer shows the file as it is and is written to `plugins.log`.
+    The editor and the file keep the text as written, and the answer is never saved. The view model keeps it in
+    `PlainViewText`, which the plain view shows; the Find box searches what is shown.
+
+    `Jot.Plugins.CommonTextFormats` uses it to lay `.json` out with indentation (two spaces, letters and `<` not escaped,
+    numbers keep their digits). JSON that isn't valid, has comments, or is already laid out is shown as it is.
+
+    Checked: 10 new checks in `Jot.Tests` (487 pass). In the real app on throwaway data: a one-line JSON file opened laid
+    out, switching to editing showed the original one line and left the file unchanged, and Done laid it out again. Not
+    checked: a large file near the 512 KB limit, and Find inside the laid-out text.

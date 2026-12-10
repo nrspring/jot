@@ -790,6 +790,22 @@ finally
         Equal($"{name} is another kind", FileKind.Other, FileKinds.Of(name));
 }
 
+// ----- Text formats: laying JSON out for reading. -----
+{
+    var formats = new Jot.Plugins.CommonTextFormats.CommonTextFormatsPlugin();
+    Equal("the plugin lists json", true, formats.Extensions.Contains(".json") && formats.Extensions.Contains(".csv"));
+    Equal("and none that Jot shows itself", false, formats.Extensions.Any(x => x is ".md" or ".txt" or ".png" or ".pdf"));
+    Equal("json is laid out", "{\r\n  \"kitchen\": 11550,\r\n  \"rooms\": [\r\n    \"hall\",\r\n    \"café\"\r\n  ]\r\n}".Replace("\r\n", "\n"),
+        formats.FormatForReading(".json", "{\"kitchen\":11550,\"rooms\":[\"hall\",\"café\"]}")?.Replace("\r\n", "\n"));
+    Equal("numbers keep their digits", true, formats.FormatForReading(".json", "[1.50,1e3,12345678901234567890]")!.Contains("1.50") && formats.FormatForReading(".json", "[1.50,1e3,12345678901234567890]")!.Contains("12345678901234567890"));
+    Equal("angle brackets and quotes aren't escaped", true, formats.FormatForReading(".json", "{\"a\":\"<b>\"}")!.Contains("\"<b>\""));
+    Equal("already laid out is left as it is", null, formats.FormatForReading(".json", formats.FormatForReading(".json", "[1]")!));
+    Equal("not json is left as it is", null, formats.FormatForReading(".json", "{ nope"));
+    Equal("comments aren't dropped", null, formats.FormatForReading(".json", "{ /* note */ \"a\": 1 }"));
+    Equal("other formats are left as they are", null, formats.FormatForReading(".csv", "a,b\n1,2"));
+    Equal("an empty file", null, formats.FormatForReading(".json", ""));
+}
+
 // ----- Showing a web page: the plugin that cleans it. -----
 {
     var site = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));

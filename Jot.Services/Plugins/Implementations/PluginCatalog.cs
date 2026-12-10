@@ -265,6 +265,44 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         return Active.Any(x => x.TextExtensions.Contains(wanted) && reach.Includes(x.Info.Place));
     }
 
+    /// <summary>How long a text format plugin gets to lay a file out for reading.</summary>
+    private static readonly TimeSpan FormatTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>The most text a text format plugin may give back for one file.</summary>
+    internal const int MaxFormattedChars = 4 * 1024 * 1024;
+
+    public async Task<string?> FormatForReadingAsync(string folderFullPath, string extension, string text)
+    {
+        var reach = EventReach.At(folderFullPath);
+        var wanted = extension.ToLowerInvariant();
+        var plugin = Active
+            .Where(x => x.TextFormat is not null && x.TextExtensions.Contains(wanted) && reach.Includes(x.Info.Place))
+            .OrderByDescending(x => x.Info.Place.Path.Length)
+            .FirstOrDefault();
+        if (plugin is null)
+            return null;
+
+        string? formatted = null;
+        var result = await PluginCall.RunAsync(_ =>
+        {
+            formatted = plugin.TextFormat!.FormatForReading(wanted, text);
+            return Task.CompletedTask;
+        }, FormatTimeout).ConfigureAwait(false);
+
+        string? problem = result.Outcome switch
+        {
+            CallOutcome.TimedOut => $"It didn't answer within {FormatTimeout.TotalSeconds:0} seconds.",
+            CallOutcome.Failed => PluginLoader.Describe(result.Error!),
+            _ when formatted is not null && formatted.Length > MaxFormattedChars => $"Its answer is more than {MaxFormattedChars / (1024 * 1024)} million characters.",
+            _ => null,
+        };
+        if (problem is null)
+            return formatted;
+
+        log.Problem(plugin, nameof(ITextFormatPlugin.FormatForReading), $"Laying out a {wanted} file: {problem}", result.Error);
+        return null;
+    }
+
     public async Task<ViewedPage> ViewAsync(OfferedViewer viewer, ViewFileArgs e)
     {
         var plugin = Active.FirstOrDefault(x => x.Key == viewer.PluginKey);
