@@ -35,6 +35,7 @@ app.Put("house/quotes/joinery.md", "# Joinery quote\n\nDoors, fitted.\n");
 app.Put("house/empty/folder.json", "{\"Name\":\"Empty\"}");
 app.Put("house/appendix.md", $"# Appendix\n\n{filler}");
 app.Put("house/snippet.md", "# Snippet\n\nRun this:\n\n```\ndotnet build\ndotnet test\n```\n");
+app.Put("house/wide.md", "# Wide\n\n```\n" + string.Join(' ', Enumerable.Range(1, 120).Select(i => $"word{i}")) + "\n```\n");
 app.Put("house/links.md", "# Links\n\n[the quote](quotes/joinery.md)\n");
 for (var i = 0; i < 40; i++)
     app.Put($"house/elm/{i:00}.md", $"# Elm {i:00}\n\nelm plank\n");
@@ -155,6 +156,13 @@ try
         app.Done(pasted);
         Equal("which copies the code", "dotnet build\ndotnet test", (pasted.Result ?? string.Empty).ReplaceLineEndings("\n"));
     }
+
+    // ----- A long line of code wraps. -----
+    app.ClickInList("Wide");
+    app.Wait(() => app.Project.DocumentPath == "wide.md");
+    app.Pump(600);
+    var wideCode = app.All<TextBlock>().First(x => x.IsEffectivelyVisible && x.Classes.Contains("CodeBlock"));
+    Equal("a long line of code runs onto more lines", true, wideCode.Bounds.Height > wideCode.FontSize * 3);
 
     // ----- Links follow a renamed folder, in the note on screen too. -----
     app.ClickInList("Links");

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -30,6 +31,11 @@ public partial class ProjectView
             var code = content as TextBlock ?? content.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(IsCode);
             if (code is null)
                 continue;
+
+            // Long lines wrap onto the next line, instead of running off the side under a scroll bar.
+            code.TextWrapping = TextWrapping.Wrap;
+            foreach (var scroller in frame.GetVisualDescendants().OfType<ScrollViewer>())
+                scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
 
             var icon = new PathIcon { Data = JotIcons.Copy };
             var button = new Button
@@ -63,6 +69,8 @@ public partial class ProjectView
 
             // Taken out of the frame before it goes into the grid that holds both.
             frame.Child = null;
+            // Room at the right for the button, so it never sits over the text.
+            content.Margin = new Thickness(0, 0, 24, 0);
             var host = new Grid { Background = Brushes.Transparent, Classes = { CodeCopyHost } };
             host.Children.Add(content);
             host.Children.Add(button);
