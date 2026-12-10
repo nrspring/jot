@@ -351,6 +351,11 @@ public partial class ProjectViewModel
         IsConflict = false;
         UpdateDocumentLocation();
 
+        // Editing carries from note to note, which are written all the time. Any other file is read more than it is
+        // written, so it opens to be read, whatever the file before was doing.
+        if (!IsMarkdownDocument)
+            IsEditing = false;
+
         // The text may be the same as the last document's, which leaves the handlers unheard.
         UpdatePlainViewText();
         UpdateTablePreview();

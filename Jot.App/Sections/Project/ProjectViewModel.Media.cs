@@ -139,6 +139,7 @@ public partial class ProjectViewModel
         IsConflict = false;
         DocumentError = null;
         UpdateDocumentLocation();
+        IsEditing = false;
 
         var fullPath = Path.Combine(Project.Path, relativePath);
         _mediaWriteUtc = File.GetLastWriteTimeUtc(fullPath);
