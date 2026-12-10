@@ -6,6 +6,11 @@ back them up, sync them or open them in any other program. Next to notes, Jot sh
 
 ![Jot with two projects open in tabs, showing a note with a table and a checklist](docs/images/note.png)
 
+**New to Jot?** Watch the [complete tutorial on YouTube](https://youtu.be/QqjXGCgwvHU) (about 9 minutes). It covers
+setting up, writing, folders and tabs, links, tables, sharing and search. Plugins have their own
+[plugin tutorial on YouTube](https://youtu.be/0usKsUwEC1s) (about 6 minutes): installing, using and removing them, and
+writing your own.
+
 - **Notes are files.** One Markdown file per note, in folders you can see. Nothing is locked in a database.
 - **Projects** are folders of notes. Make as many as you like.
 - **Tabs** keep several projects and files open, and Jot reopens them next time.
@@ -167,6 +172,7 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 - **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box. Click the box in
   the preview to tick or untick it; the note is saved at once. Boxes in a note shown inside another note can't be
   clicked there.
+- **Where a note opens.** A note you open starts at its top, whatever you had scrolled to in the one before.
 - **Highlighting and line breaks.** `==like this==` is shown highlighted, and `<br>` starts a new line, which is the
   way to get two lines in a table cell. Both are shown as typed inside code.
 - **Spacing.** Extra blank lines are kept as space in the preview, and a `<br>` on a line of its own is an empty line.
@@ -195,6 +201,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
   picture. Pictures added in the last hour are left alone, unsaved text counts, and if any note can't be read nothing is
   moved or deleted. After 30 days in `.trash` a file is **deleted for good**. Jot doesn't show `.trash`; to get
   something out of it sooner, use your file manager.
+- **Code.** Put code in a fenced block (three backticks) and it is shown in its own box, with long lines wrapped. Point
+  at the block and a button appears in its corner: it copies the whole block.
 - **Selecting text** in the preview works, and so does copying it.
 - **Zoom.** Hold `Ctrl` and turn the mouse wheel to make the text bigger or smaller, in the preview or while
   editing. `Ctrl+0` goes back to the usual size. It works for other text files too, applies to every tab, and is
@@ -321,6 +329,9 @@ in the notes folder, `logs`.
 ---
 
 ## Plugins
+
+Prefer to watch? The [plugin tutorial on YouTube](https://youtu.be/0usKsUwEC1s) shows installing, using, removing and
+writing a plugin in about 6 minutes.
 
 A plugin is a .NET assembly (a DLL) that Jot loads when it starts. There are three kinds, and one plugin can be more
 than one:
@@ -811,7 +822,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
-| `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, and links after a rename or move. Run them with `dotnet run --project Jot.UiTests`. |
+| `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.
