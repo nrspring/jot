@@ -229,6 +229,56 @@ public partial class ProjectViewModel
         return veto is null;
     }
 
+    /// <summary>The name a file will have when it is given <paramref name="typed"/>: made as a new file's name is, and ending as the file does.</summary>
+    private static string FileNameFor(string relativePath, string typed)
+    {
+        var extension = Path.GetExtension(relativePath);
+        typed = typed.Trim();
+        if (extension.Length > 0 && typed.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            typed = typed[..^extension.Length];
+
+        return Jot.Services.Projects.ProjectNaming.Normalize(typed) + extension;
+    }
+
+    /// <summary>
+    /// Asks the plugins whether a file may be renamed, which to them is a move to the same folder under another name.
+    /// False if one refuses, which is reported.
+    /// </summary>
+    public async Task<bool> MayRenameFileAsync(string relativePath, string newName)
+    {
+        if (string.Equals(FileNameFor(relativePath, newName), Path.GetFileName(relativePath), StringComparison.Ordinal))
+            return true;
+
+        var veto = await plugins.NoteMovingAsync(new NoteMovingArgs(Project.Name, Project.Path, relativePath, FullPathFor(relativePath), Path.GetDirectoryName(relativePath) ?? string.Empty));
+        if (veto is not null)
+            ReportRenameProblem(veto.Message);
+
+        return veto is null;
+    }
+
+    /// <summary>Renames a file. Every page on the project must have held saving first.</summary>
+    /// <returns>Where the file is now, or null if it couldn't be renamed, which is reported.</returns>
+    public string? RenameFile(string relativePath, string newName)
+    {
+        var result = content.RenameFile(Project.Path, relativePath, newName);
+        if (!result.Succeeded)
+        {
+            ReportRenameProblem(result.Reason ?? "Jot couldn't rename the file.");
+            return null;
+        }
+
+        IsNewItemVisible = false;
+        PageError = null;
+        if (result.Reason is not null)
+            ShowToast(result.Reason, good: !result.Reason.Contains("couldn't", StringComparison.Ordinal));
+
+        var newPath = Path.Combine(Path.GetDirectoryName(relativePath) ?? string.Empty, FileNameFor(relativePath, newName));
+        if (!string.Equals(newPath, relativePath, StringComparison.Ordinal))
+            plugins.NoteMoved(new NoteMovedArgs(Project.Name, Project.Path, newPath, FullPathFor(newPath), relativePath));
+
+        return newPath;
+    }
+
     /// <summary>Renames a folder. Every page on the project must have held saving first.</summary>
     /// <returns>Where the folder is now, or null if it couldn't be renamed, which is reported.</returns>
     public string? RenameFolder(string relativePath, string newName)
@@ -255,7 +305,7 @@ public partial class ProjectViewModel
     /// <summary>Says why a folder wasn't renamed: in the dialog, or in passing if the user has closed it.</summary>
     private void ReportRenameProblem(string reason)
     {
-        if (IsNewItemVisible && _newItemKind == NewItemKind.RenameFolder)
+        if (IsNewItemVisible && _newItemKind is NewItemKind.RenameFolder or NewItemKind.RenameFile)
             NewItemError = reason;
         else
             ShowToast(reason);

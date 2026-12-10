@@ -356,6 +356,10 @@ public partial class ProjectView : UserControl
             var newTab = new MenuItem { Header = "Open in new tab" }.WithIcon(JotIcons.OpenInNew);
             newTab.Click += (_, _) => _ = _viewModel?.OpenInNewTab(node);
             menu.Items.Add(newTab);
+
+            var renameFile = new MenuItem { Header = "Rename file…" }.WithIcon(JotIcons.Pencil);
+            renameFile.Click += (_, _) => _viewModel?.ShowRenameFile(node);
+            menu.Items.Add(renameFile);
         }
         else
         {

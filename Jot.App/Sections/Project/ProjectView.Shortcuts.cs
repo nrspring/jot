@@ -46,13 +46,15 @@ public partial class ProjectView
             vm.OpenFoundFile(file.RelativePath);
     }
 
-    /// <summary>F2: renames the folder selected in the list, or else the note that is open.</summary>
+    /// <summary>F2: renames the folder selected in the list, or else the note that is open (its title), or else the file selected.</summary>
     private static void Rename(ProjectViewModel vm)
     {
         if (vm.SelectedNode is { IsPlaceholder: false, IsFolder: true } folder)
             vm.ShowRenameFolder(folder);
-        else
+        else if (vm.CanRenameNote)
             vm.BeginNoteRename();
+        else if (vm.SelectedNode is { IsFile: true } file)
+            vm.ShowRenameFile(file);
     }
 
     /// <summary>Delete in the file list deletes what is selected there, after asking. Anywhere else it is for the text.</summary>

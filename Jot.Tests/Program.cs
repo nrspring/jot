@@ -782,6 +782,68 @@ finally
     }
 }
 
+// ----- Renaming a file. -----
+{
+    var named = Path.Combine(Path.GetTempPath(), "jot-tests-" + Guid.NewGuid().ToString("N"));
+    var content = new ProjectContentService();
+    string Full(string relative) => Path.Combine(named, relative);
+    void Put(string relative, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Full(relative))!);
+        File.WriteAllText(Full(relative), text);
+    }
+
+    string Get(string relative) => File.ReadAllText(Full(relative)).Replace("\r\n", "\n");
+
+    try
+    {
+        Put("kitchen/cabinets.md", "# Cabinet layout\n\n![](cabinets.assets/a.png) [plan](plan.pdf)\n");
+        Put("kitchen/cabinets.assets/a.png", "png");
+        Put("kitchen/plan.pdf", "pdf");
+        Put("kitchen/other.md", "# Other\n");
+        Put("kitchen/Budget 2026.txt", "figures");
+        Put("index.md", "# Index\n\n[c](kitchen/cabinets.md) [p](kitchen/plan.pdf) [[Cabinet layout]]\n");
+        Put("folder.json", "{}");
+
+        var result = content.RenameFile(named, "kitchen/plan.pdf", "Floor Plan");
+        Equal("a file is renamed, keeping its ending", true, result.Succeeded && File.Exists(Full("kitchen/floor-plan.pdf")) && !File.Exists(Full("kitchen/plan.pdf")));
+        Equal("links to it follow", true, Get("index.md").Contains("[p](kitchen/floor-plan.pdf)") && Get("kitchen/cabinets.md").Contains("[plan](floor-plan.pdf)"));
+        Equal("and it says so", "Updated the links in 2 notes.", result.Reason);
+
+        result = content.RenameFile(named, "kitchen/floor-plan.pdf", "Layout.PDF");
+        Equal("an ending typed on is not counted twice", true, result.Succeeded && File.Exists(Full("kitchen/layout.pdf")));
+
+        result = content.RenameFile(named, "kitchen/cabinets.md", "The Cabinets");
+        Equal("a note is renamed", true, result.Succeeded && File.Exists(Full("kitchen/the-cabinets.md")));
+        Equal("its pictures go with it", true, Directory.Exists(Full("kitchen/the-cabinets.assets")) && !Directory.Exists(Full("kitchen/cabinets.assets")));
+        Equal("so its picture links follow", true, Get("kitchen/the-cabinets.md").Contains("![](the-cabinets.assets/a.png)"));
+        Equal("a link to it by its title still leads there", true, Get("index.md").Contains("[[Cabinet layout]]") && Get("index.md").Contains("[c](kitchen/the-cabinets.md)"));
+
+        Equal("a file named already", false, content.RenameFile(named, "kitchen/other.md", "the cabinets").Succeeded);
+        Equal("and nothing was changed", true, File.Exists(Full("kitchen/other.md")));
+        Equal("the same name does nothing", true, content.RenameFile(named, "kitchen/other.md", "other").Succeeded && File.Exists(Full("kitchen/other.md")));
+        Equal("a name with no letters or numbers", "Use at least one letter or number.", content.RenameFile(named, "kitchen/other.md", " !! ").Reason);
+        Equal("a name Windows keeps", false, content.RenameFile(named, "kitchen/other.md", "CON").Succeeded);
+        Equal("a name too long", false, content.RenameFile(named, "kitchen/other.md", new string('a', 101)).Succeeded);
+        Equal("a note can be called plugins", true, content.RenameFile(named, "kitchen/other.md", "Plugins").Succeeded);
+        Equal("a folder isn't renamed this way", false, content.RenameFile(named, "kitchen", "Galley").Succeeded);
+        Equal("nor the project", false, content.RenameFile(named, "", "New").Succeeded);
+        Equal("nor anything outside it", false, content.RenameFile(named, "../x.md", "New").Succeeded);
+        Equal("nor what has gone", false, content.RenameFile(named, "kitchen/gone.md", "New").Succeeded);
+        Equal("nor the project's settings file", false, content.RenameFile(named, "folder.json", "New").Succeeded);
+
+        // A name that isn't the usual kind, from outside Jot, goes to the usual kind, and in case only too.
+        Equal("a name from outside", true, content.RenameFile(named, "kitchen/Budget 2026.txt", "budget 2026").Succeeded && File.Exists(Full("kitchen/budget-2026.txt")));
+        Put("kitchen/Notes.md", "# N\n");
+        Equal("in case only", true, content.RenameFile(named, "kitchen/Notes.md", "notes").Succeeded
+            && Directory.GetFiles(Full("kitchen"), "notes.md").Select(Path.GetFileName).Contains("notes.md"));
+    }
+    finally
+    {
+        Directory.Delete(named, recursive: true);
+    }
+}
+
 // ----- Noticing changes made by other programs. -----
 
 var watched = Directory.CreateTempSubdirectory("jot-tests-").FullName;

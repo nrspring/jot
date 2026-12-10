@@ -26,7 +26,7 @@ public static class ShortcutHelp
         new("Project",
         [
             new("Ctrl+P", "Go to a note or file by name"),
-            new("F2", "Rename the selected note or folder"),
+            new("F2", "Rename the selected folder, the open note's title, or the selected file"),
             new("Delete", "Delete the selected items (in the file list)")
         ]),
         new("Writing",

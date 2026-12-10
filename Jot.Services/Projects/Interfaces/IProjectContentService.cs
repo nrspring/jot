@@ -174,6 +174,18 @@ public interface IProjectContentService
     OperationResult Move(string projectPath, string relativePath, string targetFolderRelativePath);
 
     /// <summary>
+    /// Gives a file a new name, in the folder it is in. What is typed is made into a file name the way a new note's is
+    /// (<see cref="ProjectNaming.Normalize"/>), and the file keeps its ending (".md", ".xlsx"): one typed on the end is not
+    /// counted twice. A note takes its picture folder ("plan.assets") with it, its star stays on it, and links in notes that
+    /// the rename would break are rewritten (<see cref="OperationResult.Reason"/> says so). Nothing is replaced: a name
+    /// already in use is refused. A new name that is the file's name already does nothing.
+    /// </summary>
+    /// <param name="projectPath">The project's folder.</param>
+    /// <param name="relativePath">The file, relative to the project folder. A folder is refused: see <see cref="RenameFolder"/>.</param>
+    /// <param name="newName">The name the user typed.</param>
+    OperationResult RenameFile(string projectPath, string relativePath, string newName);
+
+    /// <summary>
     /// Says what <see cref="Delete"/> would take away, to ask the user about it first. Changes nothing.
     /// <see cref="DeletePreview.Problem"/> says why it can't be deleted, when it can't.
     /// </summary>

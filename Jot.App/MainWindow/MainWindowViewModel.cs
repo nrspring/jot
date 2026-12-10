@@ -441,6 +441,11 @@ public partial class MainWindowViewModel(
             if (_projectTabs is not null)
                 await _projectTabs.RenameFolderAsync(renaming, rename.RelativePath, rename.NewName);
         }
+        else if (message == AppMessageConstants.RENAME_FILE && parent is ProjectViewModel renamingFile && data is FileRenameRequest renameFile)
+        {
+            if (_projectTabs is not null)
+                await _projectTabs.RenameFileAsync(renamingFile, renameFile.RelativePath, renameFile.NewName);
+        }
         else if (message == AppMessageConstants.ITEMS_MOVED && parent is ProjectViewModel mover && data is IReadOnlyList<MovedItem> moved)
         {
             _projectTabs?.FollowMoves(mover, moved);

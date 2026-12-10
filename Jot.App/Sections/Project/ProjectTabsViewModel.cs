@@ -135,6 +135,36 @@ public partial class ProjectTabsViewModel(
         }
     }
 
+    /// <summary>
+    /// Renames a file of a project. Any tab on it may have the file open, and a rename can change links in any note, so each
+    /// one holds off saving while it is renamed, and follows the file to its new name afterwards.
+    /// </summary>
+    public async Task RenameFileAsync(ProjectViewModel source, string relativePath, string newName)
+    {
+        if (!await source.MayRenameFileAsync(relativePath, newName))
+            return;
+
+        var pages = TabsOf(source.Project.Path).Select(x => x.Project!).ToList();
+        var held = new List<ProjectViewModel>();
+        string? newPath = null;
+        try
+        {
+            foreach (var page in pages)
+            {
+                await page.CanNavigateAwayAsync();
+                if (await page.HoldSavingAsync([relativePath]))
+                    held.Add(page);
+            }
+
+            newPath = source.RenameFile(relativePath, newName);
+        }
+        finally
+        {
+            foreach (var page in pages)
+                page.FinishFolderRename(relativePath, newPath, held.Contains(page));
+        }
+    }
+
     /// <summary>Files were moved in one tab: any other tab on the project follows them to where they are now.</summary>
     public void FollowMoves(ProjectViewModel source, IReadOnlyList<MovedItem> moved)
     {

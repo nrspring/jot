@@ -27,6 +27,9 @@ public static class AppMessageConstants
     /// <summary>A project page wants one of its folders renamed. The data is a <c>FolderRenameRequest</c>.</summary>
     public const string RENAME_FOLDER = "RenameFolder";
 
+    /// <summary>A project page wants one of its files renamed. The data is a <c>FileRenameRequest</c>.</summary>
+    public const string RENAME_FILE = "RenameFile";
+
     /// <summary>A project page has moved files or folders. The data is a list of <c>MovedItem</c>.</summary>
     public const string ITEMS_MOVED = "ItemsMoved";
 }
@@ -36,6 +39,9 @@ public record PageNavigation(string PageName, string? Message = null, object? Da
 
 /// <summary>The folder to rename on a <c>RENAME_FOLDER</c> message, relative to the project, and the name the user typed.</summary>
 public record FolderRenameRequest(string RelativePath, string NewName);
+
+/// <summary>A file to rename, as asked by a <c>RENAME_FILE</c> message: where it is, relative to the project, and the name the user typed.</summary>
+public record FileRenameRequest(string RelativePath, string NewName);
 
 /// <summary>A file or folder moved, as told by an <c>ITEMS_MOVED</c> message. Both paths are relative to the project.</summary>
 public record MovedItem(string OldPath, string NewPath);

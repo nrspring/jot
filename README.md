@@ -141,6 +141,7 @@ out.
 | Rename the project | Click its name above the file list, type, and press `Enter` (`Esc` cancels). |
 | Rename a folder | Right-click it in the list and choose **Rename…**, or select it and press `F2`. What you type is the folder's title; on disk it is named in lowercase letters, numbers and hyphens. Open files, stars and links to what is in it follow. |
 | Rename a note | Click its title above the note. This changes the note's title (its first heading); the file keeps its name. |
+| Rename a file | Right-click it in the list and choose **Rename file…**, or select a file that isn't a note and press `F2`. This changes the file's name on disk (a new note's name is made the same way: lowercase letters, numbers and hyphens), and the file keeps its ending (`.md`, `.xlsx`). A note's pictures folder, its star, links to it from other notes and any tab it is open in follow. A name already in use is refused. |
 | Star a file or folder | Right-click it in the list, or for an open file use the star beside its name. What is starred is listed first in the folder it is in. |
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
 | Go to a file by name | `Ctrl+P`, then type part of its name and press `Enter`. It looks through the whole project, including folders that are closed. |
@@ -297,7 +298,7 @@ The **?** button in the footer, or `F1`, lists them, and `Esc` closes the list.
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next tab / previous tab (`Ctrl+PageDown` and `Ctrl+PageUp` also work) |
 | `Ctrl+Shift+F` | Search every project |
 | `Ctrl+P` | Go to a note or file in the project by name |
-| `F2` / `Delete` | Rename / delete what is selected in the file list |
+| `F2` / `Delete` | Rename / delete what is selected in the file list. On a note, `F2` renames its title; use **Rename file…** on its menu for the file |
 | `Ctrl+E` | Switch between reading and editing |
 | `Ctrl+S` | Save now |
 | `Ctrl+K` | Insert a link |

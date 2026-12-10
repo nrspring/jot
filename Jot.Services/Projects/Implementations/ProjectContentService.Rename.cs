@@ -290,6 +290,112 @@ public partial class ProjectContentService
         }
     }
 
+    public OperationResult RenameFile(string projectPath, string relativePath, string newName)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var source) || string.Equals(source, root, StringComparison.OrdinalIgnoreCase))
+            return OperationResult.Refused("That is not part of this project.");
+
+        if (Directory.Exists(source))
+            return OperationResult.Refused("That is a folder. Rename a folder with Rename on its menu.");
+
+        var file = new FileInfo(source);
+        if (!file.Exists)
+            return OperationResult.Refused("That file no longer exists. Refresh and try again.");
+
+        var folder = Path.GetDirectoryName(source)!;
+        if (IsLink(file) || IsSettingsFile(file, string.Equals(folder, root, StringComparison.OrdinalIgnoreCase)))
+            return OperationResult.Refused($"\"{file.Name}\" can't be renamed.");
+
+        newName = (newName ?? string.Empty).Trim();
+        if (newName.Length > ProjectNaming.MaxDisplayNameLength)
+            return OperationResult.Refused($"Keep the name to {ProjectNaming.MaxDisplayNameLength} characters or fewer.");
+
+        // The file keeps its ending, which says what kind of file it is. One typed on the end is the same one.
+        var extension = file.Extension;
+        var typed = extension.Length > 0 && newName.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? newName[..^extension.Length] : newName;
+        var baseName = ProjectNaming.Normalize(typed);
+        if (ProjectNaming.GetProblem(baseName) is { } problem)
+            return OperationResult.Refused(problem);
+
+        var oldBase = Path.GetFileNameWithoutExtension(file.Name);
+        var destination = Path.Combine(folder, baseName + extension);
+        if (string.Equals(file.Name, baseName + extension, StringComparison.Ordinal))
+            return OperationResult.Success();
+
+        var caseOnly = string.Equals(file.Name, baseName + extension, StringComparison.OrdinalIgnoreCase);
+        if (!caseOnly && (Directory.Exists(destination) || File.Exists(destination)))
+            return OperationResult.Refused($"There is already something named \"{baseName + extension}\" here.");
+
+        // A note's pictures go with it, or its links would lead nowhere.
+        string? assetsFrom = null, assetsTo = null;
+        if (extension.Equals(NoteExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            var from = Path.Combine(folder, oldBase + AssetsFolderSuffix);
+            if (Directory.Exists(from))
+            {
+                var to = Path.Combine(folder, baseName + AssetsFolderSuffix);
+                if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase) && (Directory.Exists(to) || File.Exists(to)))
+                    return OperationResult.Refused($"There is already something named \"{baseName + AssetsFolderSuffix}\" here, where this note's pictures would go.");
+
+                assetsFrom = from;
+                assetsTo = to;
+            }
+        }
+
+        var links = MovedLinks.Before(this, projectPath, root);
+        try
+        {
+            MoveFileTo(source, destination, caseOnly);
+            if (assetsFrom is not null && assetsTo is not null)
+            {
+                try
+                {
+                    MoveFolderTo(assetsFrom, assetsTo);
+                }
+                catch
+                {
+                    // Put the note back, so it and its pictures stay together.
+                    MoveFileTo(destination, source, caseOnly);
+                    throw;
+                }
+            }
+
+            MoveStars(root, Path.GetRelativePath(root, source), Path.GetRelativePath(root, destination));
+            return OperationResult.Success(assetsFrom is not null && assetsTo is not null
+                ? links.After((source, destination), (assetsFrom, assetsTo))
+                : links.After((source, destination)));
+        }
+        catch (Exception ex) when (IsInUse(ex, isFolder: false))
+        {
+            return OperationResult.Refused($"\"{file.Name}\" is open in another program, so it can't be renamed. Close it there and try again.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return OperationResult.Refused($"Jot couldn't rename \"{file.Name}\": {ex.Message}");
+        }
+    }
+
+    /// <summary>Moves a file. "Plan.md" to "plan.md" is the same path to Windows, so a change of case only goes by way of a temporary name.</summary>
+    private static void MoveFileTo(string from, string to, bool caseOnly)
+    {
+        if (!caseOnly)
+        {
+            File.Move(from, to);
+            return;
+        }
+
+        var temp = $"{from}.jot-rename-{Guid.NewGuid():N}";
+        File.Move(from, temp);
+        File.Move(temp, to);
+    }
+
+    private static void MoveFolderTo(string from, string to)
+    {
+        var moved = FolderRename.Move(from, to, "this folder");
+        if (!moved.Succeeded)
+            throw new IOException(moved.Reason);
+    }
+
     /// <summary>
     /// True when a file couldn't be moved because a program has it open: Windows reports a sharing or lock violation. For a
     /// folder, a file open inside it shows up as access being denied.

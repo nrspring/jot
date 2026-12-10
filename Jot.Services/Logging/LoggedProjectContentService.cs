@@ -107,6 +107,10 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         Operation(projectPath, $"move {relativePath} to {Place(targetFolderRelativePath)}",
             $"Moved {relativePath} to {Place(targetFolderRelativePath)}", () => inner.Move(projectPath, relativePath, targetFolderRelativePath));
 
+    public OperationResult RenameFile(string projectPath, string relativePath, string newName) =>
+        Operation(projectPath, $"rename file {relativePath} to \"{newName}\"",
+            $"Renamed file {relativePath} to \"{newName}\"", () => inner.RenameFile(projectPath, relativePath, newName));
+
     public DeletePreview PreviewDelete(string projectPath, string relativePath) =>
         Guard(projectPath, $"look at {relativePath} before deleting it", () => inner.PreviewDelete(projectPath, relativePath));
 

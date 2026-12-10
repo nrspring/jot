@@ -12,7 +12,7 @@ namespace Jot.App.Sections.Project;
 public partial class ProjectViewModel
 {
     /// <summary>What the open dialog is making.</summary>
-    private enum NewItemKind { Folder, Note, File, RenameFolder }
+    private enum NewItemKind { Folder, Note, File, RenameFolder, RenameFile }
 
     private NewItemKind _newItemKind;
 
@@ -73,11 +73,12 @@ public partial class ProjectViewModel
         NewItemKind.Note => "New note",
         NewItemKind.File => "New " + _newFileType!.Type.Name,
         NewItemKind.RenameFolder => "Rename folder",
+        NewItemKind.RenameFile => "Rename file",
         _ => "New folder",
     };
 
     /// <summary>The label over the box.</summary>
-    public string NewItemLabel => _newItemKind switch { NewItemKind.Note => "NOTE TITLE", NewItemKind.File => "FILE NAME", _ => "FOLDER NAME" };
+    public string NewItemLabel => _newItemKind switch { NewItemKind.Note => "NOTE TITLE", NewItemKind.File or NewItemKind.RenameFile => "FILE NAME", _ => "FOLDER NAME" };
 
     public string NewItemPlaceholder => _newItemKind switch { NewItemKind.Note => "e.g. Cabinet layout", NewItemKind.File => "e.g. Quarterly figures", _ => "e.g. Quotes" };
 
@@ -87,6 +88,7 @@ public partial class ProjectViewModel
         NewItemKind.Note => "Create note",
         NewItemKind.File => "Create " + _newFileType!.Type.Name,
         NewItemKind.RenameFolder => "Rename folder",
+        NewItemKind.RenameFile => "Rename file",
         _ => "Create folder",
     };
 
@@ -105,7 +107,7 @@ public partial class ProjectViewModel
     }
 
     /// <summary>Where it will go, worded for the dialog: "in kitchen", or "in Home Renovation" at the top.</summary>
-    public string NewItemLocation => _newItemKind == NewItemKind.RenameFolder
+    public string NewItemLocation => _newItemKind is NewItemKind.RenameFolder or NewItemKind.RenameFile
         ? $"\"{_renameFolderTitle}\" {InFolder(Path.GetDirectoryName(_renameFolderPath) ?? string.Empty)}"
         : InFolder(CurrentPath);
 
@@ -135,6 +137,22 @@ public partial class ProjectViewModel
 
     private string _renameFolderTitle = string.Empty;
 
+    /// <summary>What the file being renamed ends in, which it keeps: ".md", ".xlsx".</summary>
+    private string _renameFileExtension = string.Empty;
+
+    /// <summary>Opens the dialog to rename a file of the list, holding the name it has now less its ending.</summary>
+    public void ShowRenameFile(FolderNode node)
+    {
+        if (!node.IsFile)
+            return;
+
+        _renameFolderPath = node.RelativePath;
+        _renameFolderTitle = node.FolderName;
+        _renameFileExtension = Path.GetExtension(node.FolderName);
+        ShowNewItem(NewItemKind.RenameFile);
+        NewItemName = Path.GetFileNameWithoutExtension(node.FolderName);
+    }
+
     /// <summary>Opens the dialog to rename a folder of the list, holding the name it has now.</summary>
     public void ShowRenameFolder(FolderNode node)
     {
@@ -157,6 +175,16 @@ public partial class ProjectViewModel
                 IsNewItemVisible = false;
             else
                 await MainWindow.SendMessage(this, AppMessageConstants.RENAME_FOLDER, new FolderRenameRequest(_renameFolderPath, NewItemName.Trim()));
+
+            return;
+        }
+
+        if (_newItemKind == NewItemKind.RenameFile)
+        {
+            if (FileNameFor(_renameFolderPath, NewItemName) == Path.GetFileName(_renameFolderPath))
+                IsNewItemVisible = false;
+            else
+                await MainWindow.SendMessage(this, AppMessageConstants.RENAME_FILE, new FileRenameRequest(_renameFolderPath, NewItemName.Trim()));
 
             return;
         }
@@ -240,6 +268,7 @@ public partial class ProjectViewModel
     {
         NewItemKind.Note => ProjectContentService.NoteExtension,
         NewItemKind.File => _newFileType!.Type.Extension.ToLowerInvariant(),
+        NewItemKind.RenameFile => _renameFileExtension,
         _ => string.Empty,
     };
 
@@ -247,7 +276,7 @@ public partial class ProjectViewModel
     private string NewItemBaseName()
     {
         var name = NewItemName.Trim();
-        var ending = _newItemKind switch { NewItemKind.Note => ProjectContentService.NoteExtension, NewItemKind.File => _newFileType!.Type.Extension, _ => string.Empty };
+        var ending = _newItemKind switch { NewItemKind.Note => ProjectContentService.NoteExtension, NewItemKind.File => _newFileType!.Type.Extension, NewItemKind.RenameFile => _renameFileExtension, _ => string.Empty };
         return ending.Length > 0 && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase) ? name[..^ending.Length] : name;
     }
 }
