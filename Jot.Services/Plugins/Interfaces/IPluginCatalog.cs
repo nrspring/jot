@@ -39,6 +39,14 @@ public interface IPluginCatalog
     IReadOnlyList<PluginCandidate> Discover();
 
     /// <summary>
+    /// The plugins that are installed again in a place that one of their copies already reaches, such as in the notes folder
+    /// and in a project, with which copy is used (the one in the place above) and which isn't. The copy that isn't used is
+    /// left out of <see cref="Discover"/>, so nobody is asked about it, and is listed in <see cref="Plugins"/> as
+    /// <see cref="PluginStatus.NotUsed"/>. Empty until <see cref="Discover"/> has run.
+    /// </summary>
+    IReadOnlyList<PluginDuplicate> Duplicates { get; }
+
+    /// <summary>
     /// Loads the plugins the user has already allowed, as they are now, and no others. It is the safe default: a caller
     /// that hasn't asked anybody gets what was allowed before. Calls <see cref="Discover"/> if it hasn't run.
     /// Otherwise as <see cref="Load(IReadOnlyCollection{string})"/>.

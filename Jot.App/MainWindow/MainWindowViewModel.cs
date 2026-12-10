@@ -214,11 +214,32 @@ public partial class MainWindowViewModel(
         await pluginCatalog.InitializeAsync();
         _pluginsReady = true;
 
+        // After the popup, so it isn't hidden behind it.
+        TellAboutDuplicatePlugins();
+
         var notAllowed = pluginCatalog.Plugins.Count(x => x.Status == Jot.Services.Plugins.Models.PluginStatus.NotAllowed);
         var failed = pluginCatalog.Plugins.Count(x => x.Status is Jot.Services.Plugins.Models.PluginStatus.Failed or Jot.Services.Plugins.Models.PluginStatus.Refused);
         log.Info(pluginCatalog.Plugins.Count == 0
             ? "No plugins found."
             : $"Plugins: {pluginCatalog.Plugins.Count - failed - notAllowed} loaded{(failed > 0 ? $", {failed} failed or refused (see plugins.log)" : string.Empty)}{(notAllowed > 0 ? $", {notAllowed} not allowed" : string.Empty)}.");
+    }
+
+    /// <summary>
+    /// A plugin installed again in a place that a copy of it already reaches (in the notes folder and in a project, say) is
+    /// used from the place above and not from the other. The user is told which, since one of their folders has a plugin
+    /// that isn't doing anything.
+    /// </summary>
+    private void TellAboutDuplicatePlugins()
+    {
+        var duplicates = pluginCatalog.Duplicates;
+        if (duplicates.Count == 0)
+            return;
+
+        var notes = pluginCatalog.NotesFolderAtLoad;
+        var lines = duplicates.Select(x => $"{x.Name}: using the one in {x.Kept.Place.Describe(notes)}, not the one in {x.NotUsed.Place.Describe(notes)}.");
+        notices.Warn(
+            duplicates.Count == 1 ? "A plugin is installed twice" : $"{duplicates.Count} plugins are installed twice",
+            string.Join("\n", lines) + "\nThe one that reaches furthest is used. Remove the other in Administration if you don't need it.");
     }
 
     /// <summary>

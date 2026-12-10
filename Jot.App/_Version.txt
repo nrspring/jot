@@ -8,6 +8,7 @@ Version 2.1.0
 - Added: JSON, XML and YAML are shown laid out with indentation when read (Common text formats plugin); editing shows them as written. XML and YAML keep their comments
 - Added: .csv and .tsv files open as a table, like a table in a note, and are edited in the same grid; Text shows and edits the file as written (Common text formats plugin)
 - Changed: Choosing a file that isn't a note while editing opens it to be read; editing carries on only from note to note
+- Added: A plugin installed again below a place that already has it (the notes folder and a project, or a project and a folder in it) is not used twice: the copy that reaches furthest is used, Jot says so at start-up, and the other shows as Not used in Administration
 - Changed: Jot itself now shows and edits only notes and .txt files as text; other text files need the Common text formats plugin
 - Changed: Web pages (.html, .htm) are now shown by the Web pages plugin (Jot.Plugins.Html), which removes scripts, loads nothing from the web and has a Source view. Without the plugin Jot offers Open in browser
 

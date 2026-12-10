@@ -23,6 +23,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     private bool _initialized;
     private List<(string Folder, PluginPlace Place)> _folders = [];
     private IReadOnlyList<PluginCandidate> _candidates = [];
+    private IReadOnlyList<PluginDuplicate> _duplicates = [];
 
     public string PluginsFolder => PluginFolders.NormalizeNotesRoot(settings.NotesRoot) is { } notes
         ? new PluginPlace(PluginScope.Root, notes).PluginsFolder
@@ -54,12 +55,23 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         // Nothing is run here either: DLLs are only read as data and the folders' contents are hashed.
         var places = PluginDiscovery.Find(settings.NotesRoot, skipped => log.Info("Couldn't look for plugins in " + skipped));
         _folders = PluginLoader.ListFolders(places);
-        _candidates = _folders
+        var found = _folders
             .Select(x => PluginLoader.Discover(x.Folder, x.Place, approvals))
             .OfType<PluginCandidate>()
             .ToList();
+
+        // A plugin installed again below a place that has it isn't a second plugin: the copy that reaches furthest is used,
+        // so nobody is asked about the other.
+        _duplicates = PluginDuplicates.Find(found);
+        var notUsed = _duplicates.Select(x => Normalize(x.NotUsed.FolderPath)).ToHashSet(PathComparer);
+        _candidates = found.Where(x => !notUsed.Contains(Normalize(x.FolderPath))).ToList();
+        foreach (var duplicate in _duplicates)
+            log.Info($"{duplicate.Name} is installed in {duplicate.Kept.Place.Describe(NotesFolderAtLoad)} and again in {duplicate.NotUsed.Place.Describe(NotesFolderAtLoad)}. The first is used; the second is not.");
+
         return _candidates;
     }
+
+    public IReadOnlyList<PluginDuplicate> Duplicates => _duplicates;
 
     public void Load() => Load(Discover().Where(x => !x.NeedsAnswer).Select(x => x.FolderPath).ToList());
 
@@ -89,7 +101,13 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
                 : "This plugin's files changed while Jot was starting, so it was not loaded. Jot asks again next time it starts.";
         }
 
-        var result = PluginLoader.LoadAll(_folders, WhyNot);
+        string? Instead(string folder)
+        {
+            var key = Normalize(folder);
+            return _duplicates.FirstOrDefault(x => PathComparer.Equals(Normalize(x.NotUsed.FolderPath), key))?.Explain(NotesFolderAtLoad);
+        }
+
+        var result = PluginLoader.LoadAll(_folders, WhyNot, Instead);
         Plugins = result.All;
         Active = result.Active;
 

@@ -761,7 +761,9 @@ uses the same remover.
 ### Telling installations apart
 
 The same plugin can be installed in several places (the notes folder, projects, folders inside them), and each is its
-own plugin with its own approval (see "Approving plugins"). Each Administration row shows enough to tell them apart:
+own plugin with its own approval (see "Approving plugins"), unless one place is inside another: then only the copy in the
+place above is used (see "The same plugin below a place that has it", in the steps). Each Administration row shows enough
+to tell them apart:
 
 - the **place**, as now (Notes folder, Project: work, Folder: work\meetings), on the detail line;
 - a new line with the **full folder path**, in the monospace path style;
@@ -1364,3 +1366,28 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     Checked: 13 new checks in `Jot.Tests` (517 pass). In the real app on throwaway data: a one-line XML file and a flow
     style YAML file opened laid out, and so did the larger sample of each, with the plugin loading its dependency. Not
     checked: a very large file, Find inside the laid-out text, and YAML with several documents in the app.
+
+39. **The same plugin below a place that has it.** A plugin heard in a place is heard in everything below it, so a second
+    copy below is only a way to be asked twice and run twice. `PluginDuplicates.Find` (in `Discover`) takes the candidates
+    that have the same folder name (the DLL's name, compared without regard to case) and, for each one that has another
+    in a place above it (a strictly longer path inside the other's), pairs it with the copy in the widest such place, as a
+    `PluginDuplicate(Kept, NotUsed)`. `IPluginCatalog.Duplicates` lists them. Copies in places that don't contain each other
+    (two projects) are not duplicates.
+
+    The copy that isn't used is taken out of `Discover()`, so the approval popup never asks about it, and `LoadAll` gives
+    it `PluginStatus.NotUsed` before anything of it is read as code, with a reason that names the place that is used and,
+    if the versions differ, both versions. Administration shows it as "Not used" (a note, not a fault) with that reason,
+    and it can be removed like any other. Nothing is deleted by Jot. The kept copy is used whether or not it is allowed:
+    if you say "Not now" to it, neither copy runs that time, and Jot asks about it again at the next start.
+
+    At start-up, after the approval popup so the popup doesn't cover it, `MainWindowViewModel` shows one notification, "A
+    plugin is installed twice" (or "N plugins are installed twice"), a line for each saying which place is used and which
+    isn't, and that the other can be removed in Administration. It is shown at every start while the second copy is there,
+    and the log has a line for each. `PluginPlace.Describe` (which `PluginRow.DescribePlace` now calls) words the places.
+
+    Checked: 10 new checks in `Jot.Tests` (527 pass), on real plugins copied into a temporary notes folder with nothing
+    allowed, so none ran: the notes folder over a project, a folder in it and another project; a project over its folder
+    with another project keeping its own; two different plugins that have nothing to do with each other. In the real app on
+    throwaway data: with the plugin in the notes folder and in a project, the popup asked about one plugin, the
+    notification appeared after it, and Administration showed the notes folder's copy as Loaded and the project's as Not
+    used, with the reason. Not checked: three levels in the real app, or removing the unused copy from its row.

@@ -16,6 +16,9 @@ public enum PluginStatus
 
     /// <summary>Looked loadable, but the user hasn't allowed it (this time), so none of its code was run.</summary>
     NotAllowed,
+
+    /// <summary>The same plugin is installed in a place above this one, which reaches here too, so that copy is used and this one is not.</summary>
+    NotUsed,
 }
 
 /// <summary>What Jot found for a plugin, as shown in Administration.</summary>

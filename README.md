@@ -385,8 +385,11 @@ A plugin lives in a folder called `plugins`, in one of three places. Where it li
 | A project | `<notes folder>\home-renovation\plugins\Name\Name.dll` | That project only. |
 | A folder inside a project | `<notes folder>\home-renovation\meetings\plugins\Name\Name.dll` | That folder and the folders inside it. |
 
-The same plugin put in two places is two plugins, each with its own place. Jot doesn't create `plugins` folders: make
-one where you want it. They are hidden in Jot's file list, and you can't name a project or folder `plugins`.
+The same plugin put in two places that don't contain each other (two projects) is two plugins, each with its own place.
+Put it again inside a place that already has it (in the notes folder and in a project, or in a project and in a folder in
+it) and the copy that reaches furthest is the one used: the other is **Not used**, isn't asked about and isn't run, and
+Jot tells you at start-up which is which. Plugins are the same when their folders have the same name. Jot doesn't create
+`plugins` folders: make one where you want it. They are hidden in Jot's file list, and you can't name a project or folder `plugins`.
 
 ### Allowing and removing plugins
 
@@ -413,6 +416,7 @@ it ask again.
 |---|---|
 | **Loaded** | Running. The row says which hooks, file types or viewer extensions it has. |
 | **Not allowed** | You didn't allow it at start-up. Jot asks again next time. |
+| **Not used** | The same plugin is installed in a place above this one, which reaches here too, so that copy is used. Remove this one if you don't need it. |
 | **Refused** | It was built for a newer Jot than this one. |
 | **Failed** | It couldn't be loaded, or it threw or took too long when Jot started it. The row says why. |
 

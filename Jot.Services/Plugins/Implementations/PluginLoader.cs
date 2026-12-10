@@ -88,7 +88,8 @@ internal static class PluginLoader
     /// checks that turn a folder away without running anything.
     /// </summary>
     /// <param name="whyNot">Null for a folder that may be loaded; otherwise why it may not, worded for the user.</param>
-    public static PluginLoadResult LoadAll(IEnumerable<(string Folder, PluginPlace Place)> folders, Func<string, string?> whyNot)
+    /// <param name="notUsed">Null for a folder that is its own plugin; otherwise why another copy is used instead of it, worded for the user. Asked first, so nothing of it is run or allowed.</param>
+    public static PluginLoadResult LoadAll(IEnumerable<(string Folder, PluginPlace Place)> folders, Func<string, string?> whyNot, Func<string, string?>? notUsed = null)
     {
         var all = new List<PluginInfo>();
         var active = new List<LoadedPlugin>();
@@ -101,7 +102,7 @@ internal static class PluginLoader
 
             try
             {
-                LoadFolder(folder, place, whyNot, all, active);
+                LoadFolder(folder, place, whyNot, notUsed, all, active);
             }
             catch (Exception ex)
             {
@@ -113,7 +114,7 @@ internal static class PluginLoader
         return new PluginLoadResult(all, active);
     }
 
-    private static void LoadFolder(string folder, PluginPlace place, Func<string, string?> whyNot, List<PluginInfo> all, List<LoadedPlugin> active)
+    private static void LoadFolder(string folder, PluginPlace place, Func<string, string?> whyNot, Func<string, string?>? notUsed, List<PluginInfo> all, List<LoadedPlugin> active)
     {
         var folderName = Path.GetFileName(folder);
         var dllPath = Path.Combine(folder, folderName + ".dll");
@@ -127,6 +128,13 @@ internal static class PluginLoader
         if (inspected.Problem is { } problem)
         {
             all.Add(new PluginInfo(folder, folderName, inspected.Version, problem.Status, problem.Reason, [], [], place));
+            return;
+        }
+
+        // The copy in the place above is the one used, whether or not this one would have been allowed.
+        if (notUsed?.Invoke(folder) is { } instead)
+        {
+            all.Add(new PluginInfo(folder, folderName, inspected.Version, PluginStatus.NotUsed, instead, [], [], place));
             return;
         }
 

@@ -39,10 +39,12 @@ public sealed partial class PluginRow : ObservableObject
             PluginStatus.Loaded => "Loaded",
             PluginStatus.Refused => "Refused",
             PluginStatus.NotAllowed => "Not allowed",
+            PluginStatus.NotUsed => "Not used",
             _ => "Failed",
         };
         IsLoaded = info.Status == PluginStatus.Loaded;
         IsNotAllowed = info.Status == PluginStatus.NotAllowed;
+        IsNotUsed = info.Status == PluginStatus.NotUsed;
 
         Where = DescribePlace(info.Place, notesFolder);
 
@@ -154,7 +156,7 @@ public sealed partial class PluginRow : ObservableObject
     [RelayCommand]
     private Task ConfirmRemove() => _host?.ConfirmRemoveAsync(this) ?? Task.CompletedTask;
 
-    /// <summary>Loaded, Failed, Refused or Not allowed.</summary>
+    /// <summary>Loaded, Failed, Refused, Not allowed or Not used.</summary>
     public string Status { get; }
 
     public bool IsLoaded { get; }
@@ -162,14 +164,17 @@ public sealed partial class PluginRow : ObservableObject
     /// <summary>True for a plugin the user didn't allow at start-up: not a fault, so it isn't shown as one.</summary>
     public bool IsNotAllowed { get; }
 
+    /// <summary>True for a plugin whose copy in a place above is used instead: not a fault either.</summary>
+    public bool IsNotUsed { get; }
+
     /// <summary>True for a plugin that failed or was refused: its status is shown as an error.</summary>
-    public bool ProblemIsErrorStatus => !IsLoaded && !IsNotAllowed;
+    public bool ProblemIsErrorStatus => !IsLoaded && !IsNotAllowed && !IsNotUsed;
 
     /// <summary>True if there is a problem to show and it is a fault.</summary>
-    public bool ProblemShownAsError => Problem is { Length: > 0 } && !IsNotAllowed;
+    public bool ProblemShownAsError => Problem is { Length: > 0 } && !IsNotAllowed && !IsNotUsed;
 
-    /// <summary>True if the text is an explanation, not a fault: why the plugin wasn't allowed.</summary>
-    public bool ProblemShownAsNote => Problem is { Length: > 0 } && IsNotAllowed;
+    /// <summary>True if the text is an explanation, not a fault: why the plugin wasn't allowed or isn't used.</summary>
+    public bool ProblemShownAsNote => Problem is { Length: > 0 } && (IsNotAllowed || IsNotUsed);
 
     /// <summary>Where it was found: "Notes folder", "Project: work", or "Folder: work\meetings".</summary>
     public string Where { get; }
@@ -193,19 +198,5 @@ public sealed partial class PluginRow : ObservableObject
     /// A place in words, with projects and folders given as their path from the notes folder (the folder names, since
     /// that is what they are called on disk). A place outside the notes folder is given in full.
     /// </summary>
-    internal static string DescribePlace(PluginPlace place, string? notesFolder)
-    {
-        if (place.Scope == PluginScope.Root)
-            return "Notes folder";
-
-        var path = place.Path;
-        if (notesFolder is { Length: > 0 })
-        {
-            var relative = Path.GetRelativePath(notesFolder, place.Path);
-            if (relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar) && !Path.IsPathRooted(relative))
-                path = relative;
-        }
-
-        return (place.Scope == PluginScope.Project ? "Project: " : "Folder: ") + path;
-    }
+    internal static string DescribePlace(PluginPlace place, string? notesFolder) => place.Describe(notesFolder);
 }

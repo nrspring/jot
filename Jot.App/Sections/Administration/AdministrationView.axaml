@@ -170,6 +170,8 @@
 											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
 													   Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsNotAllowed}" />
 											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
+													   Foreground="{StaticResource AccentBrush}" IsVisible="{Binding IsNotUsed}" />
+											<TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Status}"
 													   Foreground="{StaticResource NegativeBrush}" IsVisible="{Binding ProblemIsErrorStatus}" />
 											<Button Grid.Column="2" x:Name="RemoveButton" Classes="ghost" Content="Remove" Padding="10,4"
 													Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
