@@ -357,13 +357,17 @@
 							<!-- Any other file, as it is in the file. -->
 							<ScrollViewer x:Name="PlainScroller" IsVisible="{Binding IsPlainView}" HorizontalScrollBarVisibility="Disabled">
 								<LayoutTransformControl x:Name="PlainZoomHost">
-									<SelectableTextBlock x:Name="PlainText" Text="{Binding PlainViewText}"
-														 Margin="18,10,18,18"
-														 FontFamily="Cascadia Mono,Consolas,monospace"
-														 FontSize="13"
-														 LineHeight="21"
-														 TextWrapping="Wrap"
-														 Foreground="{StaticResource StrongTextBrush}" />
+									<Grid>
+										<!-- Under the text: a colour for each level of indentation, for a file that is laid out in levels. -->
+										<project:LevelBands Target="{Binding #PlainText}" Levels="{Binding PlainViewLevels}" IsHitTestVisible="False" />
+										<SelectableTextBlock x:Name="PlainText" Text="{Binding PlainViewText}"
+															 Margin="18,10,18,18"
+															 FontFamily="Cascadia Mono,Consolas,monospace"
+															 FontSize="13"
+															 LineHeight="21"
+															 TextWrapping="Wrap"
+															 Foreground="{StaticResource StrongTextBrush}" />
+									</Grid>
 								</LayoutTransformControl>
 							</ScrollViewer>
 

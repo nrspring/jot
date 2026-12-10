@@ -290,14 +290,16 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     internal const int MaxFormattedChars = 4 * 1024 * 1024;
 
     /// <summary>The nearest text format plugin in reach of the folder that lists the extension (as a table extension, if asked).</summary>
-    private LoadedPlugin? TextPluginFor(string folderFullPath, string wanted, bool asTable)
+    private LoadedPlugin? TextPluginFor(string folderFullPath, string wanted, bool asTable, bool asLevels = false)
     {
         var reach = EventReach.At(folderFullPath);
         return Active
-            .Where(x => x.TextFormat is not null && (asTable ? x.TableExtensions : x.TextExtensions).Contains(wanted) && reach.Includes(x.Info.Place))
+            .Where(x => x.TextFormat is not null && (asLevels ? x.LevelExtensions : asTable ? x.TableExtensions : x.TextExtensions).Contains(wanted) && reach.Includes(x.Info.Place))
             .OrderByDescending(x => x.Info.Place.Path.Length)
             .FirstOrDefault();
     }
+
+    public bool IsLevelFormat(string folderFullPath, string extension) => TextPluginFor(folderFullPath, extension.ToLowerInvariant(), asTable: false, asLevels: true) is not null;
 
     public bool IsTableFormat(string folderFullPath, string extension) => TextPluginFor(folderFullPath, extension.ToLowerInvariant(), asTable: true) is not null;
 
@@ -470,10 +472,12 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
     {
         IReadOnlyList<string?>? listed = null;
         IReadOnlyList<string?>? tables = null;
+        IReadOnlyList<string?>? levels = null;
         var result = await PluginCall.RunAsync(_ =>
         {
             listed = plugin.TextFormat!.Extensions;
             tables = plugin.TextFormat.TableExtensions;
+            levels = plugin.TextFormat.LevelExtensions;
             return Task.CompletedTask;
         }, InitializeTimeout).ConfigureAwait(false);
 
@@ -495,6 +499,8 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         // A table format is a text format too: only the ones the plugin also listed as text count.
         var (tableValid, _) = ViewerCheck.Check(tables);
         plugin.TableExtensions = tableValid.Where(valid.Contains).ToList();
+        var (levelValid, _) = ViewerCheck.Check(levels);
+        plugin.LevelExtensions = levelValid.Where(valid.Contains).ToList();
         return (plugin, info with { TextExtensions = valid }, false);
     }
 
@@ -561,6 +567,7 @@ internal sealed class PluginCatalog(IAppConfig config, ISettingsService settings
         plugin.ViewerExtensions = [];
         plugin.TextExtensions = [];
         plugin.TableExtensions = [];
+        plugin.LevelExtensions = [];
         return (plugin, plugin.Info with { Status = PluginStatus.Failed, Error = problem, Hooks = [], FileTypes = [], ViewerExtensions = [], TextExtensions = [] }, true);
     }
 }

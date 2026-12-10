@@ -96,6 +96,9 @@ public interface IPluginCatalog
     /// <param name="extension">The file's extension with its dot, in any case.</param>
     bool IsTextFormat(string folderFullPath, string extension);
 
+    /// <summary>True if the nearest text format plugin in reach that lists the extension also lists it as a format whose indentation levels are coloured when it is read. False until <see cref="InitializeAsync"/> has run.</summary>
+    bool IsLevelFormat(string folderFullPath, string extension);
+
     /// <summary>True if the nearest text format plugin in reach that lists the extension also lists it as a table format. False until <see cref="InitializeAsync"/> has run.</summary>
     bool IsTableFormat(string folderFullPath, string extension);
 

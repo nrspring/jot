@@ -1391,3 +1391,24 @@ Removing a plugin from Administration (see "Removing a plugin") comes next, in t
     throwaway data: with the plugin in the notes folder and in a project, the popup asked about one plugin, the
     notification appeared after it, and Administration showed the notes folder's copy as Loaded and the project's as Not
     used, with the reason. Not checked: three levels in the real app, or removing the unused copy from its row.
+
+40. **A colour for each level of indentation.** `ITextFormatPlugin.LevelExtensions` (default none) names the extensions whose
+    layout shows grouping by indentation; `PluginCatalog` keeps those that are also text extensions, as for tables, and
+    `IPluginCatalog.IsLevelFormat` answers for a folder. `Jot.Plugins.CommonTextFormats` lists `.json`, `.xml`, `.yaml` and
+    `.yml`.
+
+    `Jot.Services.Text.IndentLevels.Of` gives each line a level: its leading spaces (a tab is four) divided by the smallest
+    indent in the text, at most 24. A blank line takes the shallower of the lines around it, so a group goes on through it.
+    Nothing is returned for a text with no indentation or over 30,000 lines. `ProjectViewModel.PlainViewLevels` holds it for
+    the text the plain view shows (the laid-out text, as it arrives) when the file is one of these and isn't being edited.
+
+    `LevelBands` (Jot.App) is a control under the plain view's text block, in the same grid so the zoom applies to both. It
+    draws from the text block's own `TextLayout`, so wrapped lines are coloured with their line. For a line at level d it
+    fills, for each level k up to d, the width of one indent from where level k's group begins; the last one, the line's own
+    level, runs to the right edge. So a group is a stripe that starts at its first line and stops after its last, and the
+    line that opens or closes it is the colour of the level outside. The colours are six light, translucent hues going round
+    again after the sixth, so they sit on a light or a dark background. The editor isn't coloured.
+
+    Checked: 10 new checks in `Jot.Tests` (537 pass). In the real app on throwaway data: the sample JSON, XML and YAML each
+    opened with levels coloured, a YAML list's items each starting a stripe, and the text still selectable. Not checked: a
+    light background, zoomed text, a long line that wraps, Find highlighting over the colours, and a file near 30,000 lines.

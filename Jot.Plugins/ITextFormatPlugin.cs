@@ -52,6 +52,14 @@ public interface ITextFormatPlugin
     IReadOnlyList<string> TableExtensions => [];
 
     /// <summary>
+    /// The extensions, from <see cref="Extensions"/>, whose files are laid out with indentation that shows how things are
+    /// grouped, such as ".json", ".xml" and ".yaml" (use <see cref="FormatForReading"/> to lay a file out if it isn't already).
+    /// For a file of one of these, Jot gives each level of indentation its own light colour behind the text when it is read, so
+    /// where a group starts and ends can be seen. Read once, with <see cref="Extensions"/>. The default is none.
+    /// </summary>
+    IReadOnlyList<string> LevelExtensions => [];
+
+    /// <summary>
     /// The file's cells, one list per row, the first row being the headings, or null if the text can't be read as a table
     /// (it is then shown as written). Rows may have different lengths. It has 3 seconds.
     /// </summary>

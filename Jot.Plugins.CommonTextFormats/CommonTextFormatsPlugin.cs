@@ -26,6 +26,9 @@ public sealed class CommonTextFormatsPlugin : ITextFormatPlugin
 
     public IReadOnlyList<string> TableExtensions { get; } = [".csv", ".tsv"];
 
+    /// <summary>Formats whose indentation shows how things are grouped, so Jot colours each level.</summary>
+    public IReadOnlyList<string> LevelExtensions { get; } = [".json", ".xml", ".yaml", ".yml"];
+
     /// <summary>The cells of a comma, semicolon or tab separated file. The first row is the headings.</summary>
     public IReadOnlyList<IReadOnlyList<string>>? ReadTable(string extension, string text) =>
         extension is ".csv" or ".tsv" ? Delimited.Read(text, Delimited.SeparatorOf(extension, text)) : null;

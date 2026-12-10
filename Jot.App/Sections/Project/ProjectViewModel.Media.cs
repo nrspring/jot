@@ -180,6 +180,15 @@ public partial class ProjectViewModel
             || !pluginCatalog.IsTextFormat(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
     }
 
+    /// <summary>True when a text format plugin in reach says the file's indentation shows how it is grouped, so its levels are coloured.</summary>
+    private bool IsLevel(string relativePath)
+    {
+        var extension = Path.GetExtension(relativePath);
+        return extension.Length > 0
+            && FileKinds.Of(relativePath) == FileKind.Other
+            && pluginCatalog.IsLevelFormat(Path.Combine(Project.Path, Path.GetDirectoryName(relativePath) ?? string.Empty), extension);
+    }
+
     /// <summary>True when a text format plugin in reach says the file is a table of cells.</summary>
     private bool IsTable(string relativePath)
     {

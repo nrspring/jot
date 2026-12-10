@@ -45,6 +45,9 @@ internal sealed class LoadedPlugin(object instance, string typeName, PluginInfo 
     /// <summary>The extensions among those whose files are tables of cells. Set after it starts.</summary>
     public IReadOnlyList<string> TableExtensions { get; set; } = [];
 
+    /// <summary>The extensions among those whose files are shown with a colour for each level of indentation. Set after it starts.</summary>
+    public IReadOnlyList<string> LevelExtensions { get; set; } = [];
+
     private readonly object _gate = new();
     private int _strikes;
     private DateTime _benchedUntilUtc;

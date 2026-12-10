@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Jot.Plugins;
 using Jot.Services.Projects.Implementations;
 using Jot.Services.Projects.Models;
+using Jot.Services.Text;
 
 namespace Jot.App.Sections.Project;
 
@@ -59,9 +60,22 @@ public partial class ProjectViewModel
 
     private int _plainViewVersion;
 
+    /// <summary>The open file is one whose levels of indentation are coloured when it is read. Worked out when it is opened.</summary>
+    private bool _levelFormat;
+
+    /// <summary>How deep each line of <see cref="PlainViewText"/> is, for colouring its levels. Null when the file isn't one that is coloured, or has no indentation.</summary>
+    [ObservableProperty]
+    private IndentLevels.Result? plainViewLevels;
+
+    partial void OnPlainViewTextChanged(string value) => RefreshLevels();
+
+    private void RefreshLevels() =>
+        PlainViewLevels = _levelFormat && !IsEditing ? IndentLevels.Of(PlainViewText) : null;
+
     private void UpdatePlainViewText()
     {
         PlainViewText = DocumentText;
+        RefreshLevels();
         var version = ++_plainViewVersion;
         if (IsMarkdownDocument || DocumentPath is not { } path || DocumentError is not null || DocumentText.Length == 0)
             return;
@@ -328,6 +342,7 @@ public partial class ProjectViewModel
         _viewer = FindViewer(relativePath);
         _unshown = _viewer is null && IsUnshown(relativePath);
         _tableFormat = _viewer is null && !_unshown && IsTable(relativePath);
+        _levelFormat = _viewer is null && !_unshown && IsLevel(relativePath);
 
         if (_viewer is not null || _unshown || FileKinds.Of(relativePath) is FileKind.Image or FileKind.Pdf or FileKind.Spreadsheet or FileKind.Html)
         {
