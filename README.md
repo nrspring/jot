@@ -1,14 +1,14 @@
 # Jot
 
 Jot is a desktop notes app. Your notes are plain Markdown files in ordinary folders on your own disk, so you can
-back them up, sync them or open them in any other program. Next to notes, Jot shows pictures, PDFs and web pages, and
-**plugins** can add more: new kinds of file, viewers for other formats, and code that reacts to what you do.
+back them up, sync them or open them in any other program. Next to notes, Jot shows pictures and PDFs, and
+**plugins** add more: web pages, spreadsheets, JSON, CSV and other text files, new kinds of file, and code that reacts to what you do.
 
 ![Jot with two projects open in tabs, showing a note with a table and a checklist](docs/images/note.png)
 
-**New to Jot?** Watch the [complete tutorial on YouTube](https://youtu.be/QqjXGCgwvHU) (about 9 minutes). It covers
+**New to Jot?** Watch the [complete tutorial on YouTube](https://youtu.be/IZ2qXpGDdFc) (about 10 minutes). It covers
 setting up, writing, folders and tabs, links, tables, sharing and search. Plugins have their own
-[plugin tutorial on YouTube](https://youtu.be/0usKsUwEC1s) (about 6 minutes): installing, using and removing them, and
+[plugin tutorial on YouTube](https://youtu.be/OmXpptxQl8s) (about 7 minutes): installing, using and removing them, and
 writing your own.
 
 - **Notes are files.** One Markdown file per note, in folders you can see. Nothing is locked in a database.
@@ -23,7 +23,7 @@ writing your own.
 - **Tables** edited as a grid, or pasted straight from a spreadsheet.
 - **Paste from web pages** and documents, keeping headings, lists, tables and links.
 - **Export** a note, a selection or a table to PDF, a picture or HTML.
-- **Plugins** add file types (such as Excel workbooks), file viewers and hooks into what Jot does.
+- **Any file** can be added to a project. Plugins add file types (such as Excel workbooks), viewers (web pages, workbooks), text formats (JSON, CSV, XML, YAML) and hooks into what Jot does.
 
 Contents: [Getting started](#getting-started) · [User guide](#user-guide) · [Keyboard shortcuts](#keyboard-shortcuts) ·
 [Plugins](#plugins) · [Installing a plugin](#installing-a-plugin) · [Writing a plugin](#writing-a-plugin) ·
@@ -273,11 +273,23 @@ offer to open it in the program your computer uses for it.
 | PDF (`.pdf`) | Shown a page at a time. **Download** and right-click work the same way. |
 | Web pages (`.html`, `.htm`) | Shown by the Web pages plugin (see [Plugins](#plugins)): scripts removed, nothing loaded from the web, and a **Source** link to read the file as it is. **Open in browser** opens it with scripts and links working. Without a plugin Jot says so and offers **Open in browser**. |
 | Text (`.txt`) | Shown as text, and edited as text. |
-| Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). `.json`, `.xml` and `.yaml`/`.yml` are shown laid out with indentation (XML and YAML keep their comments; a blank line between YAML entries is not shown), and edited as written, with a light colour behind each level of indentation so you can see where a group starts and ends. `.csv` and `.tsv` open as a table, the same look as a table in a note, and **Edit** opens the grid that notes' tables use; **Text** shows and edits the file as written. Tables over 300 rows are shown as text. Without the plugin Jot says it can't show them. |
+| Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). `.json`, `.xml` and `.yaml`/`.yml` are shown laid out with indentation (XML and YAML keep their comments; a blank line between YAML entries is not shown), and edited as written. When they are read, each level of indentation has its own shade of blue, darker towards the outside, so you can see where a group starts and ends. `.csv` and `.tsv` open as a table, the same look as a table in a note, and **Edit** opens the grid that notes' tables use; **Text** shows and edits the file as written. Tables over 300 rows are shown as text. Without the plugin Jot says it can't show them. |
 | Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
 | Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.js`, `.lnk` and the like) are kept, but Jot never offers to open them. |
 
 ![An image shown in Jot](docs/images/image.png)
+
+A JSON file, read with the Common text formats plugin: laid out with indentation, each level in its own shade of blue.
+
+![A JSON file laid out with indentation, each level a shade of blue](docs/images/json-levels.png)
+
+A CSV file, shown as a table. **Table** and **Text** switch between that and the file as written, and **Edit** opens the grid.
+
+![A CSV file shown as a table](docs/images/csv-table.png)
+
+A web page, shown by the Web pages plugin. The bar at the top says what was left out, and **Source** shows the file as written.
+
+![A web page shown by the Web pages plugin](docs/images/web-page.png)
 
 ### Keyboard shortcuts
 
@@ -333,8 +345,8 @@ in the notes folder, `logs`.
 
 ## Plugins
 
-Prefer to watch? The [plugin tutorial on YouTube](https://youtu.be/0usKsUwEC1s) shows installing, using, removing and
-writing a plugin in about 6 minutes.
+Prefer to watch? The [plugin tutorial on YouTube](https://youtu.be/OmXpptxQl8s) shows installing, using, removing and
+writing a plugin in about 7 minutes.
 
 A plugin is a .NET assembly (a DLL) that Jot loads when it starts. There are four kinds, and one plugin can be more
 than one:
@@ -419,6 +431,10 @@ it ask again.
 | **Not used** | The same plugin is installed in a place above this one, which reaches here too, so that copy is used. Remove this one if you don't need it. |
 | **Refused** | It was built for a newer Jot than this one. |
 | **Failed** | It couldn't be loaded, or it threw or took too long when Jot started it. The row says why. |
+
+Here the Common text formats plugin is in the notes folder and again in a project: the copy in the notes folder is used, and the other is **Not used**.
+
+![Administration listing a plugin twice, one copy Not used](docs/images/plugin-not-used.png)
 
 Every row has **Remove**. It asks first, and also says whether Jot has to restart:
 
@@ -807,10 +823,10 @@ public sealed class MyFormatsPlugin : ITextFormatPlugin
   change in the grid is given to `WriteTable`, which returns the file's text (`original` is the text before, so line endings
   and the like can be kept); Jot saves that like anything typed, and **Cancel** puts the file back as it was. Each has 3
   seconds. A file over 300 rows is shown as text only.
-- **`LevelExtensions`** is optional. For these extensions, when the file is read (not while it is edited), Jot puts a light
-  colour behind each level of indentation: a group is a stripe in its own colour down the lines inside it, and the lines
-  directly in it are coloured across. A level is one step of the smallest indent in the text, so it suits files laid out
-  with `FormatForReading`. A file over 30,000 lines has no colours.
+- **`LevelExtensions`** is optional. For these extensions, when the file is read (not while it is edited), Jot puts a
+  shade of blue behind each level of indentation, darkest for the outermost level and a little lighter for each level in:
+  a group is a stripe down the lines inside it, and the lines directly in it are coloured across. A level is one step of
+  the smallest indent in the text, so it suits files laid out with `FormatForReading`. A file over 30,000 lines has no colours.
 - It reaches the place it is in and below, like the other kinds: a plugin in the notes folder's `plugins` folder makes
   those files text in every project, one in a project's, in that project only.
 - It can't claim `.md`, `.txt`, `.png`, `.jpg`, `.jpeg` or `.pdf`; those are dropped and logged, as for a viewer.
