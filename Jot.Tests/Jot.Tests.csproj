@@ -1,13 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<!-- Checks with no test framework, so there is nothing to download. Run them with dotnet run, giving this folder as the project. -->
+	<!-- Unit tests, written with xUnit. Run them with: dotnet test, naming this project (the Microsoft Testing Platform is switched on in global.json). -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
 		<IsPublishable>false</IsPublishable>
+		<!-- The older plugin timing checks block on purpose, so that they time the real wait. -->
+		<NoWarn>$(NoWarn);xUnit1031;xUnit1051</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="xunit.v3" Version="4.0.4" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+		<!-- Some checks time how long plugins are waited for, which other tests running beside them would upset, so the tests run one at a time. -->
+		<Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\Jot.Services\Jot.Services.csproj" />
+		<!-- For the parts of the app that are plain logic: the files it keeps, its formatting and its page factory. -->
+		<ProjectReference Include="..\Jot.App\Jot.App.csproj" />
+		<ProjectReference Include="..\Jot.Mvvm\Jot.Mvvm.csproj" />
+		<!-- Built into this project's output, as the plugin-loading checks copy real plugins from there. The plugins' own tests are in projects of their own. -->
 		<ProjectReference Include="..\Jot.Plugins.Html\Jot.Plugins.Html.csproj" />
 		<ProjectReference Include="..\Jot.Plugins.CommonTextFormats\Jot.Plugins.CommonTextFormats.csproj" />
 	</ItemGroup>

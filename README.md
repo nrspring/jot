@@ -908,7 +908,8 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Html` | The web page file viewer plugin. |
 | `Jot.Plugins.CommonTextFormats` | The text format plugin for `.json`, `.csv`, `.log` and other common text files. |
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
-| `Jot.Tests` | Checks for tables, links, exporting, searching, deleting, renaming folders, noticing outside changes, and saving and cleaning up pictures. Run them with `dotnet run --project Jot.Tests`. |
+| `Jot.Tests` | xUnit tests for the notes, projects, tables, links, exporting, searching, settings and logging, plus the app's recent-notes list, saved session and page factory. Run them with `dotnet test --project Jot.Tests` (`global.json` turns on the Microsoft Testing Platform runner that xUnit v3 uses). |
+| `Jot.Plugins.Html.Tests`, `Jot.Plugins.CommonTextFormats.Tests`, `Jot.Plugins.Excel.Tests`, `Jot.Plugins.Sample.Tests` | xUnit tests for each plugin, one project per plugin, so a plugin itself never depends on a test framework. Run one with `dotnet test --project <name>`. |
 | `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 

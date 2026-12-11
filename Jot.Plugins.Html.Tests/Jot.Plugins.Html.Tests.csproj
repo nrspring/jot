@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Tests for the Html plugin, in a project of their own so that the plugin itself never depends on a test framework.
+	     Run them with: dotnet test, naming this project (the Microsoft Testing Platform is switched on in global.json). -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<IsPackable>false</IsPackable>
+		<IsPublishable>false</IsPublishable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="xunit.v3" Version="4.0.4" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+		<Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Jot.Plugins\Jot.Plugins.csproj" />
+		<ProjectReference Include="..\Jot.Plugins.Html\Jot.Plugins.Html.csproj" />
+	</ItemGroup>
+
+</Project>
