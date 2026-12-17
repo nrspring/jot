@@ -212,29 +212,34 @@ internal static class ZipPage
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 
-    /// <summary>The page's look. White behind it, as Jot shows pages. Every row is a grid of the same four columns, so the figures line up down the tree.</summary>
+    /// <summary>
+    /// The page's look: Jot's own dark one, with the same near-black surface, text greys and amber as the app, since Jot
+    /// shows a page on white and leaves the page to cover it. Every row is a grid of the same four columns, so the figures
+    /// line up down the tree.
+    /// </summary>
     private const string Style = """
-        html{background:#fff}
-        body{margin:0;padding-bottom:16px;font:13px "Segoe UI",system-ui,sans-serif;color:#1f1f1f;background:#fff}
+        :root{color-scheme:dark}
+        html{background:#16171a}
+        body{margin:0;padding-bottom:16px;font:13px "Segoe UI",system-ui,sans-serif;color:#ededef;background:#16171a}
         h1{margin:0;padding:16px 12px 2px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
-        .note,.notice{margin:0;padding:2px 12px 12px;color:#666;font-size:12px}
-        .notice{padding:24px;font-size:14px;color:#1f1f1f}
-        .head,summary,.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px 132px;align-items:center;height:27px;box-sizing:border-box;border-bottom:1px solid #eee}
-        .head{position:sticky;top:0;z-index:1;background:#f3f3f3;color:#555;border-bottom:1px solid #d0d0d0}
-        .head span:not(.n),summary span:not(.n),.row span:not(.n){padding:0 12px 0 0;text-align:right;white-space:nowrap;color:#555}
+        .note,.notice{margin:0;padding:2px 12px 12px;color:#a1a1aa;font-size:12px}
+        .notice{padding:24px;font-size:14px;color:#ededef}
+        .head,summary,.row{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px 132px;align-items:center;height:27px;box-sizing:border-box;border-bottom:1px solid #222327}
+        .head{position:sticky;top:0;z-index:1;background:#1c1d21;color:#a1a1aa;border-bottom:1px solid #2a2b30}
+        .head span:not(.n),summary span:not(.n),.row span:not(.n){padding:0 12px 0 0;text-align:right;white-space:nowrap;color:#a1a1aa}
         .head span:last-child,summary span:last-child,.row span:last-child{text-align:left}
         .n{padding-left:calc(var(--d,0) * 20px + 12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .head .n{padding-left:12px}
         summary{list-style:none;cursor:default}
         summary::-webkit-details-marker{display:none}
-        summary:hover,.row:hover{background:#f5f9fd}
+        summary:hover,.row:hover{background:#222328}
         summary .n{font-weight:600}
-        em{margin-left:10px;font-style:normal;font-weight:400;font-size:12px;color:#888}
+        em{margin-left:10px;font-style:normal;font-weight:400;font-size:12px;color:#71717a}
         i{display:inline-block;vertical-align:middle}
-        .chev{width:0;height:0;margin-right:7px;border-left:5px solid #777;border-top:4px solid transparent;border-bottom:4px solid transparent}
+        .chev{width:0;height:0;margin-right:7px;border-left:5px solid #a1a1aa;border-top:4px solid transparent;border-bottom:4px solid transparent}
         details[open]>summary .chev{transform:rotate(90deg)}
         .sp{width:5px;margin-right:7px}
-        .folder{width:14px;height:10px;margin-right:8px;border-radius:2px;background:#e8b84a}
-        .file{width:9px;height:12px;margin-right:9px;box-sizing:border-box;border:1px solid #8a9aa8;border-radius:1px;background:#fff}
+        .folder{width:14px;height:10px;margin-right:8px;border-radius:2px;background:#f2b544}
+        .file{width:9px;height:12px;margin-right:9px;box-sizing:border-box;border:1px solid #71717a;border-radius:1px;background:#26272c}
         """;
 }
