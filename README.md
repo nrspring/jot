@@ -275,6 +275,7 @@ offer to open it in the program your computer uses for it.
 | Text (`.txt`) | Shown as text, and edited as text. |
 | Other text formats (`.json`, `.csv`, `.log`, `.xml`, `.yaml` and more) | Shown and edited as text, and searched, once the Common text formats plugin is installed (see [Plugins](#plugins)). `.json`, `.xml` and `.yaml`/`.yml` are shown laid out with indentation (XML and YAML keep their comments; a blank line between YAML entries is not shown), and edited as written. When they are read, each level of indentation has its own shade of blue, darker towards the outside, so you can see where a group starts and ends. `.csv` and `.tsv` open as a table, the same look as a table in a note, and **Edit** opens the grid that notes' tables use; **Text** shows and edits the file as written. Tables over 300 rows are shown as text. Without the plugin Jot says it can't show them. |
 | Excel workbooks (`.xlsx`, `.xlsm`) | Shown by the Excel plugin (see [Plugins](#plugins)), with **Open in Excel** to edit. Without a plugin Jot says so and offers **Open in Excel**. |
+| Zip archives (`.zip`) | Listed by the Zip plugin (see [Plugins](#plugins)): the folders and files inside as a tree, with sizes and dates. The files inside can't be opened. Without a plugin Jot says it can't show it. |
 | Anything else | Jot says it can't show it. **Open** opens it in the program your computer uses for that kind of file. Programs and scripts (`.exe`, `.bat`, `.ps1`, `.js`, `.lnk` and the like) are kept, but Jot never offers to open them. |
 
 ![An image shown in Jot](docs/images/image.png)
@@ -355,7 +356,7 @@ than one:
 |---|---|---|
 | **Event plugin** | Reacts to what happens in Jot (a note is created, saved, renamed, a project opens), and can refuse some actions before they happen. | `Jot.Plugins.Sample` keeps an Activity note. |
 | **File type plugin** | Adds kinds of file to the new-file menu. | Excel workbooks (`.xlsx`). |
-| **File viewer plugin** | Shows files that Jot can't show itself. | Excel workbooks and macro workbooks (`.xlsx`, `.xlsm`); web pages (`.html`). |
+| **File viewer plugin** | Shows files that Jot can't show itself. | Excel workbooks and macro workbooks (`.xlsx`, `.xlsm`); web pages (`.html`); zip archives (`.zip`). |
 | **Text format plugin** | Says that some kinds of file are text, so Jot shows and edits them in its own editor and searches them. | `.json`, `.csv`, `.log`, `.xml`, `.yaml` and more. |
 
 This repository has plugins you can use as they are, and as examples to read:
@@ -367,6 +368,9 @@ This repository has plugins you can use as they are, and as examples to read:
 - [`Jot.Plugins.CommonTextFormats`](Jot.Plugins.CommonTextFormats), a text format plugin. It makes `.json`, `.csv`, `.tsv`, `.xml`,
   `.yaml`, `.yml`, `.toml`, `.ini`, `.log`, `.css`, `.svg`, `.sql` and a few more open in Jot's text editor. Edit its list of
   extensions and rebuild to add your own.
+- [`Jot.Plugins.Zip`](Jot.Plugins.Zip), a file viewer plugin. It lists what is inside a `.zip` file as a tree of folders
+  and files, with their sizes, packed sizes and dates. It only reads the archive's list of names: nothing is unpacked,
+  and the files inside can't be opened.
 - [`Jot.Plugins.Html`](Jot.Plugins.Html), a file viewer plugin. It shows `.html` and `.htm` files with their scripts,
   frames and forms' targets removed and everything that would load from the web blocked (a bar at the top says what was
   left out). Pictures and style sheets from the same project are put into the page, links to other files of the project
@@ -472,6 +476,9 @@ dotnet build Jot.Plugins.CommonTextFormats -c Release -p:JotPluginsFolder="C:\Us
 
 # The web page plugin, for every project:
 dotnet build Jot.Plugins.Html -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
+
+# The zip archive plugin, for every project:
+dotnet build Jot.Plugins.Zip -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\plugins"
 
 # The sample plugin, for one project only:
 dotnet build Jot.Plugins.Sample -c Release -p:JotPluginsFolder="C:\Users\you\Documents\Jot\home-renovation\plugins"
@@ -906,10 +913,11 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Plugins.Sample` | An example event plugin. |
 | `Jot.Plugins.Excel` | The Excel file type and file viewer plugin. |
 | `Jot.Plugins.Html` | The web page file viewer plugin. |
+| `Jot.Plugins.Zip` | The zip archive file viewer plugin. |
 | `Jot.Plugins.CommonTextFormats` | The text format plugin for `.json`, `.csv`, `.log` and other common text files. |
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | xUnit tests for the notes, projects, tables, links, exporting, searching, settings and logging, plus the app's recent-notes list, saved session and page factory. Run them with `dotnet test --project Jot.Tests` (`global.json` turns on the Microsoft Testing Platform runner that xUnit v3 uses). |
-| `Jot.Plugins.Html.Tests`, `Jot.Plugins.CommonTextFormats.Tests`, `Jot.Plugins.Excel.Tests`, `Jot.Plugins.Sample.Tests` | xUnit tests for each plugin, one project per plugin, so a plugin itself never depends on a test framework. Run one with `dotnet test --project <name>`. |
+| `Jot.Plugins.Html.Tests`, `Jot.Plugins.CommonTextFormats.Tests`, `Jot.Plugins.Excel.Tests`, `Jot.Plugins.Zip.Tests`, `Jot.Plugins.Sample.Tests` | xUnit tests for each plugin, one project per plugin, so a plugin itself never depends on a test framework. Run one with `dotnet test --project <name>`. |
 | `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
