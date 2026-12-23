@@ -71,6 +71,12 @@ public partial class ProjectView : ICellInserts
         menu.Items.Add(copy);
         menu.Items.Add(InsertItem("Paste", () => _ = PasteAsync(), new KeyGesture(Key.V, KeyModifiers.Control)).WithIcon(JotIcons.Paste));
 
+        if (selected && SearchItem(EditorBox.SelectedText) is { } search)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(search);
+        }
+
         if (_viewModel is not { IsMarkdownDocument: true })
             return;
 

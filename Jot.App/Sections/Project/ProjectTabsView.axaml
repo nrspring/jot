@@ -30,6 +30,10 @@
 			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
 			<Setter Property="BorderThickness" Value="0,2,0,0" />
 		</Style>
+		<!-- The tab being dragged is dimmed, so it is clear which one is moving. -->
+		<Style Selector="Border.Tab.dragging">
+			<Setter Property="Opacity" Value="0.7" />
+		</Style>
 		<Style Selector="Border.Tab.current Button.ghost">
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
@@ -46,8 +50,8 @@
 				</ItemsControl.ItemsPanel>
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
-						<!-- A middle click closes the tab too; that is handled in the code behind. -->
-						<Border Classes="Tab" Classes.current="{Binding IsSelected}">
+						<!-- A middle click closes the tab too, dragging moves it and right-click offers more ways to close; those are handled in the code behind. -->
+						<Border Classes="Tab" Classes.current="{Binding IsSelected}" Classes.dragging="{Binding IsDragging}">
 							<StackPanel Orientation="Horizontal">
 								<Button Classes="ghost" Padding="12,5,4,5"
 										ToolTip.Tip="{Binding Tip}"

@@ -195,6 +195,12 @@ public partial class ProjectView : UserControl
 
         menu.Items.Add(copy);
         menu.Items.Add(all);
+        if (SearchItem(SelectedNoteText()) is { } search)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(search);
+        }
+
         menu.Items.Add(new Separator());
         // Exporting is for notes: a table of a file has no note to export.
         if (_viewModel is not { ShowsTable: true })
@@ -363,6 +369,10 @@ public partial class ProjectView : UserControl
             var renameFile = new MenuItem { Header = "Rename file…" }.WithIcon(JotIcons.Pencil);
             renameFile.Click += (_, _) => _viewModel?.ShowRenameFile(node);
             menu.Items.Add(renameFile);
+
+            var copyIntoFolder = new MenuItem { Header = "Copy into new folder" }.WithIcon(JotIcons.FolderPlus);
+            copyIntoFolder.Click += (_, _) => _ = _viewModel?.CopyIntoNewFolderAsync(node);
+            menu.Items.Add(copyIntoFolder);
         }
         else
         {

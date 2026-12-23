@@ -4,6 +4,82 @@ namespace Jot.Services.Projects.Implementations;
 
 public partial class ProjectContentService
 {
+    public FileCopyResult CopyIntoNewFolder(string projectPath, string relativePath)
+    {
+        if (!TryResolve(projectPath, relativePath, out var root, out var sourcePath)
+            || string.Equals(sourcePath, root, StringComparison.OrdinalIgnoreCase))
+            return new FileCopyResult(false, "That file is not part of this project.");
+
+        var source = new FileInfo(sourcePath);
+        var parent = source.DirectoryName!;
+        var folderName = Path.GetFileNameWithoutExtension(source.Name);
+        if (folderName.Length == 0 || folderName.StartsWith('.')
+            || folderName.EndsWith(AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase)
+            || folderName.EndsWith(".jot-tmp", StringComparison.OrdinalIgnoreCase)
+            || Plugins.PluginFolders.IsPluginsFolder(folderName)
+            || (OperatingSystem.IsWindows() && (folderName.EndsWith('.') || folderName.EndsWith(' '))))
+            return new FileCopyResult(false, $"Jot can't use \"{folderName}\" as a folder name.");
+
+        var destination = Path.Combine(parent, folderName);
+        var collision = $"There is already something named \"{folderName}\" here.";
+        if (Path.Exists(destination))
+            return new FileCopyResult(false, collision);
+
+        string? staging = null;
+        try
+        {
+            if (!source.Exists)
+                return new FileCopyResult(false, "This file no longer exists. Refresh to see what is there now.");
+
+            if (IsHidden(source) || IsSettingsFile(source, string.Equals(parent, root, StringComparison.OrdinalIgnoreCase))
+                || IsLinkElsewhere(source))
+                return new FileCopyResult(false, $"\"{source.Name}\" can't be copied into a new folder.");
+
+            var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            var folder = source.Directory;
+            while (folder is not null && !folder.FullName.Equals(root, comparison))
+            {
+                if (IsLinkElsewhere(folder))
+                    return new FileCopyResult(false, $"\"{folder.Name}\" is a link to somewhere else.");
+
+                folder = folder.Parent;
+            }
+
+            if (folder is null)
+                return new FileCopyResult(false, "That file is not part of this project.");
+
+            // Only publish the new folder once the file and any pictures have been copied.
+            staging = Directory.CreateDirectory(Path.Combine(parent, $".{Guid.NewGuid():N}.jot-tmp")).FullName;
+            using (var input = OpenShared(sourcePath))
+            using (var output = new FileStream(Path.Combine(staging, source.Name), FileMode.CreateNew, FileAccess.Write))
+                input.CopyTo(output);
+
+            if (AssetsOf(source) is { } assets && !IsLinkElsewhere(assets))
+            {
+                var pictures = Directory.CreateDirectory(Path.Combine(staging, assets.Name));
+                CopyFolder(assets, pictures.FullName);
+            }
+
+            WriteFolderSettings(staging, folderName);
+            Directory.Move(staging, destination);
+            staging = null;
+            return new FileCopyResult(true, null, Path.Combine(destination, source.Name));
+        }
+        catch (IOException) when (Path.Exists(destination))
+        {
+            return new FileCopyResult(false, collision);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new FileCopyResult(false, $"Jot couldn't copy \"{source.Name}\": {ex.Message}");
+        }
+        finally
+        {
+            if (staging is not null)
+                TryRemoveFolder(staging);
+        }
+    }
+
     /// <summary>
     /// What can be added to a project from outside: any file. Jot keeps notes, text files, pictures and PDFs itself, and
     /// plugins show or edit the rest; a file nothing can show is still kept, with an offer to open it in another program.

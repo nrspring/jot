@@ -126,8 +126,10 @@ it. A folder with no files of its own leaves what you had open.
 
 **Tabs** run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
 opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and choose **Open in new
-tab** for another tab on the same project with that file open. Close a tab with its **×** or a middle click; Jot saves
-it first, and leaves it open if it can't.
+tab** for another tab on the same project with that file open. Drag a tab to put it in another place in the strip.
+Close a tab with its **×** or a middle click; Jot saves it first, and leaves it open if it can't. Right-click a tab for
+**Close all other tabs**, **Close tabs to the right** and **Close all tabs**. If any of the tabs can't be saved none of
+them is closed, and that tab is shown to say why.
 
 When you close Jot it remembers the window's size and place, your tabs and which one was showing, and in each tab the
 open file, whether you were editing it and which folders were open. It is kept in `session.json` beside the settings

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
@@ -331,6 +332,14 @@ try
     app.Wait(() => app.Tabs.Selected!.Project?.DocumentPath == "watering.md");
     Equal("a click opens it in a tab beside the list", tabsBeforeRecent + 1, app.Tabs.Tabs.Count);
 
+    // ----- A file's context menu can copy it into a new folder. -----
+    app.ClickInList("Watering can", MouseButton.Right);
+    var copyIntoFolder = app.All<MenuItem>().Single(x => x.Header as string == "Copy into new folder" && x.IsEffectivelyVisible);
+    app.Click(copyIntoFolder);
+    Equal("the new folder is expanded", true, app.Wait(() => app.Project.Tree.Any(x => x.IsFolder && x.Name == "watering" && x.IsExpanded)));
+    Equal("the copy matches the original", app.Get("garden/watering.md"), app.Get("garden/watering/watering.md"));
+    Equal("the original stays open", "watering.md", app.Project.DocumentPath);
+
     // ----- Dialogs share one look. -----
     app.Tabs.Select(app.Tabs.Tabs[0]);
     app.Pump();
@@ -341,6 +350,53 @@ try
 
     Equal("and sits in the middle", true, Math.Abs(dialog.TranslatePoint(new Avalonia.Point(dialog.Bounds.Width / 2, 0), app.Window)!.Value.X - app.Window.Bounds.Width / 2) < 2);
     app.Home.CancelNewProjectCommand.Execute(null);
+
+    // ----- Tabs can be dragged to a new place. -----
+    Equal("there are tabs enough to move", true, app.Tabs.Tabs.Count >= 4);
+    app.Tabs.Select(app.Tabs.Tabs[0]);
+    app.Pump();
+
+    Border TabBox(ProjectTab tab) => app.All<Border>().First(x => x.Classes.Contains("Tab") && x.DataContext == tab && x.IsEffectivelyVisible);
+
+    var dragged = app.Tabs.Tabs[0];
+    var passed3 = app.Tabs.Tabs[2];
+    var pickUp = TabBox(dragged).TranslatePoint(new Avalonia.Point(TabBox(dragged).Bounds.Width / 2, TabBox(dragged).Bounds.Height / 2), app.Window)!.Value;
+    var dropBox = TabBox(passed3);
+    var dropAt = dropBox.TranslatePoint(new Avalonia.Point(dropBox.Bounds.Width - 2, dropBox.Bounds.Height / 2), app.Window)!.Value;
+
+    app.Window.MouseMove(pickUp);
+    app.Window.MouseDown(pickUp, MouseButton.Left);
+    for (var step = 1; step <= 20; step++)
+        app.Window.MouseMove(pickUp + (dropAt - pickUp) * (step / 20.0), RawInputModifiers.LeftMouseButton);
+
+    Equal("a tab being dragged is marked", true, dragged.IsDragging);
+    app.Window.MouseUp(dropAt, MouseButton.Left);
+    app.Pump();
+    Equal("dragging a tab past two others moves it three places along", 2, app.Tabs.Tabs.IndexOf(dragged));
+    Equal("and shows it", dragged, app.Tabs.Selected);
+    Equal("it is no longer marked once dropped", false, dragged.IsDragging);
+
+    // A press and release without moving is a click, and moves nothing.
+    var order = app.Tabs.Tabs.ToList();
+    app.Click(TabBox(app.Tabs.Tabs[1]));
+    Equal("a click leaves the order alone", true, order.SequenceEqual(app.Tabs.Tabs));
+    Equal("and shows the tab", order[1], app.Tabs.Selected);
+
+    // ----- Tabs can be closed in groups. -----
+    var anchor = app.Tabs.Tabs[1];
+    app.Done(app.Tabs.CloseToRightAsync(anchor));
+    Equal("closing to the right leaves the tab as the last", anchor, app.Tabs.Tabs.Last());
+    Equal("and the ones before it", 2, app.Tabs.Tabs.Count);
+    Equal("a tab with none to its right has nothing to close", false, app.Tabs.HasTabsToRight(anchor));
+
+    app.Done(app.Tabs.CloseOthersAsync(anchor));
+    Equal("closing the others leaves one", 1, app.Tabs.Tabs.Count);
+    Equal("which is the one shown", anchor, app.Tabs.Selected);
+
+    app.Done(app.Tabs.CloseAllTabsAsync());
+    Equal("closing all of them leaves a new tab", "New tab", app.Titles);
+    Equal("which is shown", app.Tabs.Tabs[0], app.Tabs.Selected);
+
 }
 catch (Exception ex)
 {

@@ -52,6 +52,14 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         return result;
     }
 
+    public FileCopyResult CopyIntoNewFolder(string projectPath, string relativePath)
+    {
+        var attempt = $"copy {relativePath} into a new folder";
+        var result = Guard(projectPath, attempt, () => inner.CopyIntoNewFolder(projectPath, relativePath));
+        Report(projectPath, result.Succeeded, attempt, $"Copied {relativePath} into a new folder", result.Reason);
+        return result;
+    }
+
     public FileCopyResult Import(string projectPath, string targetFolderRelativePath, string sourcePath)
     {
         var name = Path.GetFileName(sourcePath);

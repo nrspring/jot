@@ -43,6 +43,10 @@ public partial class ProjectTab(PageViewModel page, Control view) : ObservableOb
     /// <summary>True for the tab being shown.</summary>
     [ObservableProperty]
     private bool isSelected;
+
+    /// <summary>True while the tab is being dragged to another place in the strip.</summary>
+    [ObservableProperty]
+    private bool isDragging;
 }
 
 /// <summary>The main page: a strip of tabs, and the selected one's page under them. There is always at least one tab.</summary>
@@ -363,6 +367,75 @@ public partial class ProjectTabsViewModel(
             await NewTab();
         else if (wasSelected)
             Select(Tabs[Math.Min(index, Tabs.Count - 1)]);
+    }
+
+    /// <summary>Puts a tab at another place in the strip, as when it is dragged. The tab showing stays the one showing.</summary>
+    public void Move(ProjectTab tab, int index)
+    {
+        var from = Tabs.IndexOf(tab);
+        if (from < 0)
+            return;
+
+        index = Math.Clamp(index, 0, Tabs.Count - 1);
+        if (index != from)
+            Tabs.Move(from, index);
+    }
+
+    /// <summary>True when the tab has another to its right, so there is something for "close tabs to the right" to close.</summary>
+    public bool HasTabsToRight(ProjectTab tab)
+    {
+        var index = Tabs.IndexOf(tab);
+        return index >= 0 && index < Tabs.Count - 1;
+    }
+
+    /// <summary>Closes every tab to the right of this one. The tab itself stays, and is shown if the one showing was closed.</summary>
+    public async Task CloseToRightAsync(ProjectTab tab)
+    {
+        var index = Tabs.IndexOf(tab);
+        if (index >= 0)
+            await CloseManyAsync(Tabs.Skip(index + 1).ToList(), keep: tab);
+    }
+
+    /// <summary>Closes every tab but this one, which is then the one shown.</summary>
+    public async Task CloseOthersAsync(ProjectTab tab)
+    {
+        if (Tabs.Contains(tab))
+            await CloseManyAsync(Tabs.Where(x => x != tab).ToList(), keep: tab);
+    }
+
+    /// <summary>Closes every tab, leaving one new one.</summary>
+    public Task CloseAllTabsAsync() => CloseManyAsync(Tabs.ToList(), keep: null);
+
+    /// <summary>
+    /// Closes several tabs, saving each first. If any can't be saved none is closed: that tab is shown, to say why, and
+    /// what is typed in it is not lost.
+    /// </summary>
+    /// <param name="keep">The tab to show if the one showing is among those closed. Null shows the last that is left, or a new tab if none is.</param>
+    private async Task CloseManyAsync(IReadOnlyList<ProjectTab> closing, ProjectTab? keep)
+    {
+        if (closing.Count == 0)
+            return;
+
+        foreach (var tab in closing)
+        {
+            if (await tab.Page.CanNavigateAwayAsync())
+                continue;
+
+            Select(tab);
+            return;
+        }
+
+        var showingGoes = Selected is not null && closing.Contains(Selected);
+        if (showingGoes)
+            Selected = null;
+
+        foreach (var tab in closing)
+            Remove(tab);
+
+        if (Tabs.Count == 0)
+            await NewTab();
+        else if (showingGoes)
+            Select(keep ?? Tabs[^1]);
     }
 
     /// <summary>

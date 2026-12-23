@@ -32,9 +32,7 @@ public partial class ProjectContentService
         {
             Directory.CreateDirectory(path);
             created = true;
-            File.WriteAllText(
-                Path.Combine(path, FolderSettingsFileName),
-                JsonSerializer.Serialize(new FolderSettings { Name = displayName }, JsonOptions));
+            WriteFolderSettings(path, displayName);
             return OperationResult.Success();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -46,6 +44,10 @@ public partial class ProjectContentService
             return OperationResult.Refused($"Jot couldn't create the folder: {ex.Message}");
         }
     }
+
+    private static void WriteFolderSettings(string folder, string name) =>
+        File.WriteAllText(Path.Combine(folder, FolderSettingsFileName),
+            JsonSerializer.Serialize(new FolderSettings { Name = name }, JsonOptions));
 
     /// <summary>
     /// What a note's picture folder is named after the note: "plan.md" keeps its pictures in "plan.assets". Such folders

@@ -67,6 +67,9 @@ public interface IProjectContentService
     /// <param name="destinationFolder">The folder to put the copy in. It is made if it isn't there.</param>
     FileCopyResult CopyOut(string projectPath, string relativePath, string destinationFolder);
 
+    /// <summary>Copies a file into a new folder beside it, named after the file without its extension.</summary>
+    FileCopyResult CopyIntoNewFolder(string projectPath, string relativePath);
+
     /// <summary>
     /// Adds a file from outside the project to one of its folders, as a copy: the original is left where it is. Only notes
     /// (.md), PDFs, Excel workbooks and PNG or JPG pictures are taken, up to a size limit. Nothing is replaced: if the name is taken the copy

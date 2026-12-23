@@ -459,6 +459,55 @@ public class ContentFileTests
         Assert.Equal("There is no folder to copy it to.", _content.CopyOut(project.Path, "quote.pdf", destination).Reason);
     }
 
+    // ----- Copying into a new folder -----
+
+    [Fact]
+    public void A_copy_gets_a_sibling_folder_named_after_the_file()
+    {
+        using var project = new Check.TempFolder();
+        var original = project.PutBytes("quotes/Quote v2.1.PDF", [1, 2, 3]);
+
+        var result = _content.CopyIntoNewFolder(project.Path, Path.GetRelativePath(project.Path, original));
+
+        var folder = Path.Combine(project.Full("quotes"), "Quote v2.1");
+        Assert.True(result.Succeeded, result.Reason);
+        Assert.Equal(Path.Combine(folder, "Quote v2.1.PDF"), result.SavedPath);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(result.SavedPath!));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(original));
+        Assert.True(File.Exists(Path.Combine(folder, "folder.json")));
+    }
+
+    [Fact]
+    public void A_note_copy_uses_its_file_name_and_keeps_its_pictures()
+    {
+        using var project = new Check.TempFolder();
+        const string note = "# Heading\n\n![](plan.assets/photo.png)";
+        project.Put("plan.md", note);
+        project.PutBytes("plan.assets/photo.png", [4, 5, 6]);
+
+        var result = _content.CopyIntoNewFolder(project.Path, "plan.md");
+
+        Assert.True(result.Succeeded, result.Reason);
+        Assert.Equal(note, project.Get("plan/plan.md"));
+        Assert.Equal([4, 5, 6], File.ReadAllBytes(project.Full("plan/plan.assets/photo.png")));
+        Assert.True(project.Has("plan.assets/photo.png"));
+    }
+
+    [Fact]
+    public void A_copy_does_not_write_into_an_existing_folder()
+    {
+        using var project = new Check.TempFolder();
+        project.Put("quote.pdf");
+        project.Put("quote/quote.pdf", "existing copy");
+
+        var result = _content.CopyIntoNewFolder(project.Path, "quote.pdf");
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("already something named \"quote\"", result.Reason);
+        Assert.Equal("existing copy", project.Get("quote/quote.pdf"));
+        Assert.False(project.Has("quote/folder.json"));
+    }
+
     // ----- Adding from outside -----
 
     [Fact]

@@ -257,6 +257,41 @@ public partial class ProjectViewModel
         }
     }
 
+    public async Task CopyIntoNewFolderAsync(FolderNode source)
+    {
+        if (!source.IsFile)
+            return;
+
+        // Save this file first if it is the one being edited.
+        if (string.Equals(DocumentPath, source.RelativePath, StringComparison.OrdinalIgnoreCase)
+            && !await TrySaveAsync(force: false))
+            return;
+
+        var parent = FolderOf(source);
+        var name = Path.GetFileNameWithoutExtension(source.FolderName);
+        var folder = Path.Combine(parent, name);
+        var projectPath = Project.Path;
+        var veto = await plugins.FolderCreatingAsync(new FolderCreatingArgs(Project.Name, projectPath, parent, name))
+            ?? await plugins.NoteCreatingAsync(new NoteCreatingArgs(Project.Name, projectPath, folder, source.FolderName, NoteSource.Imported));
+        if (veto is not null)
+        {
+            ShowToast(veto.Message);
+            return;
+        }
+
+        var result = await Task.Run(() => content.CopyIntoNewFolder(projectPath, source.RelativePath));
+        if (!result.Succeeded || result.SavedPath is null)
+        {
+            ShowToast(result.Reason ?? $"Jot couldn't copy \"{source.FolderName}\".");
+            return;
+        }
+
+        plugins.FolderCreated(FolderArgsFor(folder));
+        plugins.NoteCreated(NoteArgsFor(Path.GetRelativePath(projectPath, result.SavedPath)));
+        RebuildTree(alsoExpand: folder, keepEdits: true);
+        ShowToast($"Copied to \"{name}\".", good: true);
+    }
+
     private bool CanCreateNewItem() => NewItemProblem(ProjectNaming.Normalize(NewItemBaseName())) is null;
 
     /// <summary>Why the name can't be used. A folder can't be called "plugins"; a note or file can, as it is only a file.</summary>
