@@ -9,7 +9,7 @@ namespace Jot.App.Sections.Project;
 public partial class ProjectViewModel
 {
     /// <summary>What is drawn for an open picture (one bitmap) or PDF (one per page).</summary>
-    public ObservableCollection<Avalonia.Media.Imaging.Bitmap> MediaPages { get; } = [];
+    public ObservableCollection<MediaPage> MediaPages { get; } = [];
 
     /// <summary>True while a PDF is being drawn, which takes a moment for a long one.</summary>
     [ObservableProperty]
@@ -121,7 +121,7 @@ public partial class ProjectViewModel
         IsLoadingMedia = false;
         DownloadNotice = null;
         foreach (var page in MediaPages)
-            page.Dispose();
+            page.Image.Dispose();
 
         MediaPages.Clear();
     }
@@ -265,7 +265,7 @@ public partial class ProjectViewModel
             if (version != _mediaVersion)
             {
                 foreach (var page in pages)
-                    page.Dispose();
+                    page.Image.Dispose();
 
                 return;
             }

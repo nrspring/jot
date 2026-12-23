@@ -4,14 +4,18 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Docnet.Core;
 using Docnet.Core.Models;
+using Docnet.Core.Readers;
 using Jot.Services.Projects.Models;
 using SkiaSharp;
 
 namespace Jot.App.Sections.Project;
 
+/// <summary>A picture, or one page of a PDF with the text on it. A picture, or a scanned page, has no text.</summary>
+public sealed record MediaPage(Bitmap Image, PageText? Text = null);
+
 /// <summary>
 /// Turns a picture or a PDF into bitmaps to draw. Avalonia reads PNG and JPEG itself; a PDF is drawn page by page
-/// with PDFium (through Docnet), which Avalonia can't do on its own.
+/// with PDFium (through Docnet), which Avalonia can't do on its own. PDFium also says where each character of a page is.
 /// </summary>
 public static class DocumentPreview
 {
@@ -33,21 +37,21 @@ public static class DocumentPreview
     /// <summary>A page limit, so a very long PDF doesn't fill memory. The file can still be copied out and read elsewhere.</summary>
     public const int MaxPdfPages = 30;
 
-    /// <summary>The bitmaps for a picture (one) or a PDF (one per page, up to <see cref="MaxPdfPages"/>). Empty for anything else.</summary>
-    public static Task<List<Bitmap>> RenderAsync(FileKind kind, byte[] content) => kind switch
+    /// <summary>What to draw for a picture (one) or a PDF (one per page, up to <see cref="MaxPdfPages"/>). Empty for anything else.</summary>
+    public static Task<List<MediaPage>> RenderAsync(FileKind kind, byte[] content) => kind switch
     {
         FileKind.Image => Task.Run(() => RenderImage(content)),
         FileKind.Pdf => RenderPdfAsync(content),
-        _ => Task.FromResult(new List<Bitmap>())
+        _ => Task.FromResult(new List<MediaPage>())
     };
 
-    private static List<Bitmap> RenderImage(byte[] content)
+    private static List<MediaPage> RenderImage(byte[] content)
     {
         if (TryRenderUpright(content) is { } upright)
-            return [upright];
+            return [new MediaPage(upright)];
 
         using var stream = new MemoryStream(content);
-        return [new Bitmap(stream)];
+        return [new MediaPage(new Bitmap(stream))];
     }
 
     /// <summary>
@@ -113,7 +117,7 @@ public static class DocumentPreview
         }
     }
 
-    private static async Task<List<Bitmap>> RenderPdfAsync(byte[] content)
+    private static async Task<List<MediaPage>> RenderPdfAsync(byte[] content)
     {
         await PdfLock.WaitAsync();
         try
@@ -132,14 +136,15 @@ public static class DocumentPreview
                 // DocLib.Instance owns the native library for the whole process, so it is not disposed, only the reader.
                 using var reader = DocLib.Instance.GetDocReader(content, new PageDimensions(scale));
 
-                var pages = new List<Bitmap>();
+                var pages = new List<MediaPage>();
                 try
                 {
                     var count = Math.Min(reader.GetPageCount(), MaxPdfPages);
                     for (var index = 0; index < count; index++)
                     {
                         using var page = reader.GetPageReader(index);
-                        pages.Add(ToBitmap(page.GetImage(), page.GetPageWidth(), page.GetPageHeight()));
+                        var image = ToBitmap(page.GetImage(), page.GetPageWidth(), page.GetPageHeight());
+                        pages.Add(new MediaPage(image, ReadText(page)));
                     }
 
                     return pages;
@@ -147,7 +152,7 @@ public static class DocumentPreview
                 catch
                 {
                     foreach (var done in pages)
-                        done.Dispose();
+                        done.Image.Dispose();
 
                     throw;
                 }
@@ -156,6 +161,25 @@ public static class DocumentPreview
         finally
         {
             PdfLock.Release();
+        }
+    }
+
+    /// <summary>The page's text, or null when it has none or it can't be read: the page is still shown.</summary>
+    private static PageText? ReadText(IPageReader page)
+    {
+        try
+        {
+            var chars = page.GetCharacters()
+                .Select(x => new PageChar(x.Char, new Rect(
+                    new Point(Math.Min(x.Box.Left, x.Box.Right), Math.Min(x.Box.Top, x.Box.Bottom)),
+                    new Point(Math.Max(x.Box.Left, x.Box.Right), Math.Max(x.Box.Top, x.Box.Bottom)))))
+                .ToList();
+
+            return chars.Count > 0 ? new PageText(chars) : null;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

@@ -40,10 +40,41 @@ app.Put("house/wide.md", "# Wide\n\n```\n" + string.Join(' ', Enumerable.Range(1
 app.Put("house/links.md", "# Links\n\n[the quote](quotes/joinery.md)\n");
 for (var i = 0; i < 40; i++)
     app.Put($"house/elm/{i:00}.md", $"# Elm {i:00}\n\nelm plank\n");
+app.Put("papers/project.json", "{\"Name\":\"Papers\"}");
+app.Put("papers/pricelist.pdf", Pdf(rotate: 0, "Walnut worktop 600mm", "Oak shelf"));
+app.Put("papers/sideways.pdf", Pdf(rotate: 90, "Turned page"));
 app.Put("garden/project.json", "{\"Name\":\"Garden\"}");
 app.Put("garden/beds.md", "# Raised beds\n\nSleepers, treated.\n");
 app.Put("garden/seedlings.md", "# Seedlings\n\nLeaves and peelings.\n");
 app.Put("garden/watering.md", "# Watering can\n\nSpade, fork, rake.\n");
+
+// The smallest PDF that will do: one page with these lines of text on it.
+static string Pdf(int rotate, params string[] lines)
+{
+    var content = "BT /F1 18 Tf 24 TL 40 240 Td " + string.Join(" T* ", lines.Select(x => $"({x}) Tj")) + " ET";
+    string[] objects =
+    [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Rotate {rotate} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    ];
+    var pdf = new System.Text.StringBuilder("%PDF-1.4\n");
+    var offsets = new List<int>();
+    for (var i = 0; i < objects.Length; i++)
+    {
+        offsets.Add(pdf.Length);
+        pdf.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+    }
+
+    var table = pdf.Length;
+    pdf.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+    foreach (var offset in offsets)
+        pdf.Append($"{offset:0000000000} 00000 n \n");
+
+    return pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF").ToString();
+}
 
 app.Start();
 
@@ -397,11 +428,83 @@ try
     Equal("closing all of them leaves a new tab", "New tab", app.Titles);
     Equal("which is shown", app.Tabs.Tabs[0], app.Tabs.Selected);
 
+    // ----- The text of a PDF can be selected and copied. -----
+    app.Search("pricelist");
+    app.OpenResult("pricelist.pdf");
+    app.Wait(() => app.All<PageTextLayer>().Any(x => x.IsEffectivelyVisible && x.Bounds.Width > 0));
+    var layer = app.All<PageTextLayer>().First(x => x.IsEffectivelyVisible);
+    var text = layer.Page!.Text!;
+    Equal("a PDF's text is read", "Walnut worktop 600mm" + Environment.NewLine + "Oak shelf", text.Between(0, text.Length));
+
+    // Where part of the page is on screen, from where it is in the page's bitmap.
+    Point OnScreen(Rect box, double across) => layer.TranslatePoint(
+        new Point(box.X + box.Width * across, box.Center.Y) * (layer.Bounds.Width / layer.Page!.Image.PixelSize.Width), app.Window)!.Value;
+
+    string Clipboard()
+    {
+        app.Press(PhysicalKey.C, RawInputModifiers.Control);
+        var read = app.Window.Clipboard!.TryGetTextAsync();
+        app.Done(read);
+        return read.Result ?? string.Empty;
+    }
+
+    var firstLine = text.Highlights(0, "Walnut worktop 600mm".Length).Single();
+    var (dragFrom, dragTo) = (OnScreen(firstLine, 0.001), OnScreen(firstLine, 0.999));
+    app.Window.MouseMove(dragFrom);
+    app.Window.MouseDown(dragFrom, MouseButton.Left);
+    app.Window.MouseMove(dragTo, RawInputModifiers.LeftMouseButton);
+    app.Window.MouseUp(dragTo, MouseButton.Left);
+    app.Pump();
+    Equal("dragging along a line selects it", "Walnut worktop 600mm", layer.SelectedText);
+    Equal("and Ctrl+C copies it", "Walnut worktop 600mm", Clipboard());
+
+    var word = OnScreen(text.Highlights(0, 6).Single(), 0.5);
+    app.Pump(600);
+    for (var click = 0; click < 2; click++)
+    {
+        app.Window.MouseDown(word, MouseButton.Left);
+        app.Window.MouseUp(word, MouseButton.Left);
+    }
+
+    app.Pump();
+    Equal("a double-click selects a word", "Walnut", layer.SelectedText);
+    app.Press(PhysicalKey.A, RawInputModifiers.Control);
+    Equal("Ctrl+A selects the page", "Walnut worktop 600mm" + Environment.NewLine + "Oak shelf", Clipboard());
+
+    // A turned page: the text has to be found where it is drawn, running down the page.
+    app.Search("sideways");
+    app.OpenResult("sideways.pdf");
+    app.Wait(() => app.All<PageTextLayer>().Any(x => x.IsEffectivelyVisible && x.Page?.Text?.Length == "Turned page".Length));
+    var turned = app.All<PageTextLayer>().First(x => x.IsEffectivelyVisible);
+    var bitmap = (Avalonia.Media.Imaging.WriteableBitmap)turned.Page!.Image;
+    var shaded = turned.Page.Text!.Highlights(0, turned.Page.Text.Length);
+    var area = shaded.Aggregate((a, b) => a.Union(b));
+    Equal("a turned page's text runs down it", true, area.Height > area.Width);
+    Equal("and is where the ink is", true, InkShare(bitmap, area) > 0.99);
 }
 catch (Exception ex)
 {
     failed++;
     Console.WriteLine($"FAILED  {ex}");
+}
+
+// How much of a page's dark pixels lies inside the box.
+static double InkShare(Avalonia.Media.Imaging.WriteableBitmap bitmap, Rect box)
+{
+    using var buffer = bitmap.Lock();
+    int all = 0, inside = 0;
+    for (var y = 0; y < buffer.Size.Height; y++)
+    for (var x = 0; x < buffer.Size.Width; x++)
+    {
+        if (System.Runtime.InteropServices.Marshal.ReadByte(buffer.Address, y * buffer.RowBytes + x * 4) > 128)
+            continue;
+
+        all++;
+        if (box.Inflate(4).Contains(new Point(x, y)))
+            inside++;
+    }
+
+    return all == 0 ? 0 : (double)inside / all;
 }
 
 Console.WriteLine($"{passed} passed, {failed} failed");

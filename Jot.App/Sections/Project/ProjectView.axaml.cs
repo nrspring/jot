@@ -75,7 +75,7 @@ public partial class ProjectView : UserControl
             if (e.Property.Name == nameof(NoteViewer.Markdown))
                 StyleTaskBoxesWhenDrawn(NoteViewer, _noteOpenedAtTop);
         };
-        MediaView.ContextRequested += OnMediaContextRequested;
+        SetUpPageSelection();
         SetUpNoteSelection();
         DownloadButton.Click += OnDownloadClick;
         SetUpHtmlView();
@@ -238,19 +238,6 @@ public partial class ProjectView : UserControl
         }
 
         flyout.ShowAt(button);
-    }
-
-    /// <summary>Right-clicking an open picture, or a page of a PDF, offers to copy it.</summary>
-    private void OnMediaContextRequested(object? sender, ContextRequestedEventArgs e)
-    {
-        var label = _viewModel?.DocumentPath?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == true ? "Copy page as image" : "Copy image";
-        if (PicturesAt(e.Source) is not [{ } picture])
-            return;
-
-        var menu = new ContextMenu();
-        menu.Items.Add(CopyImageItem(picture, label));
-        menu.Open(MediaView);
-        e.Handled = true;
     }
 
     /// <summary>

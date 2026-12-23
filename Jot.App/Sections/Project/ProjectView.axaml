@@ -382,7 +382,10 @@
 									<ItemsControl.ItemTemplate>
 										<DataTemplate>
 											<Border Classes="Raised" HorizontalAlignment="Center">
-												<Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="1100" />
+												<Panel>
+													<Image Source="{Binding Image}" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="1100" />
+													<project:PageTextLayer Page="{Binding}" />
+												</Panel>
 											</Border>
 										</DataTemplate>
 									</ItemsControl.ItemTemplate>
