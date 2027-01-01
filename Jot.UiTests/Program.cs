@@ -81,12 +81,22 @@ static string Pdf(int rotate, params string[] lines)
     return pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF").ToString();
 }
 
+TablesInNote.Put(app);
 app.Start();
 
 ScrollViewer NoteScroller() => app.Named<Control>("NoteViewer").GetVisualDescendants().OfType<ScrollViewer>().First();
 
+// "tables" runs only those checks and "others" all but them, so that the two can be run at the same time.
+var only = args.FirstOrDefault();
+
 try
 {
+    if (only == "tables")
+    {
+        TablesInNote.Check(app, Equal);
+        return Finish();
+    }
+
     // ----- The search tab. -----
     Equal("a new tab", "New tab", app.Titles);
     app.Search("walnut");
@@ -757,6 +767,9 @@ try
     var copiedNote = app.Window.Clipboard!.TryGetTextAsync();
     app.Done(copiedNote);
     Equal("copying the whole note takes the list with it", true, copiedNote.Result!.Contains("▣ ett" + Environment.NewLine + "▣ two"));
+
+    if (only is null)
+        TablesInNote.Check(app, Equal);
 }
 catch (Exception ex)
 {
@@ -783,8 +796,14 @@ static double InkShare(Avalonia.Media.Imaging.WriteableBitmap bitmap, Rect box)
     return all == 0 ? 0 : (double)inside / all;
 }
 
-Console.WriteLine($"{passed} passed, {failed} failed");
-app.Dispose();
+return Finish();
 
-// The app's own timers would otherwise keep the process going.
-Environment.Exit(failed == 0 ? 0 : 1);
+int Finish()
+{
+    Console.WriteLine($"{passed} passed, {failed} failed");
+    app.Dispose();
+
+    // The app's own timers would otherwise keep the process going.
+    Environment.Exit(failed == 0 ? 0 : 1);
+    return failed;
+}

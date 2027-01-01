@@ -116,12 +116,7 @@ public partial class ProjectView
             editor.ShowInline();
             editor.Changed += list => OnInlineChecklistChanged(editor, list);
 
-            var at = panel.Children.IndexOf(block);
-            Grid.SetRow(editor, Grid.GetRow(block));
-            Grid.SetColumn(editor, Grid.GetColumn(block));
-            DockPanel.SetDock(editor, DockPanel.GetDock(block));
-            panel.Children.RemoveAt(at);
-            panel.Children.Insert(at, editor);
+            PutInPlaceOf(panel, block, editor);
         }
 
         var lists = MarkdownChecklist.FindAll(viewModel.DocumentText.ReplaceLineEndings("\n").Split('\n')).ToList();
@@ -130,6 +125,16 @@ public partial class ProjectView
             if (editor.Tag is int index && index < lists.Count && !editor.Shows(viewModel.DocumentPath, lists[index].List))
                 editor.Open(lists[index].List, 0, viewModel.DocumentPath);
         }
+    }
+
+    private static void PutInPlaceOf(Panel panel, Control old, Control with)
+    {
+        var at = panel.Children.IndexOf(old);
+        Grid.SetRow(with, Grid.GetRow(old));
+        Grid.SetColumn(with, Grid.GetColumn(old));
+        DockPanel.SetDock(with, DockPanel.GetDock(old));
+        panel.Children.RemoveAt(at);
+        panel.Children.Insert(at, with);
     }
 
     private void OnInlineChecklistChanged(ChecklistEditorView editor, MarkdownChecklist list)

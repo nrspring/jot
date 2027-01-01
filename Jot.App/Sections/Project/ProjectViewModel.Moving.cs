@@ -113,7 +113,7 @@ public partial class ProjectViewModel
 
         RebuildTree(Remap, alsoExpand, keepEdits: true);
         if (IsRenderedView)
-            RenderedText = ForDisplay(DocumentText);
+            DrawNote();
     }
 
     /// <summary>

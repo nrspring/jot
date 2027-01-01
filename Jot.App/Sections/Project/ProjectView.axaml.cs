@@ -76,6 +76,7 @@ public partial class ProjectView : UserControl
         DownloadButton.Click += OnDownloadClick;
         SetUpHtmlView();
         SetUpTablePicker();
+        SetUpTablesInNote();
         SetUpChecklists();
         SetUpInserts();
         SetUpExport();
@@ -680,10 +681,11 @@ public partial class ProjectView : UserControl
 
             // The viewer would open any link, including one to a program on this PC. Jot opens only web and mail links.
             if (NoteViewer.Engine is Markdown.Avalonia.Markdown engine)
-                engine.HyperlinkCommand = _viewModel.OpenLinkCommand;
+                engine.HyperlinkCommand = FollowLinks(_viewModel);
         }
 
         CloseOverlays();
+        CloseTableInNote();
         PushDocumentText();
         FocusOpenDialog();
     }
@@ -931,6 +933,8 @@ public partial class ProjectView : UserControl
         if ((e.PropertyName == nameof(ProjectViewModel.DocumentPath) && _viewModel?.IsFollowingRename != true)
             || (e.PropertyName == nameof(ProjectViewModel.IsEditorVisible) && _viewModel?.IsEditorVisible != true && !_fileTableOpen))
             CloseOverlays();
+
+        KeepTableInNote(e.PropertyName);
 
         // Nothing selected in one text file stays selected in the next. A file a search found may only now be open.
         if (e.PropertyName == nameof(ProjectViewModel.DocumentPath))

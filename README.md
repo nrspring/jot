@@ -20,7 +20,7 @@ writing your own.
 - **Pick up where you left off.** Starred and recently opened notes are one click away on the empty screens, and `Ctrl+P` finds any file in a project by name.
 - **Keyboard shortcuts** for tabs, files and writing, listed behind the **?** button in the footer.
 - **Checklists** you can tick, **pictures, stars** and drag and drop.
-- **Tables** edited as a grid, or pasted straight from a spreadsheet.
+- **Tables** edited in the preview or as a grid, or pasted straight from a spreadsheet.
 - **Paste from web pages** and documents, keeping headings, lists, tables and links.
 - **Export** a note, a selection or a table to PDF, a picture or HTML.
 - **Any file** can be added to a project. Plugins add file types (such as Excel workbooks), viewers (web pages, workbooks), text formats (JSON, CSV, XML, YAML) and hooks into what Jot does.
@@ -220,9 +220,13 @@ keep: **Keep my version** or **Use the file's version**.
 
 #### Tables
 
-While editing, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and opens it as a
-grid. In the preview, right-click a table and choose **Edit table** for the same grid; closing it takes you back to the
-preview.
+In the preview, click a cell to edit the table where it stands. The note is saved as you go, and the buttons under the
+table are there while you are working in it. `Esc`, **Done** or a click anywhere else shows it formatted again. Cells are
+shown as written while you edit. A click on a link in a cell follows it; click beside the link to edit.
+
+While editing the text, **Table** inserts one. With the cursor in a table the button reads **Edit table**, and opens it
+as a grid in a box of its own. In the preview, right-click a table and choose **Edit table** for the same box; closing it
+takes you back to the preview.
 
 ![Cells selected in the table grid, with the menu to export them](docs/images/table-editor.png)
 
@@ -237,7 +241,7 @@ In the grid:
 - To export part of a table, select it: drag across cells (or `Shift`+click) for a block, `Ctrl`+click for one cell,
   or click a column's letter or a row's number, with `Ctrl` or `Shift` for more than one. Then use **Export** over the
   grid, or right-click the selection. The column headings are always included, and `Esc` clears the selection.
-- **Done** keeps the changes and **Cancel** puts the table back as it was.
+- In the box, **Done** keeps the changes and **Cancel** puts the table back as it was. In the preview, use **Undo**.
 
 **Pasting from a spreadsheet.** Copy cells in Excel (or another spreadsheet) and paste them into a note: they become a
 table, with the first row as its headings and columns of numbers lined up on the right. With the cursor already in a
@@ -948,7 +952,7 @@ The full design, with the reasons for each decision, is in [docs/plugins.md](doc
 | `Jot.Mvvm` | The small base the app's screens are built on: pages, the page factory and the loading spinner. |
 | `Jot.Tests` | xUnit tests for the notes, projects, tables, links, exporting, searching, settings and logging, plus the app's recent-notes list, saved session and page factory. Run them with `dotnet test --project Jot.Tests` (`global.json` turns on the Microsoft Testing Platform runner that xUnit v3 uses). |
 | `Jot.Plugins.Html.Tests`, `Jot.Plugins.CommonTextFormats.Tests`, `Jot.Plugins.Excel.Tests`, `Jot.Plugins.Zip.Tests`, `Jot.Plugins.Sample.Tests` | xUnit tests for each plugin, one project per plugin, so a plugin itself never depends on a test framework. Run one with `dotnet test --project <name>`. |
-| `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. |
+| `Jot.UiTests` | Checks that work the whole app with no screen, on notes of their own: search and its tabs, going to a match, folders in the list, links after a rename or move, copying a code block, plugin messages in the footer, keyboard shortcuts, and the starred and recent lists. Run them with `dotnet run --project Jot.UiTests`. Adding `-- tables` runs only the checks on tables edited in the preview, and `-- others` the rest, so the two can run side by side. |
 | `docs` | [`plugins.md`](docs/plugins.md), the plugin design, and the screenshots used here. |
 
 Build everything with `dotnet build Jot.sln`.

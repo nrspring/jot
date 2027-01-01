@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Jot.App.Sections.Project"
              xmlns:styles="using:Jot.App.Support.Styles"
              x:Class="Jot.App.Sections.Project.TableEditorView">
 	<!-- A table of a note as a grid of boxes. The cells themselves are built in the code behind. -->
@@ -10,6 +11,10 @@
 	</UserControl.Resources>
 
 	<UserControl.Styles>
+		<!-- A table open in the formatted view that the selection there takes in. -->
+		<Style Selector="local|TableEditorView.selected Border#Card">
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+		</Style>
 		<Style Selector="TextBox.cell">
 			<Setter Property="CornerRadius" Value="0" />
 			<Setter Property="Padding" Value="8,5" />
@@ -56,12 +61,17 @@
 			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
+		<!-- In the formatted view, the note's own style for text would otherwise reach the words on these. -->
+		<Style Selector="Button.edge TextBlock, Button.accent TextBlock">
+			<Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+			<Setter Property="FontSize" Value="{Binding $parent[Button].FontSize}" />
+		</Style>
 	</UserControl.Styles>
 
-	<Border Classes="Scrim" Padding="16">
-		<Border Classes="Card Dialog fill">
+	<Border x:Name="Scrim" Classes="Scrim" Padding="16">
+		<Border x:Name="Card" Classes="Card Dialog fill">
 			<Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
-				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+				<Grid x:Name="Toolbar" ColumnDefinitions="*,Auto" ColumnSpacing="12">
 					<WrapPanel ItemSpacing="6" LineSpacing="6">
 						<Button x:Name="AddRowButton" Classes="subtle compact" ToolTip.Tip="Add a row below this one">
 							<StackPanel Orientation="Horizontal" Spacing="6">
@@ -88,7 +98,7 @@
 					</StackPanel>
 				</Grid>
 
-				<ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+				<ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
 					<Grid x:Name="Cells" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,12,12" />
 				</ScrollViewer>
 

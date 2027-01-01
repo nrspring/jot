@@ -35,7 +35,8 @@ public interface ICellInserts
 
 /// <summary>
 /// A table of a note as a grid of boxes, to change its cells, rows and columns without typing bars and dashes. It works on the
-/// table it is given and says when that has changed; putting it in the note is the work of whoever opened it.
+/// table it is given and says when that has changed; putting it in the note is the work of whoever opened it. It is a box over
+/// the note, or stands in the formatted view in place of the table clicked there (<see cref="ShowInline"/>).
 /// </summary>
 public partial class TableEditorView : UserControl
 {
@@ -109,7 +110,82 @@ public partial class TableEditorView : UserControl
 
     public bool IsOpen => _table is not null;
 
-    public void Open(MarkdownTable table, int row, int column)
+    private bool _inline;
+
+    /// <summary>
+    /// Makes this part of the page rather than a box over it: as tall as the table, with the buttons under it. There is no
+    /// Cancel, as the note changes along with the table; Undo takes changes back.
+    /// </summary>
+    /// <param name="width">How wide the page is, which the columns share as those of a drawn table do.</param>
+    public void ShowInline(double width)
+    {
+        _inline = true;
+        _inlineWidth = width;
+        Scrim.Classes.Clear();
+        Scrim.Padding = default;
+        Card.Classes.Clear();
+        CancelButton.IsVisible = Hint.IsVisible = false;
+        ToolTip.SetTip(DoneButton, "Finish editing (Esc)");
+        Scroller.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+        Cells.Margin = new Thickness(0, 0, 0, 6);
+        Grid.SetRow(Toolbar, 2);
+        Scroller.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged)
+                return;
+
+            _inlineWidth = e.NewSize.Width;
+            FitColumns();
+        };
+    }
+
+    private double _inlineWidth;
+
+    /// <summary>In the page, shares the width out evenly between the columns. With too many for that they scroll, as in the box.</summary>
+    private void FitColumns()
+    {
+        if (!_inline || _table is not { } table)
+            return;
+
+        double WidthOf(Control edge)
+        {
+            edge.Measure(Size.Infinity);
+            return edge.DesiredSize.Width;
+        }
+
+        var edges = WidthOf(_rowHeaders[^1]) + Cells.Children.OfType<Button>().Where(x => Grid.GetColumn(x) == table.ColumnCount + 1).Sum(WidthOf);
+        var width = Math.Floor((_inlineWidth - edges - 2) / table.ColumnCount);
+        foreach (var box in _boxes)
+        {
+            if (width >= NarrowestShared)
+            {
+                box.Width = box.MaxWidth = width;
+            }
+            else
+            {
+                box.ClearValue(WidthProperty);
+                box.ClearValue(MaxWidthProperty);
+            }
+        }
+    }
+
+    /// <summary>As narrow as a cell gets in the box.</summary>
+    private const double NarrowestShared = 110;
+
+    /// <summary>The cells as they read, for selecting and copying with the text around them.</summary>
+    public string AsText => _table is not { } table
+        ? string.Empty
+        : string.Join('\n', Enumerable.Range(0, table.RowCount).Select(r => string.Join('\t', Enumerable.Range(0, table.ColumnCount).Select(c => table[r, c]))));
+
+    /// <summary>Where a cell is, for lining the grid up with the table it stands in for.</summary>
+    public Control? CellBox(int row, int column) =>
+        row < _boxes.GetLength(0) && column < _boxes.GetLength(1) ? _boxes[row, column] : null;
+
+    /// <summary>Selects everything in the cell last in use.</summary>
+    public void SelectCell() => Go(_cell.Row, _cell.Column);
+
+    /// <param name="caret">Where in the cell the cursor goes. Without it, everything in the cell is selected.</param>
+    public void Open(MarkdownTable table, int row, int column, int? caret = null)
     {
         _table = table.Clone();
         _asOpened = Written(_table);
@@ -123,7 +199,7 @@ public partial class TableEditorView : UserControl
 
         // Posted, because the boxes only take the cursor once they have been shown.
         _cell = Within(row, column);
-        Dispatcher.UIThread.Post(() => Go(_cell.Row, _cell.Column), DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => Go(_cell.Row, _cell.Column, caret), DispatcherPriority.Input);
     }
 
     /// <summary>Takes the grid away without saying anything, because what it was changing has gone.</summary>
@@ -159,6 +235,12 @@ public partial class TableEditorView : UserControl
     {
         if (_table is null)
             return;
+
+        if (_inline)
+        {
+            Close(keep: true);
+            return;
+        }
 
         if (_confirmingCancel || Written(_table) == _asOpened)
         {
@@ -302,6 +384,7 @@ public partial class TableEditorView : UserControl
         var addRow = Edge("+", "Add a row at the end", null);
         addRow.Click += (_, _) => AddRow(_table!.RowCount);
         Place(addRow, table.RowCount + 1, 0);
+        FitColumns();
     }
 
     private void Place(Control control, int row, int column)

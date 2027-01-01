@@ -347,6 +347,6 @@ public partial class ProjectViewModel
 
         // A link naming the folder may now lead somewhere else, or nowhere.
         if (IsRenderedView)
-            RenderedText = ForDisplay(DocumentText);
+            DrawNote();
     }
 }

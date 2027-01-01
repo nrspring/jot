@@ -226,7 +226,7 @@ public partial class ProjectViewModel
         }
     }
 
-    /// <summary>A checklist edited in the formatted view has changed the note, which is saved like anything typed.</summary>
+    /// <summary>A checklist or table edited in the formatted view has changed the note, which is saved like anything typed.</summary>
     public void SetTextFromPreview(string text)
     {
         if (!IsRenderedView)

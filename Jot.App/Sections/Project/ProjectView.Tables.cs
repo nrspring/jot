@@ -16,7 +16,7 @@ namespace Jot.App.Sections.Project;
 /// Tables in a note, so they aren't typed out by hand: while editing, a button that offers a grid to pick a size from for a new
 /// table, or opens the table the cursor is in as a grid of boxes (<see cref="TableEditorView"/>), and Tab / Shift+Tab to move
 /// between the cells of a table in the text (Tab in the last cell adds a row). In the formatted view, right-clicking a table
-/// offers to edit it, and the same grid opens.
+/// offers to edit it, and the same grid opens; clicking a cell edits the table where it stands (ProjectView.TableInNote.cs).
 /// </summary>
 public partial class ProjectView
 {

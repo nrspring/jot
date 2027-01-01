@@ -45,10 +45,35 @@ public partial class ProjectViewModel
         // The formatted view is only drawn when it is showing, not on every keystroke.
         if (!IsEditing)
         {
-            RenderedText = ForDisplay(value);
+            DrawNote();
             UpdatePlainViewText();
             UpdateTablePreview();
         }
+    }
+
+    private bool _drawingHeld;
+    private bool _drawingDue;
+
+    /// <summary>
+    /// Set by the view while a table is being edited where it stands in the formatted view. Drawing the note again would take
+    /// the table away at each key, so it waits until this is over.
+    /// </summary>
+    public bool HoldDrawing
+    {
+        get => _drawingHeld;
+        set
+        {
+            _drawingHeld = value;
+            if (!value && _drawingDue && IsRenderedView)
+                DrawNote();
+        }
+    }
+
+    private void DrawNote()
+    {
+        _drawingDue = HoldDrawing;
+        if (!HoldDrawing)
+            RenderedText = ForDisplay(DocumentText);
     }
 
     /// <summary>
@@ -117,7 +142,7 @@ public partial class ProjectViewModel
     {
         if (!value)
         {
-            RenderedText = ForDisplay(DocumentText);
+            DrawNote();
             UpdatePlainViewText();
             UpdateTablePreview();
         }
