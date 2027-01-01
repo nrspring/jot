@@ -660,6 +660,103 @@ try
     Equal("the file is selected at the root", "joinery.md", app.Project.SelectedNode?.RelativePath);
     Equal("the old path is gone", false, File.Exists(Path.Combine(app.Notes, "house", nestedQuote)));
     Equal("links follow the file to the root", true, app.Get("house/links.md").Contains("(joinery.md)"));
+    // ----- A checklist is edited in the text with Enter and Tab, and item by item in its editor. -----
+    File.WriteAllText(Path.Combine(app.Notes, "house", "chores.md"), "# Chores\n\n- [ ] one\n- [x] two\n");
+    app.Search("Chores");
+    app.OpenResult("Chores");
+    app.Pump();
+    app.Done(app.Project.ToggleEdit());
+    app.Pump();
+    var note = app.Named<AvaloniaEdit.TextEditor>("EditorBox");
+    string Chores() => note.Text.ReplaceLineEndings("\n");
+    note.TextArea.Focus();
+    note.CaretOffset = note.Document.GetLineByNumber(3).EndOffset;
+    app.Press(PhysicalKey.Enter);
+    Equal("Enter starts the next item", "# Chores\n\n- [ ] one\n- [ ] \n- [x] two\n", Chores());
+    app.Press(PhysicalKey.Tab);
+    Equal("Tab puts it under the one above", "# Chores\n\n- [ ] one\n  - [ ] \n- [x] two\n", Chores());
+    app.Press(PhysicalKey.Enter);
+    Equal("Enter on an empty item moves it out", "# Chores\n\n- [ ] one\n- [ ] \n- [x] two\n", Chores());
+    app.Press(PhysicalKey.Enter);
+    Equal("and then ends the list", "# Chores\n\n- [ ] one\n\n- [x] two\n", Chores());
+
+    note.CaretOffset = note.Document.GetLineByNumber(5).EndOffset;
+    app.Click(app.Named<Button>("ChecklistButton"));
+    app.Pump();
+    var checklist = app.Named<ChecklistEditorView>("ChecklistEditor");
+    List<TextBox> Boxes() => checklist.GetVisualDescendants().OfType<TextBox>().ToList();
+    Equal("the button opens the list the cursor is in, blank lines and all", "one,two", string.Join(",", Boxes().Select(x => x.Text)));
+    app.Press(PhysicalKey.Enter);
+    app.Pump();
+    Boxes()[2].Text = "three";
+    app.Pump();
+    app.Press(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
+    app.Pump();
+    Equal("an item added and moved up is written to the note", "# Chores\n\n- [ ] one\n\n- [ ] three\n- [x] two\n", Chores());
+    app.Press(PhysicalKey.Enter, RawInputModifiers.Control);
+    app.Pump();
+    Equal("Ctrl+Enter closes the editor", false, checklist.IsVisible);
+
+    // ----- In the formatted view the list is edited where it stands. -----
+    app.Done(app.Project.ToggleEdit());
+    File.WriteAllText(Path.Combine(app.Notes, "house", "chores.md"), "# Chores\n\nBefore\n\n- [ ] one\n  - with a **note**\n- [x] two\n\nAfter\n");
+    app.Project.LoadFileAsItIs();
+    app.Pump(500);
+    ChecklistEditorView Inline() => app.All<ChecklistEditorView>().Single(x => x.Tag is 0 && x.IsEffectivelyVisible);
+    List<TextBox> Items() => Inline().GetVisualDescendants().OfType<TextBox>().ToList();
+    Equal("the list is an editor in the preview", "one,two", string.Join(",", Items().Select(x => x.Text)));
+    var first = Inline();
+    Items()[0].Focus();
+    Items()[0].Text = "uno";
+    app.Pump();
+    Equal("typing there changes the note", true, app.Project.DocumentText.Contains("- [ ] uno\n  - with a **note**\n- [x] two\n\nAfter"));
+    Equal("without the note being drawn again", true, ReferenceEquals(first, Inline()));
+    Inline().GetVisualDescendants().OfType<CheckBox>().First().IsChecked = true;
+    app.Pump();
+    Equal("and so does ticking", true, app.Project.DocumentText.Contains("- [x] uno"));
+    Equal("and it is saved", true, app.Wait(() => app.Get("house/chores.md").Contains("- [x] uno")));
+
+    // A change from outside that draws the note no differently still reaches the list.
+    File.WriteAllText(Path.Combine(app.Notes, "house", "chores.md"), app.Get("house/chores.md").Replace("uno", "ett"));
+    app.Project.LoadFileAsItIs();
+    app.Pump(500);
+    Equal("a change to the file shows in the list", "ett,two", string.Join(",", Items().Select(x => x.Text)));
+
+    Items()[1].Focus();
+    app.Press(PhysicalKey.Tab);
+    app.Pump();
+    Equal("Tab in an item adds a row below it", "ett,two,", string.Join(",", Items().Select(x => x.Text)));
+    Equal("and the cursor is in it", true, Items()[2].IsFocused);
+    app.Press(PhysicalKey.ArrowRight, RawInputModifiers.Alt);
+    app.Pump();
+    Equal("Alt+Right puts it under the one above", true, app.Project.DocumentText.Contains("- [x] two\n  - [ ] \n"));
+    app.Press(PhysicalKey.Backspace);
+    app.Pump();
+    Equal("Backspace on an empty item leaves it, and the cursor in it", true, Items().Count == 3 && Items()[2].IsFocused);
+    app.Click(Inline().GetVisualDescendants().OfType<Button>().First(x => x.Name == "DeleteButton"));
+    app.Pump();
+    Equal("Delete takes it away", "ett,two", string.Join(",", Items().Select(x => x.Text)));
+
+    var typedIn = Items()[1];
+    typedIn.Focus();
+    typedIn.CaretIndex = typedIn.Text!.Length;
+    foreach (var typed in new[] { " ", "a", " ", " ", "b", " " })
+    {
+        app.Type(typed);
+        app.Pump();
+    }
+
+    Equal("spaces typed in an item leave the cursor there", true, typedIn.IsFocused && ReferenceEquals(typedIn, Items()[1]));
+    Equal("and are all typed", "two a  b ", typedIn.Text);
+    typedIn.Text = "two";
+    app.Pump();
+
+    app.Click(app.All<CTextBlock>().First(x => x.IsEffectivelyVisible && x.Text == "After"));
+    app.Press(PhysicalKey.A, RawInputModifiers.Control);
+    app.Press(PhysicalKey.C, RawInputModifiers.Control);
+    var copiedNote = app.Window.Clipboard!.TryGetTextAsync();
+    app.Done(copiedNote);
+    Equal("copying the whole note takes the list with it", true, copiedNote.Result!.Contains("▣ ett" + Environment.NewLine + "▣ two"));
 }
 catch (Exception ex)
 {

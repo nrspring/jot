@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Jot.App.Sections.Project"
+             xmlns:styles="using:Jot.App.Support.Styles"
+             x:Class="Jot.App.Sections.Project.ChecklistEditorView">
+	<!-- A checklist of a note as a box to tick and a box to type in for each item. The rows are built in the code behind. -->
+
+	<UserControl.Styles>
+		<!-- A list in the formatted view that the selection there takes in. -->
+		<Style Selector="local|ChecklistEditorView.selected Border#Card">
+			<Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+		</Style>
+		<Style Selector="TextBox.item">
+			<Setter Property="Padding" Value="8,5" />
+			<Setter Property="MinHeight" Value="30" />
+			<Setter Property="FontSize" Value="13" />
+			<Setter Property="TextWrapping" Value="Wrap" />
+		</Style>
+		<Style Selector="TextBox.item.done">
+			<Setter Property="Foreground" Value="{StaticResource FaintTextBrush}" />
+		</Style>
+	</UserControl.Styles>
+
+	<Border x:Name="Scrim" Classes="Scrim" Padding="16">
+		<Border x:Name="Card" Classes="Card Dialog fill">
+			<Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+				<Grid x:Name="Toolbar" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+					<WrapPanel ItemSpacing="6" LineSpacing="6">
+						<Button x:Name="AddButton" Classes="subtle compact" ToolTip.Tip="Add an item below this one (Tab)">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<PathIcon Data="{x:Static styles:JotIcons.Plus}" />
+								<TextBlock Text="Item" />
+							</StackPanel>
+						</Button>
+						<Button x:Name="UpButton" Classes="subtle compact" Content="↑" ToolTip.Tip="Move up (Alt+Up)" />
+						<Button x:Name="DownButton" Classes="subtle compact" Content="↓" ToolTip.Tip="Move down (Alt+Down)" />
+						<Button x:Name="OutdentButton" Classes="subtle compact" Content="←" ToolTip.Tip="Move out a level (Shift+Tab or Alt+Left)" />
+						<Button x:Name="IndentButton" Classes="subtle compact" Content="→" ToolTip.Tip="Put under the item above (Alt+Right)" />
+						<Button x:Name="DeleteButton" Classes="subtle compact" Content="Delete" ToolTip.Tip="Delete this item" />
+						<Button x:Name="LinkButton" Classes="subtle compact" Focusable="False" Content="Link" ToolTip.Tip="Put a link in this item (Ctrl+K)" />
+						<Button x:Name="UndoButton" Classes="ghost compact" Content="Undo" ToolTip.Tip="Undo (Ctrl+Z)" />
+						<Button x:Name="RedoButton" Classes="ghost compact" Content="Redo" ToolTip.Tip="Redo (Ctrl+Y)" />
+					</WrapPanel>
+					<StackPanel x:Name="Closing" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+						<Button x:Name="CancelButton" Classes="ghost compact" Content="Cancel" ToolTip.Tip="Leave the list as it was (Esc)" />
+						<Button x:Name="DoneButton" Classes="accent compact" Content="Done" ToolTip.Tip="Keep the changes (Ctrl+Enter)" />
+					</StackPanel>
+				</Grid>
+
+				<ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+					<StackPanel x:Name="Items" Spacing="4" Margin="0,0,12,12" />
+				</ScrollViewer>
+
+				<TextBlock x:Name="Hint" Grid.Row="2" Classes="Caption" FontSize="11" TextWrapping="Wrap"
+						   Text="Tab adds an item, and Enter splits one. Alt+Right and Alt+Left move it in and out. Alt+Up and Alt+Down reorder. Ctrl+Space ticks. Pasting several lines makes an item of each." />
+			</Grid>
+		</Border>
+	</Border>
+</UserControl>

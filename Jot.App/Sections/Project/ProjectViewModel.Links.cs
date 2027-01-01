@@ -137,7 +137,7 @@ public partial class ProjectViewModel
     private static partial Regex ShownPicture();
 
     /// <summary>The text as the formatted view draws it. Notes it links to or shows are looked up afresh each time, so it always matches what is in the project.</summary>
-    private string ForDisplay(string text) =>
+    internal string ForDisplay(string text) =>
         NoteMarkdown.ForDisplay(text, Links(), DocumentPath ?? string.Empty);
 
     /// <summary>Text of the open note as it goes into an exported page.</summary>
@@ -195,15 +195,6 @@ public partial class ProjectViewModel
         if (string.IsNullOrWhiteSpace(text))
             return;
 
-        // The box of a "- [ ]" item, which is drawn as a link so that it can be clicked.
-        if (text.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
-        {
-            if (int.TryParse(text.AsSpan(NoteMarkdown.TaskLinkPrefix.Length), out var line))
-                _ = ToggleTaskAsync(line);
-
-            return;
-        }
-
         // A link to another file beside the note ("other.md", "../plans/quote.pdf") opens that file here.
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
         {
@@ -235,14 +226,15 @@ public partial class ProjectViewModel
         }
     }
 
-    /// <summary>Ticks or unticks a task clicked in the formatted view, and saves the note at once.</summary>
-    private async Task ToggleTaskAsync(int line)
+    /// <summary>A checklist edited in the formatted view has changed the note, which is saved like anything typed.</summary>
+    public void SetTextFromPreview(string text)
     {
-        if (!IsRenderedView || NoteMarkdown.ToggleTask(DocumentText, line) is not { } changed)
+        if (!IsRenderedView)
             return;
 
-        DocumentText = changed;
-        await TrySaveAsync(force: false);
+        DocumentText = text;
+        if (IsDirty)
+            RestartAutosave();
     }
 
     /// <summary>Opens a file that a search found, as if it had been chosen in the list.</summary>

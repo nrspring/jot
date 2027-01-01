@@ -35,7 +35,8 @@ public static class ShortcutHelp
             new("Ctrl+S", "Save now"),
             new("Ctrl+K", "Insert a link"),
             new("Ctrl+Shift+V", "Paste as plain text"),
-            new("Tab", "Next cell, in a table (Shift+Tab for the one before)"),
+            new("Tab", "Next cell in a table, or move a checklist item in (Shift+Tab goes back)"),
+            new("Enter", "Next item, in a checklist"),
             new("Ctrl+0", "Reset the zoom (Ctrl and the mouse wheel zoom)")
         ]),
         new("Help",

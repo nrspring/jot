@@ -177,9 +177,8 @@ with one. Select it and you see it formatted. **Edit** switches to the Markdown 
 
 - **Saving.** Jot saves as you pause typing, and the bar says "Unsaved changes" until it has. `Ctrl+S` saves straight
   away, and closing the window saves too. There is no Save button.
-- **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box. Click the box in
-  the preview to tick or untick it; the note is saved at once. Boxes in a note shown inside another note can't be
-  clicked there.
+- **Checklists.** A list item starting `[ ]` or `[x]` (`- [ ] Order the tiles`) is shown with a box, and in the preview
+  the list is [edited where it stands](#checklists). Boxes in a note shown inside another note can't be ticked there.
 - **Where a note opens.** A note you open starts at its top, whatever you had scrolled to in the one before.
 - **Highlighting and line breaks.** `==like this==` is shown highlighted, and `<br>` starts a new line, which is the
   way to get two lines in a table cell. Both are shown as typed inside code.
@@ -250,6 +249,28 @@ rows and two columns, all rows the same length.
 Tables stay ordinary Markdown pipe tables, so you can also type in them (`Tab` moves between cells there too). A `|`
 inside a cell is written `\|`. There are no merged cells or formulas, because Markdown has none.
 
+#### Checklists
+
+In the preview each checklist is edited where it stands: tick the boxes and type in the items, and the note is saved as
+you go. The buttons under a list show while you are working in it. Items are shown as written, so a link in one isn't
+clickable there.
+
+While editing the text, **Checklist** starts one (selected lines become its items). With the cursor in a checklist the
+button reads **Edit checklist**, and opens it as the same list in a box of its own.
+
+In the list:
+
+- `Tab` adds an item below. `Enter` does too, splitting the text at the cursor. **Delete** removes the item you are in.
+- `Alt+Right` moves an item under the one above it, and `Alt+Left` (or `Shift+Tab`) moves it back out. `Alt+Up` and
+  `Alt+Down` reorder. Items under
+  an item go with it, as do any other indented lines under it.
+- `Ctrl+Space` ticks or unticks. **Link** (`Ctrl+K`) puts a link in the item.
+- Pasting several lines makes an item of each.
+- In the box opened while editing, **Done** keeps the changes and **Cancel** puts the list back as it was.
+
+You can also type in the text: `Enter` on an item starts the next one (on an empty item it moves out a level, or ends
+the list), and `Tab` and `Shift+Tab` move the item in and out. Checklists inside a quote can be edited this way too.
+
 #### Exporting
 
 **Export** above a note, or right-click, offers three things:
@@ -316,7 +337,9 @@ The **?** button in the footer, or `F1`, lists them, and `Esc` closes the list.
 | `Ctrl+S` | Save now |
 | `Ctrl+K` | Insert a link |
 | `Ctrl+Shift+V` | Paste as plain text |
-| `Tab`, `Shift+Tab` | Next cell / previous cell, in a table |
+| `Tab`, `Shift+Tab` | Next cell / previous cell, in a table. In the text of a checklist, move the item in / out a level |
+| `Enter` | Next item, in a checklist |
+| `Tab` | In a checklist's own editor, add an item |
 | `Ctrl+0` | Reset the zoom |
 | `F1`, `Esc` | Show or hide the list, close a box or the list |
 

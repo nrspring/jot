@@ -19,7 +19,7 @@ public partial class ProjectView
 
     /// <summary>True while a box is over the page, which is then the one the keys are for.</summary>
     private bool IsAskingSomething => _viewModel is { IsDeleteVisible: true } or { IsNewItemVisible: true } or { IsReviewVisible: true }
-                                      || TableEditor.IsVisible || LinkPicker.IsVisible || QuickOpen.IsVisible;
+                                      || TableEditor.IsVisible || ChecklistEditor.IsVisible || LinkPicker.IsVisible || QuickOpen.IsVisible;
 
     private void OnProjectShortcut(object? sender, KeyEventArgs e)
     {

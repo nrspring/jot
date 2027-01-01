@@ -240,7 +240,8 @@ public partial class ProjectView
         if (_tableAt + _tableAsInNote.Length > document.TextLength || document.GetText(_tableAt, _tableAsInNote.Length) != _tableAsInNote)
         {
             TableEditor.Dismiss();
-            _viewModel?.ShowToast("The note changed under the table, so the grid has closed. The note is as it now is.");
+            ChecklistEditor.Dismiss();
+            _viewModel?.ShowToast("The note changed while it was being edited here, so this has closed. The note is as it now is.");
             return;
         }
 

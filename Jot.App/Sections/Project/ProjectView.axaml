@@ -291,6 +291,15 @@
 										<TextBlock x:Name="TableButtonText" Text="Table" />
 									</StackPanel>
 								</Button>
+								<!-- In a checklist it opens the list editor; elsewhere it starts one. In the code behind. -->
+								<Button x:Name="ChecklistButton" Classes="subtle compact"
+										IsVisible="{Binding CanInsertTable}"
+										ToolTip.Tip="Start a checklist">
+									<StackPanel Orientation="Horizontal" Spacing="8">
+										<PathIcon Data="{x:Static styles:JotIcons.Checkbox}" />
+										<TextBlock x:Name="ChecklistButtonText" Text="Checklist" />
+									</StackPanel>
+								</Button>
 								<!-- Its menu is built in the code behind. -->
 								<Button x:Name="ExportButton" Classes="subtle compact"
 										IsVisible="{Binding IsMarkdownDocument}"
@@ -589,6 +598,9 @@
 
 		<!-- A table of the note as a grid, over everything while it is open. -->
 		<project:TableEditorView x:Name="TableEditor" ZIndex="6" IsVisible="False" />
+
+		<!-- A checklist of the note, to edit item by item, as the grid is for a table. -->
+		<project:ChecklistEditorView x:Name="ChecklistEditor" ZIndex="6" IsVisible="False" />
 
 		<!-- Where a link should lead, over the note or the table grid, whichever asked. -->
 		<project:LinkPickerView x:Name="LinkPicker" ZIndex="7" IsVisible="False" />

@@ -37,11 +37,7 @@ public partial class ProjectView : UserControl
     private bool _typing;
 
     // The viewer redraws a note for more than a change of its text, so each piece is also styled as it appears.
-    static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) =>
-    {
-        NoteInlines.ShowHidden(block);
-        StyleTaskBox(block);
-    });
+    static ProjectView() => Control.LoadedEvent.AddClassHandler<CTextBlock>((block, _) => NoteInlines.ShowHidden(block));
 
     public ProjectView()
     {
@@ -73,13 +69,14 @@ public partial class ProjectView : UserControl
         NoteViewer.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(NoteViewer.Markdown))
-                StyleTaskBoxesWhenDrawn(NoteViewer, _noteOpenedAtTop);
+                FinishNoteWhenDrawn(_noteOpenedAtTop);
         };
         SetUpPageSelection();
         SetUpNoteSelection();
         DownloadButton.Click += OnDownloadClick;
         SetUpHtmlView();
         SetUpTablePicker();
+        SetUpChecklists();
         SetUpInserts();
         SetUpExport();
         SetUpZoom();
@@ -194,7 +191,6 @@ public partial class ProjectView : UserControl
             menu.Items.Add(edit);
             menu.Items.Add(new Separator());
         }
-
         // On a picture in the note, copying the picture comes first.
         var pictures = PicturesAt(e.Source);
         for (var i = 0; i < pictures.Count; i++)
@@ -290,37 +286,20 @@ public partial class ProjectView : UserControl
     }
 
     /// <summary>
-    /// Styles the boxes once the new text's controls are in place. The text is shorter until then, which pulls a view
-    /// scrolled near the end back up, so where it was is put back: unless it is a new note, which starts at the top.
+    /// Adds what the renderer can't draw once the new text's controls are in place. The text is shorter until then, which pulls
+    /// a view scrolled near the end back up, so where it was is put back: unless it is a new note, which starts at the top.
     /// </summary>
-    private static void StyleTaskBoxesWhenDrawn(Markdown.Avalonia.MarkdownScrollViewer viewer, bool fromTop)
+    private void FinishNoteWhenDrawn(bool fromTop)
     {
-        var at = fromTop ? default : viewer.ScrollValue;
+        var at = fromTop ? default : NoteViewer.ScrollValue;
         Dispatcher.UIThread.Post(() =>
         {
-            viewer.UpdateLayout();
-            StyleTaskBoxes(viewer);
-            AddCodeCopyButtons(viewer);
-            viewer.UpdateLayout();
-            viewer.ScrollValue = at;
+            NoteViewer.UpdateLayout();
+            ShowChecklists();
+            AddCodeCopyButtons(NoteViewer);
+            NoteViewer.UpdateLayout();
+            NoteViewer.ScrollValue = at;
         }, DispatcherPriority.Loaded);
-    }
-
-    private static void StyleTaskBoxes(Visual viewer)
-    {
-        foreach (var block in viewer.GetVisualDescendants().OfType<CTextBlock>())
-            StyleTaskBox(block);
-    }
-
-    /// <summary>A task's box is a link only so that it can be clicked: it is drawn bigger than the text and not underlined.</summary>
-    private static void StyleTaskBox(CTextBlock block)
-    {
-        if (block.Content.FirstOrDefault() is CHyperlink { CommandParameter: { } target } box
-            && target.StartsWith(NoteMarkdown.TaskLinkPrefix, StringComparison.Ordinal))
-        {
-            box.IsUnderline = false;
-            box.FontSize = 18;
-        }
     }
 
     /// <summary>A menu item that puts a picture on the clipboard.</summary>
@@ -786,7 +765,7 @@ public partial class ProjectView : UserControl
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
-        if (OnTableKey(e))
+        if (OnTableKey(e) || OnChecklistKey(e))
             return;
 
         // Only a note has pictures and links. Anything else pastes as it always did.
@@ -941,6 +920,7 @@ public partial class ProjectView : UserControl
         LinkPicker.Dismiss();
         QuickOpen.Dismiss();
         TableEditor.Dismiss();
+        ChecklistEditor.Dismiss();
         EndFileTable();
     }
 
@@ -960,6 +940,10 @@ public partial class ProjectView : UserControl
             if (_viewModel?.IsFollowingRename != true)
                 ShowNoteFromTop();
         }
+
+        // The lists in the formatted view are brought up to the note, which may be drawn no differently for a change to them.
+        if (e.PropertyName is nameof(ProjectViewModel.DocumentText) or nameof(ProjectViewModel.IsRenderedView))
+            Dispatcher.UIThread.Post(ShowChecklists, DispatcherPriority.Loaded);
 
         if (e.PropertyName is nameof(ProjectViewModel.IsNewItemVisible) or nameof(ProjectViewModel.IsReviewVisible)
             or nameof(ProjectViewModel.ReviewFolderName) or nameof(ProjectViewModel.IsDeleteVisible))

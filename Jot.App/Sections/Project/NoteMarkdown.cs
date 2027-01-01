@@ -12,9 +12,6 @@ public static partial class NoteMarkdown
     [GeneratedRegex(@"^(\s*(?:[-*+]|\d+\.)\s+)\[( |x|X)\](?=\s)")]
     private static partial Regex TaskItem();
 
-    /// <summary>The start of the link a task's box is drawn as. The number after it is the task's line in the note.</summary>
-    public const string TaskLinkPrefix = "jot-task:";
-
     // "![alt](My%20Notes.assets/a.png)": the file keeps the escaped link (that is what other Markdown tools expect), but the renderer
     // looks the picture up by the text as written and doesn't undo the escapes, so a link to a local file is unescaped for drawing.
     [GeneratedRegex(@"(!\[[^\]]*\]\()([^)\s]*%[^)\s]*)(\))")]
@@ -87,6 +84,15 @@ public static partial class NoteMarkdown
 
     public const char LastTableMark = '\uE6FF';
 
+    /// <summary>
+    /// Stands where one of the note's own checklists is, for the view to put the list's editor there: the first list has this
+    /// one, the next the one after, and so on. It says nothing of what is in the list, so the note isn't drawn again for a
+    /// change to an item.
+    /// </summary>
+    public const char FirstChecklistMark = '\uE700';
+
+    public const char LastChecklistMark = '\uECFF';
+
     // A bar with an odd number of backslashes before it; the last of them is what escapes it.
     [GeneratedRegex(@"(?<!\\)((?:\\\\)*)\\\|")]
     private static partial Regex EscapedBar();
@@ -103,32 +109,6 @@ public static partial class NoteMarkdown
             return m.Value;
 
         return m.Groups[1].Value + Uri.UnescapeDataString(target) + m.Groups[3].Value;
-    }
-
-    /// <summary>
-    /// The note's text with the task on line <paramref name="number"/> (from 0) ticked, or unticked if it was ticked. Null when
-    /// that line isn't a task. Nothing else changes, line endings included.
-    /// </summary>
-    public static string? ToggleTask(string markdown, int number)
-    {
-        var start = 0;
-        for (var i = 0; i < number; i++)
-        {
-            start = markdown.IndexOf('\n', start) + 1;
-            if (start == 0)
-                return null;
-        }
-
-        if (number < 0)
-            return null;
-
-        var end = markdown.IndexOf('\n', start);
-        var task = TaskItem().Match(end < 0 ? markdown[start..] : markdown[start..end]);
-        if (!task.Success)
-            return null;
-
-        var mark = start + task.Groups[2].Index;
-        return string.Concat(markdown.AsSpan(0, mark), markdown[mark] == ' ' ? "x" : " ", markdown.AsSpan(mark + 1));
     }
 
     /// <param name="markdown">The note's text.</param>
@@ -170,6 +150,9 @@ public static partial class NoteMarkdown
         var headings = depth == 0
             ? tables.Take(LastTableMark - FirstTableMark + 1).Select((x, i) => (x.FirstLine, Table: i)).ToDictionary(x => x.FirstLine, x => x.Table)
             : [];
+        var checklists = depth == 0 && !context.Export
+            ? MarkdownChecklist.FindAll(lines).Take(LastChecklistMark - FirstChecklistMark + 1).Select((x, i) => (Found: x, List: i)).ToDictionary(x => x.Found.FirstLine)
+            : [];
         for (var number = 0; number < lines.Length; number++)
         {
             var line = lines[number];
@@ -193,6 +176,16 @@ public static partial class NoteMarkdown
 
                 blanks = 0;
                 started = true;
+            }
+
+            if (!inFence && checklists.TryGetValue(number, out var checklist))
+            {
+                // A paragraph of its own, in whatever quote or list item the checklist is in.
+                var quote = checklist.Found.List.Prefix;
+                var indent = line[quote.Length..^line[quote.Length..].TrimStart().Length];
+                output.AddRange([quote.TrimEnd(), quote + indent + (char)(FirstChecklistMark + checklist.List), quote.TrimEnd()]);
+                number += checklist.Found.LineCount - 1;
+                continue;
             }
 
             if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
@@ -238,12 +231,8 @@ public static partial class NoteMarkdown
             if (!context.Export && headings.TryGetValue(number, out var table))
                 line = MarkTable(line, (char)(FirstTableMark + table));
 
-            // The box is a link, so it can be clicked. Not in an embedded note (depth above 0): its lines are another file's.
-            line = TaskItem().Replace(line, m =>
-            {
-                var box = m.Groups[2].Value == " " ? "□" : "▣";
-                return m.Groups[1].Value + (depth == 0 && !context.Export ? $"[{box}]({TaskLinkPrefix}{number})" : box);
-            });
+            // The boxes of an embedded note, whose lines are another file's, and of an exported one are only drawn.
+            line = TaskItem().Replace(line, m => m.Groups[1].Value + (m.Groups[2].Value == " " ? "□" : "▣"));
             if (context.Export)
             {
                 output.Add(LinkBareAddresses(line));

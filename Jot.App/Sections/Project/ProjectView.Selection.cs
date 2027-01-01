@@ -36,7 +36,9 @@ public partial class ProjectView
     /// <summary>The blocks of text in the open note, in the order they are read.</summary>
     private List<Control> TextBlocks() => NoteViewer.GetVisualDescendants()
         .OfType<Control>()
-        .Where(x => (x is CTextBlock or SelectableTextBlock || IsCode(x)) && x.IsEffectivelyVisible)
+        .Where(x => (x is CTextBlock or SelectableTextBlock or ChecklistEditorView || IsCode(x)) && x.IsEffectivelyVisible
+            // A checklist is one block, selected whole as code is: its boxes aren't blocks of their own.
+            && x.FindAncestorOfType<ChecklistEditorView>() is null)
         .ToList();
 
     // What is selected in each block, by position in its text. The renderer's own idea of the selected text loses line
@@ -48,6 +50,7 @@ public partial class ProjectView
         CTextBlock c => c.Text ?? string.Empty,
         SelectableTextBlock s => s.Text ?? string.Empty,
         TextBlock t => t.Text ?? string.Empty,
+        ChecklistEditorView l => l.AsText,
         _ => string.Empty
     };
 
@@ -172,6 +175,10 @@ public partial class ProjectView
 
                     break;
 
+                case ChecklistEditorView list:
+                    list.Classes.Set("selected", i >= first.Block && i <= last.Block && (i != first.Block || first.Index < length) && (i != last.Block || last.Index > 0));
+                    break;
+
                 case TextBlock code when IsCode(code):
                     // Selected whole when the selection reaches into it from either side.
                     MarkCode(code, i >= first.Block && i <= last.Block && (i != first.Block || first.Index < length) && (i != last.Block || last.Index > 0));
@@ -199,6 +206,8 @@ public partial class ProjectView
                 s.ClearSelection();
             else if (block is TextBlock code && IsCode(code))
                 MarkCode(code, false);
+            else if (block is ChecklistEditorView list)
+                list.Classes.Set("selected", false);
         }
     }
 
@@ -206,6 +215,8 @@ public partial class ProjectView
     {
         if (!NoteViewer.IsVisible || !e.GetCurrentPoint(NoteViewer).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null
+            // Nor is one in a checklist, which has its own.
+            || (e.Source as Visual)?.FindAncestorOfType<ChecklistEditorView>(includeSelf: true) is not null
             // A click on a code block's copy button isn't the start of a selection.
             || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
@@ -271,6 +282,7 @@ public partial class ProjectView
                 CTextBlock c => _selectedRanges.TryGetValue(c, out var range) ? WordsOf(c, range.Start, range.End) : string.Empty,
                 SelectableTextBlock s => s.SelectedText,
                 TextBlock t when IsCode(t) => IsCodeSelected(t) ? t.Text : string.Empty,
+                ChecklistEditorView l => l.Classes.Contains("selected") ? l.AsText : string.Empty,
                 _ => string.Empty
             };
 
