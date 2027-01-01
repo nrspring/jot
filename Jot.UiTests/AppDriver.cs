@@ -58,6 +58,16 @@ public sealed class AppDriver : IDisposable
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithLifetime(lifetime);
 
+        // Headless has no native drag source. Use Avalonia's managed one to drive drags with mouse events.
+        var dragSourceType = typeof(Window).Assembly.GetType("Avalonia.Platform.InProcessDragSource", throwOnError: true)!;
+        var dragSource = (IPlatformDragSource)Activator.CreateInstance(dragSourceType)!;
+        var locatorType = typeof(AvaloniaLocator);
+        var locator = locatorType.GetProperty("CurrentMutable")!.GetValue(null);
+        var bind = locatorType.GetMethod("Bind", 1, System.Type.EmptyTypes)!.MakeGenericMethod(typeof(IPlatformDragSource));
+        var registration = bind.Invoke(locator, null)!;
+        var toConstant = registration.GetType().GetMethod("ToConstant")!.MakeGenericMethod(dragSourceType);
+        toConstant.Invoke(registration, [dragSource]);
+
         Window = (MainWindow)lifetime.MainWindow!;
         Window.WindowState = WindowState.Normal;
         Window.Width = width;

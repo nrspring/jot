@@ -126,15 +126,20 @@ it. A folder with no files of its own leaves what you had open.
 
 **Tabs** run across the top, and each keeps its own file list, open file and place while you work in the others. **+**
 opens a new tab showing your projects; the one you click opens in that tab. Right-click a file and choose **Open in new
-tab** for another tab on the same project with that file open. Drag a tab to put it in another place in the strip.
+tab** for another tab on the same project with that file open. Drop a tab near the left or right edge of another tab to reorder it.
 Close a tab with its **×** or a middle click; Jot saves it first, and leaves it open if it can't. Right-click a tab for
 **Close all other tabs**, **Close tabs to the right** and **Close all tabs**. If any of the tabs can't be saved none of
 them is closed, and that tab is shown to say why.
 
-When you close Jot it remembers the window's size and place, your tabs and which one was showing, and in each tab the
-open file, whether you were editing it and which folders were open. It is kept in `session.json` beside the settings
-file. Tabs are not reopened if you have since changed the notes folder, and a project or file that has gone is left
-out.
+To see two tabs at once, drag one onto the center of another and drop it when the target tab highlights. The dragged
+tab opens on the right. You can also right-click another tab and choose **Show side by side**. The right tab stays
+visible while you switch tabs on the left. Drag the divider to resize the panes, and click a pane to make it active for
+tab shortcuts. **Exit split** returns to a single view of the active tab.
+
+When you close Jot it remembers the window's size and place, your tabs, the active tab and the split view if you had
+one open. Each tab remembers its open file, whether you were editing it and which folders were open. The session is
+kept in `session.json` beside the settings file. Tabs reopen when you use the same notes folder. Jot skips projects
+and files that have gone.
 
 | To do this | Do this |
 |---|---|
@@ -148,7 +153,7 @@ out.
 | Open a file in another tab | Right-click it and choose **Open in new tab**. |
 | Go to a file by name | `Ctrl+P`, then type part of its name and press `Enter`. It looks through the whole project, including folders that are closed. |
 | Open a folder outside Jot | Right-click it in the list and choose **Open in File Explorer** (**Open in Finder** on a Mac). |
-| Move files and folders | Drag them onto another folder in the list. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. Links in notes to what you move, and from it, are updated. |
+| Move files and folders | Drag them onto another folder in the list, or onto the left margin of the list to move them to the project root. Hold the pointer near the top or bottom of the list while dragging to scroll. To move several at once, pick them with `Ctrl`+click, or `Shift`+click for a run of them, then drag any one of them. Links in notes to what you move, and from it, are updated. |
 | Add files from outside Jot | Drag them onto the file list. They are copied into the project. Any file can be added except a hidden one (a name starting with a dot, such as `.env`). What Jot can then do with it depends on its kind (see [Other kinds of file](#other-kinds-of-file)). |
 | Copy a full path | Right-click a file or folder and choose **Copy full path**. |
 | Delete files and folders | Right-click one and choose **Delete…**, or select it and press `Delete`, then confirm. To delete several at once, select them with `Ctrl` or `Shift`+click first, then right-click any one of them. |

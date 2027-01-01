@@ -104,6 +104,9 @@ public interface IProjectContentService
     /// <param name="name">The name of the file it came from, to name it after. Without one it is named for the time.</param>
     ImageSaveResult SaveImage(string projectPath, string documentRelativePath, byte[] picture, string? name = null);
 
+    /// <summary>Copies a file into the note's assets folder and returns the path of the copy.</summary>
+    FileCopyResult SaveAttachment(string projectPath, string documentRelativePath, string sourcePath);
+
     /// <summary>
     /// Makes a Markdown note in a folder of the project. The file is named by normalizing <paramref name="title"/>
     /// and adding <c>.md</c>, and starts with the title as a heading, so the title is what the list shows.

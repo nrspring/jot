@@ -40,16 +40,19 @@ public partial class ProjectTab(PageViewModel page, Control view) : ObservableOb
     [ObservableProperty]
     private bool canClose = true;
 
-    /// <summary>True for the tab being shown.</summary>
+    /// <summary>True for the active tab, which receives window-level tab shortcuts.</summary>
     [ObservableProperty]
     private bool isSelected;
+
+    [ObservableProperty]
+    private bool isOnRight;
 
     /// <summary>True while the tab is being dragged to another place in the strip.</summary>
     [ObservableProperty]
     private bool isDragging;
 }
 
-/// <summary>The main page: a strip of tabs, and the selected one's page under them. There is always at least one tab.</summary>
+/// <summary>The main page: a strip of tabs, with one or two of their pages visible below.</summary>
 /// <param name="createProjectTab">Builds a tab for a project. The flag says whether to look for folders added outside Jot.</param>
 /// <param name="createChooserTab">Builds a tab showing the list of projects.</param>
 public partial class ProjectTabsViewModel(
@@ -62,9 +65,15 @@ public partial class ProjectTabsViewModel(
 {
     public ObservableCollection<ProjectTab> Tabs { get; } = [];
 
-    /// <summary>The tab being shown. Null only while one is taking another's place.</summary>
+    /// <summary>The active tab. Null only while one is taking another's place.</summary>
     [ObservableProperty]
     private ProjectTab? selected;
+
+    private (ProjectTab? Left, ProjectTab? Right) _panes;
+
+    public (ProjectTab? Left, ProjectTab? Right) Panes => _panes;
+
+    public bool IsSplit => Panes.Right is not null;
 
     /// <summary>Opens another tab on a project with one of its files showing. It goes next to the tab it was asked from.</summary>
     public async Task OpenInNewTabAsync(ProjectViewModel source, string relativePath)
@@ -180,13 +189,17 @@ public partial class ProjectTabsViewModel(
     public Task EnsureATabAsync() => Tabs.Count == 0 ? NewTab() : Task.CompletedTask;
 
     /// <summary>The tabs as they are now, and which is showing, to be reopened next time.</summary>
-    public (List<TabState> Tabs, int Selected) Capture() =>
-        (Tabs.Select(x => x.Project?.CaptureState() ?? new TabState(null)).ToList(), Selected is null ? 0 : Math.Max(0, Tabs.IndexOf(Selected)));
+    public (List<TabState> Tabs, int Selected, SplitState? Split) Capture() =>
+        (Tabs.Select(x => x.Project?.CaptureState() ?? new TabState(null)).ToList(),
+            Selected is null ? 0 : Math.Max(0, Tabs.IndexOf(Selected)),
+            Panes is ({ } left, { } right) ? new SplitState(Tabs.IndexOf(left), Tabs.IndexOf(right)) : null);
 
     /// <summary>Reopens last time's tabs. One whose project has gone is left out.</summary>
-    public async Task RestoreAsync(IReadOnlyList<TabState> saved, int selected, IReadOnlyList<ProjectInfo> projects)
+    public async Task RestoreAsync(IReadOnlyList<TabState> saved, int selected, IReadOnlyList<ProjectInfo> projects, SplitState? split = null)
     {
         ProjectTab? show = null;
+        ProjectTab? left = null;
+        ProjectTab? right = null;
         for (var i = 0; i < saved.Count; i++)
         {
             var state = saved[i];
@@ -209,10 +222,18 @@ public partial class ProjectTabsViewModel(
             else
                 continue;
 
+            if (i == split?.Left)
+                left = tab;
+            if (i == split?.Right)
+                right = tab;
+
             // The one that was showing, or failing that the nearest one before it.
             if (show is null || i <= selected)
                 show = tab;
         }
+
+        if (left is not null && right is not null && left != right && (show == left || show == right))
+            SetPanes(left, right);
 
         if (show is not null)
             Select(show);
@@ -283,12 +304,79 @@ public partial class ProjectTabsViewModel(
         var first = !TabsOf(project.Path).Any();
         var wasSelected = chooser == Selected;
         if (wasSelected)
+        {
             Selected = null;
+            chooser.IsSelected = false;
+        }
 
         Tabs[index] = tab;
         Attach(tab, first);
+        if (chooser == Panes.Right)
+            SetPanes(Panes.Left, tab);
+        else if (chooser == Panes.Left)
+            SetPanes(tab, Panes.Right);
+
         if (wasSelected)
             Select(tab);
+    }
+
+    public bool CanShowOnRight(ProjectTab tab) => tab != Panes.Left && tab != Panes.Right && Tabs.Contains(tab);
+
+    public void ShowOnRight(ProjectTab tab)
+    {
+        if (Panes.Left is { } left && CanShowOnRight(tab))
+            ShowSideBySide(left, tab);
+    }
+
+    public void ShowSideBySide(ProjectTab left, ProjectTab right)
+    {
+        if (left == right || !Tabs.Contains(left) || !Tabs.Contains(right))
+            return;
+
+        var (oldLeft, oldRight) = Panes;
+        SetPanes(left, right);
+        SaveHidden(oldLeft);
+        SaveHidden(oldRight);
+        Select(right);
+
+        void SaveHidden(ProjectTab? tab)
+        {
+            // Select saves the previously active tab. Save any other pane being replaced too.
+            if (tab is not null && tab != left && tab != right && tab != Selected)
+                _ = tab.Page.CanNavigateAwayAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ExitSplit()
+    {
+        if (!IsSplit || Selected is not { } keep)
+            return;
+
+        var hide = keep == Panes.Left ? Panes.Right : Panes.Left;
+        SetPanes(keep, null);
+        if (hide is not null)
+            _ = hide.Page.CanNavigateAwayAsync();
+    }
+
+    private void SetPanes(ProjectTab? left, ProjectTab? right)
+    {
+        if (_panes == (left, right))
+            return;
+
+        var wasSplit = IsSplit;
+        if (right != _panes.Right)
+        {
+            if (_panes.Right is { } previousRight)
+                previousRight.IsOnRight = false;
+            if (right is not null)
+                right.IsOnRight = true;
+        }
+
+        _panes = (left, right);
+        OnPropertyChanged(nameof(Panes));
+        if (wasSplit != IsSplit)
+            OnPropertyChanged(nameof(IsSplit));
     }
 
     /// <summary>Shows a tab. The one being left is saved.</summary>
@@ -298,13 +386,17 @@ public partial class ProjectTabsViewModel(
         if (tab == Selected || !Tabs.Contains(tab))
             return;
 
+        var alreadyVisible = IsSplit && (tab == Panes.Left || tab == Panes.Right);
         var previous = Selected;
         if (previous is not null)
             previous.IsSelected = false;
 
         Selected = tab;
         tab.IsSelected = true;
-        _ = SaveThenLookAgainAsync(previous, tab);
+        if (tab != Panes.Right)
+            SetPanes(tab, Panes.Right);
+
+        _ = SaveThenLookAgainAsync(previous, tab, alreadyVisible);
     }
 
     /// <summary>Shows the tab <paramref name="step"/> places along, going round from the last to the first and back.</summary>
@@ -324,18 +416,21 @@ public partial class ProjectTabsViewModel(
     /// Saves the tab that was left, then brings the one now showing up to date. In that order, because both can be on the
     /// same project, or the same file.
     /// </summary>
-    private async Task SaveThenLookAgainAsync(ProjectTab? previous, ProjectTab tab)
+    private async Task SaveThenLookAgainAsync(ProjectTab? previous, ProjectTab tab, bool alreadyVisible)
     {
         // If it can't be saved the edits stay in its tab, with the reason, and leaving the page or closing asks again.
         if (previous is not null)
             await previous.Page.CanNavigateAwayAsync();
 
-        if (tab.Page is HomeViewModel chooser)
+        if (tab != Selected)
+            return;
+
+        if (tab.Page is HomeViewModel chooser && !alreadyVisible)
             chooser.Reload();
         else if (tab.Project is { } page)
         {
-            // Another tab on the same project may have added, moved or starred files.
-            if (TabsOf(page.Project.Path).Count() > 1)
+            // A hidden tab may have missed file-list updates. Leave a visible list in place under the pointer.
+            if (!alreadyVisible && TabsOf(page.Project.Path).Count() > 1)
                 page.RefreshAfterOutsideChange();
             else
                 page.ReloadIfChangedOnDisk();
@@ -362,11 +457,11 @@ public partial class ProjectTabsViewModel(
 
         Remove(tab);
 
-        // The tab that took its place is shown, or the one before when it was the last. With none left, a new one.
+        // Keep the other pane visible, or show the nearest tab in the strip. With none left, open a new one.
         if (Tabs.Count == 0)
             await NewTab();
         else if (wasSelected)
-            Select(Tabs[Math.Min(index, Tabs.Count - 1)]);
+            Select(Panes.Left ?? Tabs[Math.Min(index, Tabs.Count - 1)]);
     }
 
     /// <summary>Puts a tab at another place in the strip, as when it is dragged. The tab showing stays the one showing.</summary>
@@ -435,7 +530,7 @@ public partial class ProjectTabsViewModel(
         if (Tabs.Count == 0)
             await NewTab();
         else if (showingGoes)
-            Select(keep ?? Tabs[^1]);
+            Select(Panes.Left ?? keep ?? Tabs[^1]);
     }
 
     /// <summary>
@@ -445,6 +540,7 @@ public partial class ProjectTabsViewModel(
     public Task CloseAll()
     {
         Selected = null;
+        SetPanes(null, null);
         foreach (var tab in Tabs.ToList())
             Remove(tab);
 
@@ -517,6 +613,11 @@ public partial class ProjectTabsViewModel(
 
     private void Remove(ProjectTab tab)
     {
+        if (tab == Panes.Left)
+            SetPanes(Panes.Right, null);
+        else if (tab == Panes.Right)
+            SetPanes(Panes.Left, null);
+
         Tabs.Remove(tab);
         tab.IsSelected = false;
         if (tab.Page is HomeViewModel chooser)

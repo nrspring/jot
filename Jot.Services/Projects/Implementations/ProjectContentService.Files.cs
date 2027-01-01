@@ -136,12 +136,20 @@ public partial class ProjectContentService
         return CopyWithoutReplacing(path, destinationFolder, makeFolder: true);
     }
 
+    private readonly Lock _writeLock = new();
+
     public FileSaveResult WriteFile(string projectPath, string relativePath, string text, DateTime? expectedLastWriteUtc)
     {
         if (!TryResolve(projectPath, relativePath, out var root, out var path) || string.Equals(path, root, StringComparison.OrdinalIgnoreCase))
             return new FileSaveResult(false, "That file is not part of this project.");
 
-        text ??= string.Empty;
+        // Two tabs can save the same file. Keep the timestamp check and replacement together.
+        lock (_writeLock)
+            return WriteResolvedFile(path, text ?? string.Empty, expectedLastWriteUtc);
+    }
+
+    private FileSaveResult WriteResolvedFile(string path, string text, DateTime? expectedLastWriteUtc)
+    {
         var temp = path + ".jot-tmp";
         try
         {

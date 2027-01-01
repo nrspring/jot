@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jot.Services.Notes;
+using Jot.Services.Projects.Implementations;
 using Jot.Services.Projects.Models;
 
 namespace Jot.App.Sections.Project;
@@ -36,21 +37,45 @@ public partial class ProjectViewModel
         var added = new List<string>();
         foreach (var path in paths)
         {
-            try
-            {
-                // Not read at all if it is far too big to be taken.
-                if (new FileInfo(path).Length > 100 * 1024 * 1024)
-                    ShowToast($"\"{Path.GetFileName(path)}\" is too large to add to a note.");
-                else if (AddPicture(File.ReadAllBytes(path), Path.GetFileName(path)) is { } markdown)
-                    added.Add(markdown);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                ShowToast($"Jot couldn't read \"{Path.GetFileName(path)}\": {ex.Message}");
-            }
+            if (AddPictureFile(path) is { } markdown)
+                added.Add(markdown);
         }
 
         return added;
+    }
+
+    public string? AddPictureFile(string path)
+    {
+        var name = Path.GetFileName(path);
+        try
+        {
+            // Avoid loading oversized files into memory.
+            if (new FileInfo(path).Length <= 100 * 1024 * 1024)
+                return AddPicture(File.ReadAllBytes(path), name);
+
+            ShowToast($"\"{name}\" is too large to add to a note.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowToast($"Jot couldn't read \"{name}\": {ex.Message}");
+        }
+
+        return null;
+    }
+
+    public string? AddAttachment(string sourcePath)
+    {
+        if (DocumentPath is not { } path || !IsMarkdownDocument)
+            return null;
+
+        var result = content.SaveAttachment(Project.Path, path, sourcePath);
+        if (result.SavedPath is not { } savedPath)
+        {
+            ShowToast(result.Reason ?? "Jot couldn't attach the file.");
+            return null;
+        }
+
+        return NoteInserts.FileLink(path, Path.GetRelativePath(Project.Path, savedPath), Path.GetFileName(sourcePath));
     }
 
     /// <summary>The files a link typed into the open note can lead to: all of the project's, except this one.</summary>
@@ -161,8 +186,7 @@ public partial class ProjectViewModel
         DocumentPath is null ? string.Empty : Path.GetDirectoryName(Path.Combine(Project.Path, DocumentPath)) ?? string.Empty;
 
     /// <summary>
-    /// Opens a link clicked in a note. Only web and mail links are opened: a note can hold any link, and following
-    /// one to a file or program on this PC is not something a click in a document should do.
+    /// Opens a link clicked in a note. Project files open in Jot, and web or mail links open in their system apps.
     /// </summary>
     [RelayCommand]
     public void OpenLink(object? target)
@@ -266,7 +290,49 @@ public partial class ProjectViewModel
         var relative = Path.GetRelativePath(root, fullPath);
         if (FindNode(relative) is { } node)
             SelectedNode = node;
+        else if (IsNoteAttachment(root, fullPath))
+            _ = OpenAttachmentAsync(relative, name);
         else
             ShowToast($"\"{name}\" isn't one of the files Jot lists, so it can't be opened here.");
+    }
+
+    private static bool IsNoteAttachment(string root, string fullPath)
+    {
+        var file = new FileInfo(fullPath);
+        var folder = file.Directory;
+        if (folder is null || !folder.Name.EndsWith(ProjectContentService.AssetsFolderSuffix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        try
+        {
+            if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                return false;
+
+            while (folder is not null && !folder.FullName.Equals(root, comparison))
+            {
+                if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    return false;
+
+                folder = folder.Parent;
+            }
+
+            return folder is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task OpenAttachmentAsync(string path, string name)
+    {
+        var from = DocumentPath;
+        if (path.Equals(from, StringComparison.OrdinalIgnoreCase) || !await TrySaveAsync(force: false) || DocumentPath != from)
+            return;
+
+        PageError = null;
+        OpenDocument(path, name);
+        RestoreSelection();
     }
 }

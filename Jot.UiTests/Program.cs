@@ -4,7 +4,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Input.Raw;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using ColorTextBlock.Avalonia;
 using Jot.App.Sections.Home;
 using Jot.App.Sections.Project;
 using Jot.UiTests;
@@ -38,6 +41,8 @@ app.Put("house/appendix.md", $"# Appendix\n\n{filler}");
 app.Put("house/snippet.md", "# Snippet\n\nRun this:\n\n```\ndotnet build\ndotnet test\n```\n");
 app.Put("house/wide.md", "# Wide\n\n```\n" + string.Join(' ', Enumerable.Range(1, 120).Select(i => $"word{i}")) + "\n```\n");
 app.Put("house/links.md", "# Links\n\n[the quote](quotes/joinery.md)\n");
+app.Put("house/attachments.md", "# Attachment test grid\n\n| Name | Files |\n| --- | --- |\n| Quote | Existing text |\n");
+app.Put("Price List.pdf", Pdf(rotate: 0, "Table attachment"));
 for (var i = 0; i < 40; i++)
     app.Put($"house/elm/{i:00}.md", $"# Elm {i:00}\n\nelm plank\n");
 app.Put("papers/project.json", "{\"Name\":\"Papers\"}");
@@ -389,21 +394,33 @@ try
 
     Border TabBox(ProjectTab tab) => app.All<Border>().First(x => x.Classes.Contains("Tab") && x.DataContext == tab && x.IsEffectivelyVisible);
 
+    Point TabPoint(ProjectTab tab, double across)
+    {
+        var box = TabBox(tab);
+        return box.TranslatePoint(new Point(across * box.Bounds.Width, box.Bounds.Height / 2), app.Window)!.Value;
+    }
+
+    void StartTabDrag(ProjectTab tab, Point dropAt)
+    {
+        var pickUp = TabPoint(tab, 0.5);
+        app.Window.MouseMove(pickUp);
+        app.Window.MouseDown(pickUp, MouseButton.Left);
+        for (var step = 1; step <= 20; step++)
+            app.Window.MouseMove(pickUp + (dropAt - pickUp) * (step / 20.0), RawInputModifiers.LeftMouseButton);
+
+        app.Pump();
+    }
+
     var dragged = app.Tabs.Tabs[0];
     var passed3 = app.Tabs.Tabs[2];
-    var pickUp = TabBox(dragged).TranslatePoint(new Avalonia.Point(TabBox(dragged).Bounds.Width / 2, TabBox(dragged).Bounds.Height / 2), app.Window)!.Value;
-    var dropBox = TabBox(passed3);
-    var dropAt = dropBox.TranslatePoint(new Avalonia.Point(dropBox.Bounds.Width - 2, dropBox.Bounds.Height / 2), app.Window)!.Value;
-
-    app.Window.MouseMove(pickUp);
-    app.Window.MouseDown(pickUp, MouseButton.Left);
-    for (var step = 1; step <= 20; step++)
-        app.Window.MouseMove(pickUp + (dropAt - pickUp) * (step / 20.0), RawInputModifiers.LeftMouseButton);
-
+    var dropAt = TabPoint(passed3, 0.98);
+    StartTabDrag(dragged, dropAt);
     Equal("a tab being dragged is marked", true, dragged.IsDragging);
+    Equal("the far edge shows an insertion marker", true, TabBox(passed3).Classes.Contains("drop-after"));
     app.Window.MouseUp(dropAt, MouseButton.Left);
     app.Pump();
-    Equal("dragging a tab past two others moves it three places along", 2, app.Tabs.Tabs.IndexOf(dragged));
+    Equal("dropping at the far edge reorders the tab", 2, app.Tabs.Tabs.IndexOf(dragged));
+    Equal("reordering keeps a single pane", false, app.Tabs.IsSplit);
     Equal("and shows it", dragged, app.Tabs.Selected);
     Equal("it is no longer marked once dropped", false, dragged.IsDragging);
 
@@ -427,6 +444,84 @@ try
     app.Done(app.Tabs.CloseAllTabsAsync());
     Equal("closing all of them leaves a new tab", "New tab", app.Titles);
     Equal("which is shown", app.Tabs.Tabs[0], app.Tabs.Selected);
+
+    // ----- Two tabs can share the window and keep their own content. -----
+    var chooser = app.Tabs.Selected!;
+    app.Search("renamed plan");
+    app.OpenResult("Renamed plan");
+    var leftPane = app.Tabs.Selected!;
+    app.Tabs.Select(chooser);
+    app.Search("raised beds");
+    app.OpenResult("Raised beds");
+    var rightPane = app.Tabs.Selected!;
+    app.Click(TabBox(chooser));
+    var beforeSplit = app.Tabs.Tabs.ToList();
+    var splitAt = TabPoint(leftPane, 0.5);
+    StartTabDrag(rightPane, splitAt);
+    Equal("the center of the target previews a split", true, TabBox(leftPane).Classes.Contains("drop-split"));
+    Equal("hovering keeps the tab order", true, beforeSplit.SequenceEqual(app.Tabs.Tabs));
+    Equal("the split waits for the drop", false, app.Tabs.IsSplit);
+    app.Window.MouseUp(splitAt, MouseButton.Left);
+    app.Pump();
+    Equal("the split keeps the tab order", true, beforeSplit.SequenceEqual(app.Tabs.Tabs));
+    Equal("the drop highlight clears", false, TabBox(leftPane).Classes.Contains("drop-split"));
+    Equal("the drop target goes on the left", leftPane, app.Tabs.Panes.Left);
+    Equal("the dragged tab goes on the right", rightPane, app.Tabs.Panes.Right);
+
+    bool PaneVisible(ProjectTab tab) => app.All<ProjectView>().Contains(tab.View) && tab.View.IsEffectivelyVisible;
+
+    Equal("both project views are shown", true, PaneVisible(leftPane) && PaneVisible(rightPane));
+    Equal("the project views do not overlap", true, leftPane.View.Bounds.Right < rightPane.View.Bounds.Left);
+    Equal("the tab opened on the right is active", rightPane, app.Tabs.Selected);
+    var (_, activeIndex, savedSplit) = app.Tabs.Capture();
+    Equal("the left tab is saved", app.Tabs.Tabs.IndexOf(leftPane), savedSplit?.Left);
+    Equal("the right tab is saved", app.Tabs.Tabs.IndexOf(rightPane), savedSplit?.Right);
+    Equal("the active pane is saved", savedSplit?.Right, activeIndex);
+
+    var divider = app.Named<GridSplitter>("PaneDivider");
+    var dividerAt = divider.TranslatePoint(new Point(divider.Bounds.Width / 2, divider.Bounds.Height / 2), app.Window)!.Value;
+    var widerAt = dividerAt + new Point(75, 0);
+    var leftWidth = leftPane.View.Bounds.Width;
+    app.Window.MouseMove(dividerAt);
+    app.Window.MouseDown(dividerAt, MouseButton.Left);
+    app.Window.MouseMove(widerAt, RawInputModifiers.LeftMouseButton);
+    app.Window.MouseUp(widerAt, MouseButton.Left);
+    app.Pump();
+    Equal("dragging the divider resizes both panes", true, leftPane.View.Bounds.Width > leftWidth + 50);
+
+    app.Click(TabBox(chooser));
+    Equal("another tab can replace the left pane", chooser, app.Tabs.Panes.Left);
+    Equal("the right pane stays visible", true, PaneVisible(rightPane));
+    app.Click(TabBox(leftPane));
+    var rightFile = rightPane.View.GetVisualDescendants().OfType<TextBlock>()
+        .First(x => x.Text == "Watering can" && x.IsEffectivelyVisible);
+    app.Click(rightFile);
+    Equal("clicking a file activates its pane", rightPane, app.Tabs.Selected);
+    Equal("the first click also opens the file", "watering.md", rightPane.Project!.DocumentPath);
+    Equal("the left keeps its own file", Path.Combine("elm", "empty", "plan.md"), leftPane.Project!.DocumentPath);
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+    Equal("Ctrl+E edits only the active pane", (false, true), (leftPane.Project.IsEditing, rightPane.Project.IsEditing));
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+
+    var replaceAt = TabPoint(chooser, 0.5);
+    StartTabDrag(rightPane, replaceAt);
+    app.Window.MouseUp(replaceAt, MouseButton.Left);
+    app.Pump();
+    Equal("dropping onto another tab changes the pair", (chooser, rightPane), app.Tabs.Panes);
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+    Equal("dragging the active tab also focuses its pane", true, rightPane.Project.IsEditing);
+    app.Press(PhysicalKey.E, RawInputModifiers.Control);
+
+    app.Click(app.Named<Button>("ExitSplitButton"));
+    Equal("exiting split keeps the active tab open full width", rightPane, app.Tabs.Panes.Left);
+    Equal("the other tab stays in the strip", true, app.Tabs.Tabs.Contains(leftPane));
+    Equal("the other tab is hidden", false, PaneVisible(leftPane));
+    app.Click(TabBox(leftPane), MouseButton.Right);
+    app.Click(app.All<MenuItem>().Single(x => x.Header as string == "Show side by side" && x.IsEffectivelyVisible));
+    app.Press(PhysicalKey.W, RawInputModifiers.Control);
+    Equal("Ctrl+W closes the active tab", false, app.Tabs.Tabs.Contains(leftPane));
+    Equal("closing a pane expands the other tab", (rightPane, (ProjectTab?)null), app.Tabs.Panes);
+    app.Done(app.Tabs.CloseAllTabsAsync());
 
     // ----- The text of a PDF can be selected and copied. -----
     app.Search("pricelist");
@@ -481,6 +576,90 @@ try
     var area = shaded.Aggregate((a, b) => a.Union(b));
     Equal("a turned page's text runs down it", true, area.Height > area.Width);
     Equal("and is where the ink is", true, InkShare(bitmap, area) > 0.99);
+
+    // ----- A drop adds pictures and attachments to the cell beneath it. -----
+    app.Search("Attachment test grid");
+    app.OpenResult("Attachment test grid");
+    app.Done(app.Project.ToggleEdit());
+    var editor = app.Named<AvaloniaEdit.TextEditor>("EditorBox");
+    editor.CaretOffset = editor.Document.GetLineByNumber(3).Offset;
+    app.Click(app.Named<Button>("TableButton"));
+    var grid = app.Named<TableEditorView>("TableEditor");
+    var cells = grid.GetVisualDescendants().OfType<TextBox>().ToList();
+    var target = cells.Single(x => x.Tag is (1, 1));
+    using var dropData = new DataTransfer();
+    using var photo = new SkiaSharp.SKBitmap(4, 4);
+    photo.Erase(SkiaSharp.SKColors.Red);
+    foreach (var (name, format) in new[] { ("Photo.jpg", SkiaSharp.SKEncodedImageFormat.Jpeg), ("Sketch.png", SkiaSharp.SKEncodedImageFormat.Png) })
+    {
+        using var bytes = photo.Encode(format, 90);
+        File.WriteAllBytes(Path.Combine(app.Notes, name), bytes.ToArray());
+    }
+
+    foreach (var name in new[] { "Price List.pdf", "Photo.jpg", "Sketch.png" })
+    {
+        var file = app.Window.StorageProvider.TryGetFileFromPathAsync(Path.Combine(app.Notes, name));
+        app.Done(file);
+        dropData.Add(DataTransferItem.CreateFile(file.Result ?? throw new InvalidOperationException($"No storage item for {name}")));
+    }
+
+    var dropAtCell = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), app.Window)!.Value;
+    app.Window.DragDrop(dropAtCell, RawDragEventType.DragEnter, dropData, DragDropEffects.Copy, RawInputModifiers.None);
+    app.Window.DragDrop(dropAtCell, RawDragEventType.DragOver, dropData, DragDropEffects.Copy, RawInputModifiers.None);
+    app.Window.DragDrop(dropAtCell, RawDragEventType.Drop, dropData, DragDropEffects.Copy, RawInputModifiers.None);
+    const string pdfLink = "attachments.assets/Price%20List.pdf";
+    Equal("the drop appends its attachments to the target cell", $"Existing text\n[Price List.pdf]({pdfLink})\n![Photo](attachments.assets/Photo.jpg)\n![Sketch](attachments.assets/Sketch.png)", target.Text);
+    Equal("the cell beside the drop keeps its text", "Quote", cells.Single(x => x.Tag is (1, 0)).Text);
+    foreach (var name in new[] { "Price List.pdf", "Photo.jpg", "Sketch.png" })
+    {
+        var source = Path.Combine(app.Notes, name);
+        var copy = Path.Combine(app.Notes, "house", "attachments.assets", name);
+        Equal($"{name} is copied into the note's assets", true, File.Exists(copy) && File.ReadAllBytes(source).SequenceEqual(File.ReadAllBytes(copy)));
+    }
+
+    app.Click(app.Named<Button>("DoneButton"));
+    app.Done(app.Project.ToggleEdit());
+    app.Pump();
+    var link = app.All<CTextBlock>().Where(x => x.IsEffectivelyVisible).SelectMany(x => x.Content.OfType<CHyperlink>()).Single(x => Equals(x.CommandParameter, pdfLink));
+    link.Command!.Invoke(pdfLink);
+    Equal("the linked PDF opens in Jot", true, app.Wait(() => app.All<PageTextLayer>().Any(x => x.IsEffectivelyVisible && x.Page?.Text?.Length == "Table attachment".Length)));
+
+    // ----- Hold a dragged file at either edge to scroll, then drop it in the margin. -----
+    var nestedQuote = Path.Combine("elm", "empty", "estimates", "joinery.md");
+    app.Project.OpenFoundFile(nestedQuote);
+    app.Pump();
+    var fullTree = app.Named<TreeView>("FileTree").GetVisualDescendants().OfType<ScrollViewer>().First();
+    Equal("the expanded file list fills its viewport", true, fullTree.Extent.Height > fullTree.Viewport.Height);
+    var quoteLabel = app.All<TextBlock>().First(x => x.IsEffectivelyVisible && x.Text == "Joinery quote"
+        && x.FindAncestorOfType<TreeViewItem>() is not null);
+    var margin = app.Named<Border>("RootDropMargin");
+    var fileList = app.Named<Grid>("FileListDropArea");
+    Point InWindow(Control control, double x, double y) => control.TranslatePoint(new Point(x, y), app.Window)!.Value;
+    var pickUpQuote = InWindow(quoteLabel, quoteLabel.Bounds.Width / 2, quoteLabel.Bounds.Height / 2);
+    var dropAtRoot = InWindow(margin, margin.Bounds.Width / 2, margin.Bounds.Height / 2);
+    var scrollAtTop = InWindow(fileList, 50, 6);
+    var scrollAtBottom = InWindow(fileList, 50, fileList.Bounds.Height - 6);
+
+    var beforeDrag = fullTree.Offset.Y;
+    app.Window.MouseMove(pickUpQuote);
+    app.Window.MouseDown(pickUpQuote, MouseButton.Left);
+    app.Window.MouseMove(pickUpQuote + new Vector(8, 0), RawInputModifiers.LeftMouseButton);
+    app.Window.MouseMove(scrollAtBottom, RawInputModifiers.LeftMouseButton);
+    Equal("holding the drag at the bottom scrolls down", true, app.Wait(() => fullTree.Offset.Y > beforeDrag + 36));
+    var afterScrollingDown = fullTree.Offset.Y;
+    app.Window.MouseMove(scrollAtTop, RawInputModifiers.LeftMouseButton);
+    Equal("holding the drag at the top scrolls up", true, app.Wait(() => fullTree.Offset.Y < afterScrollingDown - 36));
+    app.Window.MouseMove(dropAtRoot, RawInputModifiers.LeftMouseButton);
+    Equal("the margin highlights the root drop", true, margin.Classes.Contains("drop-target"));
+    var atMargin = fullTree.Offset.Y;
+    app.Pump();
+    Equal("scrolling stops away from the edges", atMargin, fullTree.Offset.Y);
+    app.Window.MouseUp(dropAtRoot, MouseButton.Left);
+    Equal("the moved note stays open at the root", true, app.Wait(() => app.Project.DocumentPath == "joinery.md"));
+    Equal("dropping clears the margin highlight", false, margin.Classes.Contains("drop-target"));
+    Equal("the file is selected at the root", "joinery.md", app.Project.SelectedNode?.RelativePath);
+    Equal("the old path is gone", false, File.Exists(Path.Combine(app.Notes, "house", nestedQuote)));
+    Equal("links follow the file to the root", true, app.Get("house/links.md").Contains("(joinery.md)"));
 }
 catch (Exception ex)
 {

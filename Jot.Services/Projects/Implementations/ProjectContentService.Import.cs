@@ -191,7 +191,7 @@ public partial class ProjectContentService
     /// Copies a file into a folder under its own name, or with a number added ("report (1).pdf") if that name is taken.
     /// Nothing already there is replaced, and a copy that fails part-way is not left behind.
     /// </summary>
-    private static FileCopyResult CopyWithoutReplacing(string sourcePath, string destinationFolder, bool makeFolder)
+    private static FileCopyResult CopyWithoutReplacing(string sourcePath, string destinationFolder, bool makeFolder, string? reservedFolder = null)
     {
         try
         {
@@ -207,8 +207,9 @@ public partial class ProjectContentService
             // CreateNew fails rather than replacing a file that appears between the check and the copy, so try the next number.
             for (var attempt = 0; attempt < 1000; attempt++)
             {
-                var target = Path.Combine(destinationFolder, attempt == 0 ? name + extension : $"{name} ({attempt}){extension}");
-                if (File.Exists(target) || Directory.Exists(target))
+                var fileName = attempt == 0 ? name + extension : $"{name} ({attempt}){extension}";
+                var target = Path.Combine(destinationFolder, fileName);
+                if (File.Exists(target) || Directory.Exists(target) || (reservedFolder is not null && File.Exists(Path.Combine(reservedFolder, fileName))))
                     continue;
 
                 FileStream copy;

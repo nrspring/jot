@@ -375,10 +375,27 @@ public partial class ProjectView : ICellInserts
         return added;
     }
 
-    public IReadOnlyList<string> AddPictures(IReadOnlyList<string> paths) =>
+    private IReadOnlyList<string> AddPictures(IReadOnlyList<string> paths) =>
         _viewModel?.AddPictureFiles(paths.Where(IsPictureFile)) ?? [];
 
-    public bool HasPictures(IReadOnlyList<string> paths) => paths.Any(IsPictureFile);
+    public IReadOnlyList<string> AddDroppedFiles(IReadOnlyList<string> paths)
+    {
+        if (_viewModel is not { IsMarkdownDocument: true } viewModel)
+            return [];
+
+        var added = new List<string>();
+        foreach (var path in paths)
+        {
+            if (Directory.Exists(path))
+                continue;
+
+            var markdown = IsPictureFile(path) ? viewModel.AddPictureFile(path) : viewModel.AddAttachment(path);
+            if (markdown is not null)
+                added.Add(markdown);
+        }
+
+        return added;
+    }
 
     public IReadOnlyList<string> PictureFiles(string markdown) => _viewModel?.PictureFiles(markdown) ?? [];
 
@@ -392,7 +409,7 @@ public partial class ProjectView : ICellInserts
         if (paths.Count == 0)
             return;
 
-        e.DragEffects = _viewModel is { IsMarkdownDocument: true } && HasPictures(paths) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = _viewModel is { IsMarkdownDocument: true } && paths.Any(IsPictureFile) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 

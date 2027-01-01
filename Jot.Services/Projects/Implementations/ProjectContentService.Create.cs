@@ -50,7 +50,7 @@ public partial class ProjectContentService
             JsonSerializer.Serialize(new FolderSettings { Name = name }, JsonOptions));
 
     /// <summary>
-    /// What a note's picture folder is named after the note: "plan.md" keeps its pictures in "plan.assets". Such folders
+    /// What a note's assets folder is named after the note: "plan.md" keeps its assets in "plan.assets". Such folders
     /// are the note's own, so they are left out of listings and of the review of folders made outside Jot.
     /// </summary>
     public const string AssetsFolderSuffix = ".assets";
@@ -70,20 +70,11 @@ public partial class ProjectContentService
 
         try
         {
-            var folder = Path.GetDirectoryName(documentPath);
-            if (folder is null || !Directory.Exists(folder))
-                return new ImageSaveResult(false, "The note's folder no longer exists. Refresh and try again.");
+            var (assets, problem) = PrepareNoteAssetsFolder(documentPath);
+            if (assets is null)
+                return new ImageSaveResult(false, problem);
 
-            var assetsName = Path.GetFileNameWithoutExtension(documentPath) + AssetsFolderSuffix;
-            var assets = Path.Combine(folder, assetsName);
-            if (File.Exists(assets))
-                return new ImageSaveResult(false, $"There is a file named \"{assetsName}\" where the pictures should go.");
-
-            // A link to somewhere else is not written through, as everywhere else in a project.
-            if (Directory.Exists(assets) && new DirectoryInfo(assets).Attributes.HasFlag(FileAttributes.ReparsePoint))
-                return new ImageSaveResult(false, $"The \"{assetsName}\" folder is a link to somewhere else, so Jot won't save into it.");
-
-            Directory.CreateDirectory(assets);
+            var assetsName = Path.GetFileName(assets);
 
             // CreateNew, so two pastes in the same second can't overwrite each other.
             var stem = PictureStem(name) ?? $"image-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -113,6 +104,52 @@ public partial class ProjectContentService
         {
             return new ImageSaveResult(false, $"Jot couldn't save the picture: {ex.Message}");
         }
+    }
+
+    public FileCopyResult SaveAttachment(string projectPath, string documentRelativePath, string sourcePath)
+    {
+        if (!TryResolve(projectPath, documentRelativePath, out var root, out var documentPath)
+            || string.Equals(documentPath, root, StringComparison.OrdinalIgnoreCase))
+            return new FileCopyResult(false, "That note is not part of this project.");
+
+        var source = new FileInfo(sourcePath);
+        try
+        {
+            if (!source.Exists)
+                return new FileCopyResult(false, $"\"{source.Name}\" isn't an available file.");
+
+            if (source.Length > MaxMediaBytes)
+                return new FileCopyResult(false, $"\"{source.Name}\" is too large to attach. The limit is {MaxMediaBytes / 1024 / 1024} MB.");
+
+            var (assets, problem) = PrepareNoteAssetsFolder(documentPath);
+            if (assets is null)
+                return new FileCopyResult(false, problem);
+
+            var trash = Path.Combine(root, PictureCleanup.TrashFolderName, Path.GetRelativePath(root, assets));
+            return CopyWithoutReplacing(sourcePath, assets, makeFolder: false, reservedFolder: trash);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new FileCopyResult(false, $"Jot couldn't attach \"{source.Name}\": {ex.Message}");
+        }
+    }
+
+    private static (string? Folder, string? Problem) PrepareNoteAssetsFolder(string documentPath)
+    {
+        var folder = Path.GetDirectoryName(documentPath);
+        if (folder is null || !Directory.Exists(folder))
+            return (null, "The note's folder no longer exists. Refresh and try again.");
+
+        var assetsName = Path.GetFileNameWithoutExtension(documentPath) + AssetsFolderSuffix;
+        var assets = new DirectoryInfo(Path.Combine(folder, assetsName));
+        if (File.Exists(assets.FullName))
+            return (null, $"There is a file named \"{assetsName}\" where the note's assets should go.");
+
+        if (assets.LinkTarget is not null || (assets.Exists && IsLink(assets)))
+            return (null, $"The \"{assetsName}\" folder is a link to somewhere else, so Jot won't save into it.");
+
+        assets.Create();
+        return (assets.FullName, null);
     }
 
     /// <summary>The name to save a picture under, from the name of the file it came from: letters, digits, "-" and "_" only. Null when that leaves nothing.</summary>

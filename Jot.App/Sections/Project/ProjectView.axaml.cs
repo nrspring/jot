@@ -131,6 +131,8 @@ public partial class ProjectView : UserControl
 
     // A drag starts once the pointer has moved a little with the button down, so an ordinary click still selects.
     private const double DragThreshold = 6;
+    private const double TreeDragScrollEdge = 36;
+    private const double TreeDragScrollStep = 18;
 
     private PointerPressedEventArgs? _dragPress;
     private Point _dragOrigin;
@@ -141,7 +143,9 @@ public partial class ProjectView : UserControl
 
     /// <summary>True if what was pressed was already selected, so letting go without dragging chooses it alone.</summary>
     private bool _pressedWasSelected;
-    private TreeViewItem? _dropHighlight;
+    private Control? _dropHighlight;
+    private Point? _treeDragPoint;
+    private readonly DispatcherTimer _treeDragScroll = new() { Interval = TimeSpan.FromMilliseconds(30) };
 
     private ContextMenu? _treeMenu;
     private long _lastDragOverTree = long.MinValue / 2;
@@ -159,9 +163,12 @@ public partial class ProjectView : UserControl
         // Heard after the tree has done its selecting.
         FileTree.AddHandler(PointerPressedEvent, (_, _) => EndPicking(), RoutingStrategies.Bubble, handledEventsToo: true);
         FileTree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel);
-        FileTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
-        FileTree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ClearDropHighlight());
-        FileTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+        FileListDropArea.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
+        FileListDropArea.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
+        FileListDropArea.AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndTreeDragOver());
+        FileListDropArea.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+        FileTree.AddHandler(ScrollViewer.ScrollChangedEvent, OnTreeScrollChanged);
+        _treeDragScroll.Tick += ScrollTreeWhileDragging;
         FileTree.ContextRequested += OnTreeContextRequested;
     }
 
@@ -498,7 +505,7 @@ public partial class ProjectView : UserControl
         finally
         {
             _dragged = null;
-            ClearDropHighlight();
+            EndTreeDragOver();
         }
     }
 
@@ -519,41 +526,32 @@ public partial class ProjectView : UserControl
         path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The folder a drop would land in: the folder under the pointer, the folder a file is in, or the project itself over
-    /// blank space (the folder stays null). False when the pointer is over something that can't take a drop.
+    /// The folder a drop would land in: the folder under the pointer, the folder a file is in, or the project itself in
+    /// the left margin or over blank space. Hit-test the position because scrolling can change the row under the pointer.
     /// </summary>
-    private static bool TryFindDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
+    private bool TryGetDropFolder(Point point, out FolderNode? folder, out TreeViewItem? container)
     {
         folder = null;
         container = null;
+
+        if (FileListDropArea.InputHitTest(point) is not { } source)
+            return false;
 
         var item = ItemAt(source);
         if (item?.DataContext is FolderNode { IsPlaceholder: false, IsFolder: false })
             item = item.FindAncestorOfType<TreeViewItem>();
 
-        if (item is null)
-            return true;
-
-        if (item.DataContext is not FolderNode { IsFolder: true, IsPlaceholder: false } found)
-            return false;
-
-        folder = found;
-        container = item;
-        return true;
-    }
-
-    /// <summary>
-    /// Where the items being dragged within the tree would go. False when they are all there already, or a folder would
-    /// go inside itself.
-    /// </summary>
-    private bool TryGetDropFolder(object? source, out FolderNode? folder, out TreeViewItem? container)
-    {
-        if (_dragged is not { } dragged || !TryFindDropFolder(source, out folder, out container))
+        if (item is not null)
         {
-            folder = null;
-            container = null;
-            return false;
+            if (item.DataContext is not FolderNode { IsFolder: true, IsPlaceholder: false } found)
+                return false;
+
+            folder = found;
+            container = item;
         }
+
+        if (_dragged is not { } dragged)
+            return true;
 
         var folderPath = folder?.RelativePath ?? string.Empty;
         if (dragged.Any(x => x.IsFolder && IsInside(folderPath, x.RelativePath)))
@@ -572,72 +570,86 @@ public partial class ProjectView : UserControl
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
         _lastDragOverTree = Environment.TickCount64;
-        FolderNode? folder = null;
-        TreeViewItem? container = null;
-        bool allowed;
-        DragDropEffects effect;
+        e.Handled = true;
 
-        if (_dragged is not null)
-        {
-            // Something from this tree being moved.
-            allowed = TryGetDropFolder(e.Source, out folder, out container);
-            effect = DragDropEffects.Move;
-        }
-        else
-        {
-            // Files from outside: worth a drop if at least one is a kind Jot takes. The rest are explained after the drop.
-            allowed = DraggedFilePaths(e).Any(ProjectContentService.IsImportable)
-                      && TryFindDropFolder(e.Source, out folder, out container);
-            effect = DragDropEffects.Copy;
-        }
-
-        if (!allowed)
+        // One importable file is enough. Any others are dealt with when they are dropped.
+        if (_dragged is null && !DraggedFilePaths(e).Any(ProjectContentService.IsImportable))
         {
             e.DragEffects = DragDropEffects.None;
-            ClearDropHighlight();
+            EndTreeDragOver();
             return;
         }
 
-        e.DragEffects = effect;
-        if (!ReferenceEquals(container, _dropHighlight))
+        var point = e.GetPosition(FileListDropArea);
+        _treeDragPoint = point;
+        // The edge can scroll even over a row that cannot take these items.
+        _treeDragScroll.IsEnabled = TreeDragScrollDelta(point) != 0;
+        var allowed = HighlightTreeDrop(point);
+        e.DragEffects = allowed ? (_dragged is null ? DragDropEffects.Copy : DragDropEffects.Move) : DragDropEffects.None;
+    }
+
+    private double TreeDragScrollDelta(Point point)
+    {
+        var height = FileListDropArea.Bounds.Height;
+        var edge = Math.Min(TreeDragScrollEdge, height / 2);
+        if (point.Y < edge)
+            return -TreeDragScrollStep;
+        if (point.Y > height - edge)
+            return TreeDragScrollStep;
+        return 0;
+    }
+
+    private void ScrollTreeWhileDragging(object? sender, EventArgs e)
+    {
+        if (_treeDragPoint is not { } point || FileTree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is not { } scroller)
+            return;
+
+        var offset = Math.Clamp(scroller.Offset.Y + TreeDragScrollDelta(point), 0, scroller.ScrollBarMaximum.Y);
+        if (offset != scroller.Offset.Y)
         {
-            ClearDropHighlight();
-            _dropHighlight = container;
+            _lastDragOverTree = Environment.TickCount64;
+            scroller.Offset = new Vector(scroller.Offset.X, offset);
+        }
+    }
+
+    private void OnTreeScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.OffsetDelta.Y != 0 && _treeDragPoint is { } point)
+            HighlightTreeDrop(point);
+    }
+
+    private bool HighlightTreeDrop(Point point)
+    {
+        var allowed = TryGetDropFolder(point, out _, out var container);
+        Control? highlight = allowed ? (Control?)container ?? RootDropMargin : null;
+        if (!ReferenceEquals(highlight, _dropHighlight))
+        {
+            _dropHighlight?.Classes.Set("drop-target", false);
+            _dropHighlight = highlight;
+            _dropHighlight?.Classes.Set("drop-target", true);
         }
 
-        // No folder under the pointer means the top of the project: outline the whole list.
-        (container ?? FileTree as Control).Classes.Set(container is null ? "drop-root" : "drop-target", true);
-        e.Handled = true;
+        return allowed;
     }
 
     private void OnTreeDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (_viewModel is null)
-        {
-            ClearDropHighlight();
+        var allowed = TryGetDropFolder(e.GetPosition(FileListDropArea), out var folder, out _);
+        EndTreeDragOver();
+        if (!allowed || _viewModel is not { } viewModel)
             return;
-        }
 
-        var viewModel = _viewModel;
         if (_dragged is { } dragged)
         {
-            var allowed = TryGetDropFolder(e.Source, out var folder, out _);
-            ClearDropHighlight();
-            if (allowed)
-            {
-                // The move rebuilds the tree, so let the drag finish first.
-                Dispatcher.UIThread.Post(() => _ = MoveAndSelectAsync(viewModel, dragged, folder), DispatcherPriority.Input);
-            }
-
+            // The move rebuilds the tree, so let the drag finish first.
+            Dispatcher.UIThread.Post(() => _ = MoveAndSelectAsync(viewModel, dragged, folder), DispatcherPriority.Input);
             return;
         }
 
         var paths = DraggedFilePaths(e);
-        var found = TryFindDropFolder(e.Source, out var target, out _);
-        ClearDropHighlight();
-        if (found && paths.Count > 0)
-            Dispatcher.UIThread.Post(() => _ = viewModel.ImportFilesAsync(paths, target), DispatcherPriority.Input);
+        if (paths.Count > 0)
+            Dispatcher.UIThread.Post(() => _ = viewModel.ImportFilesAsync(paths, folder), DispatcherPriority.Input);
     }
 
     /// <summary>Moves what was dropped, and leaves all of it selected where it now is.</summary>
@@ -651,11 +663,12 @@ public partial class ProjectView : UserControl
             FileTree.SelectedItems.Add(node);
     }
 
-    private void ClearDropHighlight()
+    private void EndTreeDragOver()
     {
+        _treeDragScroll.Stop();
+        _treeDragPoint = null;
         _dropHighlight?.Classes.Set("drop-target", false);
         _dropHighlight = null;
-        FileTree.Classes.Set("drop-root", false);
     }
 
     #endregion
@@ -870,6 +883,30 @@ public partial class ProjectView : UserControl
             : null);
     }
 
+    private (GridLength Files, GridLength Document) _fullWidthColumns;
+
+    internal void SetSplitLayout(bool split)
+    {
+        if (Classes.Contains("split") == split)
+            return;
+
+        var files = ProjectLayout.ColumnDefinitions[0];
+        var document = ProjectLayout.ColumnDefinitions[2];
+        files.MinWidth = split ? 110 : 0;
+        if (split)
+        {
+            _fullWidthColumns = (files.Width, document.Width);
+            files.Width = new GridLength(1, GridUnitType.Star);
+            document.Width = new GridLength(3, GridUnitType.Star);
+        }
+        else
+        {
+            (files.Width, document.Width) = _fullWidthColumns;
+        }
+
+        Classes.Set("split", split);
+    }
+
     // The page is initialized before it is shown, so the rename dialog can already be open by the time the view
     // is attached and bound. Look again then, as well as whenever a dialog opens later.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -890,6 +927,7 @@ public partial class ProjectView : UserControl
         if (TopLevel.GetTopLevel(this) is Window window)
             window.Activated -= OnWindowActivated;
 
+        EndTreeDragOver();
         StopZooming();
 
         base.OnDetachedFromVisualTree(e);
@@ -950,6 +988,9 @@ public partial class ProjectView : UserControl
     private void OnEditorFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() =>
         {
+            if (!ProjectTabsView.IsActivePane(this))
+                return;
+
             EditorBox.TextArea.Focus();
             EditorBox.CaretOffset = EditorBox.Document.TextLength;
         }, DispatcherPriority.Input);
@@ -965,13 +1006,20 @@ public partial class ProjectView : UserControl
         else if (vm.IsNewItemVisible)
             FocusAndSelect(NewItemBox);
         else if (vm.IsDeleteVisible)
-            Dispatcher.UIThread.Post(() => CancelDeleteButton.Focus(), DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ProjectTabsView.IsActivePane(this))
+                    CancelDeleteButton.Focus();
+            }, DispatcherPriority.Input);
     }
 
     // Posted, because the box only becomes focusable once the dialog has been laid out as visible.
-    private static void FocusAndSelect(TextBox box) =>
+    private void FocusAndSelect(TextBox box) =>
         Dispatcher.UIThread.Post(() =>
         {
+            if (!ProjectTabsView.IsActivePane(this))
+                return;
+
             box.Focus();
             box.SelectAll();
         }, DispatcherPriority.Input);

@@ -88,6 +88,14 @@ internal sealed class LoggedProjectContentService(IProjectContentService inner, 
         return result;
     }
 
+    public FileCopyResult SaveAttachment(string projectPath, string documentRelativePath, string sourcePath)
+    {
+        var name = Path.GetFileName(sourcePath);
+        var result = Guard(projectPath, $"attach {name} to {documentRelativePath}", () => inner.SaveAttachment(projectPath, documentRelativePath, sourcePath));
+        Report(projectPath, result.Succeeded, $"attach {name} to {documentRelativePath}", $"Attached {name} to {documentRelativePath}", result.Reason);
+        return result;
+    }
+
     public OperationResult CreateNote(string projectPath, string parentRelativePath, string title) =>
         Operation(projectPath, $"create note \"{title}\" in {Place(parentRelativePath)}",
             $"Created note \"{title}\" in {Place(parentRelativePath)}", () => inner.CreateNote(projectPath, parentRelativePath, title));

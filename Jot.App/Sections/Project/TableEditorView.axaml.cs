@@ -14,7 +14,7 @@ using Jot.Services.Notes;
 
 namespace Jot.App.Sections.Project;
 
-/// <summary>The pictures and links the grid can't make by itself, because they depend on the note and its project.</summary>
+/// <summary>Inserts that depend on the note and its project.</summary>
 public interface ICellInserts
 {
     /// <summary>Asks for picture files, saves them for the note and gives the Markdown for each.</summary>
@@ -23,11 +23,8 @@ public interface ICellInserts
     /// <summary>The same for the pictures on the clipboard.</summary>
     Task<IReadOnlyList<string>> ClipboardPictures();
 
-    /// <summary>Whether any of these files is a picture.</summary>
-    bool HasPictures(IReadOnlyList<string> paths);
-
-    /// <summary>The same for files dragged in.</summary>
-    IReadOnlyList<string> AddPictures(IReadOnlyList<string> paths);
+    /// <summary>Copies files dragged in and gives the Markdown for each.</summary>
+    IReadOnlyList<string> AddDroppedFiles(IReadOnlyList<string> paths);
 
     /// <summary>Asks where a link should lead and gives its Markdown, or null.</summary>
     Task<string?> ChooseLink(string words);
@@ -62,6 +59,7 @@ public partial class TableEditorView : UserControl
     public TableEditorView()
     {
         InitializeComponent();
+        Hint.Text = NoteHint;
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
         AddRowButton.Click += (_, _) => AddRow(_cell.Row + 1);
@@ -76,14 +74,14 @@ public partial class TableEditorView : UserControl
         SetUpSelection();
 
         DragDrop.SetAllowDrop(this, true);
-        AddHandler(DragDrop.DragOverEvent, OnDragOver);
-        AddHandler(DragDrop.DropEvent, OnDrop);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver, handledEventsToo: true);
+        AddHandler(DragDrop.DropEvent, OnDrop, handledEventsToo: true);
     }
 
     /// <summary>Where pictures and links come from. Without it the grid offers neither.</summary>
     public ICellInserts? Inserts { get; set; }
 
-    private const string NoteHint = "Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted, and pictures pasted or dragged in. To export part of the table, drag across cells, or click a letter or number (Ctrl or Shift for more).";
+    private const string NoteHint = "Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Paste spreadsheet cells or pictures, or drop files onto a cell. To export part of the table, drag across cells, or click a letter or number (Ctrl or Shift for more).";
     private const string FileHint = "Tab, Enter and the arrows move between cells. Shift+Enter starts a new line in a cell. Cells copied from a spreadsheet can be pasted. The first row is the headings.";
 
     private bool _forFile;
@@ -525,17 +523,17 @@ public partial class TableEditorView : UserControl
 
         var (row, column) = _cell;
         var box = _boxes[row, column];
-        PutPictures(box, row, column, await Inserts.ChoosePictures());
+        InsertFiles(box, row, column, await Inserts.ChoosePictures());
     }
 
-    /// <summary>Adds pictures at the cursor, or on lines of their own after everything when the whole cell is selected: a picture never replaces what was there.</summary>
-    private void PutPictures(TextBox box, int row, int column, IReadOnlyList<string> pictures)
+    /// <summary>Inserts file Markdown at the cursor, or appends it on new lines when text is selected.</summary>
+    private void InsertFiles(TextBox box, int row, int column, IReadOnlyList<string> files)
     {
-        if (pictures.Count == 0 || !Still(box, row, column))
+        if (files.Count == 0 || !Still(box, row, column))
             return;
 
         var text = box.Text ?? string.Empty;
-        var added = string.Join("\n", pictures);
+        var added = string.Join("\n", files);
         var at = Math.Max(box.SelectionStart, box.SelectionEnd);
         if (box.SelectionStart != box.SelectionEnd || !box.IsFocused)
         {
@@ -587,25 +585,35 @@ public partial class TableEditorView : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = Inserts?.HasPictures(ProjectView.DraggedFilePaths(e)) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        var paths = ProjectView.DraggedFilePaths(e);
+        if (paths.Count == 0)
+            return;
+
+        e.DragEffects = Inserts is not null && _table is not null && paths.Any(File.Exists) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
-    /// <summary>Pictures dropped on a cell go in it; dropped elsewhere on the grid, in the cell last used.</summary>
+    /// <summary>Files go into the cell they were dropped on, or the last cell used if dropped elsewhere on the grid.</summary>
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        var paths = ProjectView.DraggedFilePaths(e);
+        if (paths.Count == 0)
+            return;
+
         e.Handled = true;
+        e.DragEffects = DragDropEffects.None;
         if (Inserts is null || _table is null)
             return;
 
         var under = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<TextBox>().FirstOrDefault(x => x.Tag is ValueTuple<int, int>);
         var (row, column) = under?.Tag is ValueTuple<int, int> cell ? cell : _cell;
-        var pictures = Inserts.AddPictures(ProjectView.DraggedFilePaths(e));
-        if (pictures.Count == 0)
+        var files = Inserts.AddDroppedFiles(paths);
+        if (files.Count == 0)
             return;
 
         Go(row, column);
-        PutPictures(_boxes[row, column], row, column, pictures);
+        InsertFiles(_boxes[row, column], row, column, files);
+        e.DragEffects = DragDropEffects.Copy;
     }
 
     /// <summary>Shows a small copy of each picture a cell holds, at the side of its box.</summary>
@@ -754,7 +762,7 @@ public partial class TableEditorView : UserControl
         if (string.IsNullOrEmpty(text))
         {
             if (Inserts is not null)
-                PutPictures(box, row, column, await Inserts.ClipboardPictures());
+                InsertFiles(box, row, column, await Inserts.ClipboardPictures());
 
             return;
         }

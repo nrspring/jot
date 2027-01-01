@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Jot.App.Sections.Project;
 
 namespace Jot.App.Sections.Home;
 
@@ -147,9 +148,12 @@ public partial class HomeView : UserControl
     }
 
     // Posted, because the box only becomes focusable once the dialog has been laid out as visible.
-    private static void FocusAndSelect(TextBox box) =>
+    private void FocusAndSelect(TextBox box) =>
         Dispatcher.UIThread.Post(() =>
         {
+            if (!ProjectTabsView.IsActivePane(this))
+                return;
+
             box.Focus();
             box.SelectAll();
         }, DispatcherPriority.Input);

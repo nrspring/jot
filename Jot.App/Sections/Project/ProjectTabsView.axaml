@@ -9,6 +9,9 @@
              x:CompileBindings="False"
              x:Class="Jot.App.Sections.Project.ProjectTabsView">
 	<UserControl.Styles>
+		<Style Selector="Grid#PaneGrid UserControl.split Border.Dialog">
+			<Setter Property="MaxWidth" Value="{Binding $parent[UserControl].Bounds.Width}" />
+		</Style>
 		<Style Selector="Border.Tab">
 			<Setter Property="Background" Value="Transparent" />
 			<Setter Property="CornerRadius" Value="6,6,0,0" />
@@ -16,6 +19,9 @@
 		</Style>
 		<Style Selector="Border.Tab:pointerover">
 			<Setter Property="Background" Value="{StaticResource HoverFaintBrush}" />
+		</Style>
+		<Style Selector="Border.Tab.right">
+			<Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
 		</Style>
 		<Style Selector="Border.Tab Button.ghost">
 			<Setter Property="FontSize" Value="12" />
@@ -37,6 +43,20 @@
 		<Style Selector="Border.Tab.current Button.ghost">
 			<Setter Property="Foreground" Value="{StaticResource StrongTextBrush}" />
 		</Style>
+		<Style Selector="Border.TabDrop">
+			<Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+			<Setter Property="CornerRadius" Value="6,6,0,0" />
+		</Style>
+		<Style Selector="Border.Tab.drop-split Border.TabDrop">
+			<Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+			<Setter Property="BorderThickness" Value="1" />
+		</Style>
+		<Style Selector="Border.Tab.drop-before Border.TabDrop">
+			<Setter Property="BorderThickness" Value="2,0,0,0" />
+		</Style>
+		<Style Selector="Border.Tab.drop-after Border.TabDrop">
+			<Setter Property="BorderThickness" Value="0,0,2,0" />
+		</Style>
 	</UserControl.Styles>
 
 	<Grid RowDefinitions="Auto,*">
@@ -50,23 +70,30 @@
 				</ItemsControl.ItemsPanel>
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
-						<!-- A middle click closes the tab too, dragging moves it and right-click offers more ways to close; those are handled in the code behind. -->
-						<Border Classes="Tab" Classes.current="{Binding IsSelected}" Classes.dragging="{Binding IsDragging}">
-							<StackPanel Orientation="Horizontal">
-								<Button Classes="ghost" Padding="12,5,4,5"
-										ToolTip.Tip="{Binding Tip}"
-										Command="{Binding ElementName=Strip, Path=DataContext.SelectCommand}"
-										CommandParameter="{Binding}">
-									<TextBlock Text="{Binding Title}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
-								</Button>
-								<Button Classes="ghost tool" Padding="5" Margin="0,0,3,0" VerticalAlignment="Center"
-										ToolTip.Tip="Close this tab"
-										IsVisible="{Binding CanClose}"
-										Command="{Binding ElementName=Strip, Path=DataContext.CloseCommand}"
-										CommandParameter="{Binding}">
-									<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="8" Height="8" />
-								</Button>
-							</StackPanel>
+						<!-- The code behind handles middle-click, drag and the context menu. -->
+						<Border Classes="Tab" Classes.current="{Binding IsSelected}" Classes.right="{Binding IsOnRight}" Classes.dragging="{Binding IsDragging}">
+							<Grid>
+								<StackPanel Orientation="Horizontal">
+									<Button Classes="ghost" Padding="12,5,4,5"
+											ToolTip.Tip="{Binding Tip}"
+											Command="{Binding ElementName=Strip, Path=DataContext.SelectCommand}"
+											CommandParameter="{Binding}">
+										<StackPanel Orientation="Horizontal" Spacing="5">
+											<PathIcon Data="{x:Static styles:JotIcons.Split}" Width="11" Height="11"
+													  IsVisible="{Binding IsOnRight}" />
+											<TextBlock Text="{Binding Title}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+										</StackPanel>
+									</Button>
+									<Button Classes="ghost tool" Padding="5" Margin="0,0,3,0" VerticalAlignment="Center"
+											ToolTip.Tip="Close this tab"
+											IsVisible="{Binding CanClose}"
+											Command="{Binding ElementName=Strip, Path=DataContext.CloseCommand}"
+											CommandParameter="{Binding}">
+										<PathIcon Data="{x:Static styles:JotIcons.Close}" Width="8" Height="8" />
+									</Button>
+								</StackPanel>
+								<Border Classes="TabDrop" IsHitTestVisible="False" />
+							</Grid>
 						</Border>
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
@@ -76,8 +103,16 @@
 					Command="{Binding NewTabCommand}">
 				<PathIcon Data="{x:Static styles:JotIcons.Plus}" Width="11" Height="11" />
 			</Button>
+			<Button x:Name="ExitSplitButton" Classes="ghost tool" Padding="7,4" Margin="2,0,0,0"
+					VerticalAlignment="Center" FontSize="12" Content="Exit split"
+					IsVisible="{Binding IsSplit}" Command="{Binding ExitSplitCommand}" />
 		</WrapPanel>
 
-		<ContentControl Grid.Row="1" Content="{Binding Selected.View}" />
+		<Grid x:Name="PaneGrid" Grid.Row="1" ColumnDefinitions="*,Auto,*">
+			<GridSplitter x:Name="PaneDivider" Grid.Column="1" Width="6" IsVisible="False"
+						  Background="{StaticResource CardBorderBrush}"
+						  ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+						  AutomationProperties.Name="Resize tab panes" />
+		</Grid>
 	</Grid>
 </UserControl>

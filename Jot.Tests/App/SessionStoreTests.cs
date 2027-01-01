@@ -30,7 +30,8 @@ public class SessionStoreTests : IDisposable
             ],
             Selected: 2,
             new WindowPlacement(Maximized: false, Width: 1280.5, Height: 720, X: -20, Y: 40),
-            Zoom: 1.25);
+            Zoom: 1.25,
+            Split: new SplitState(0, 2));
 
         Store().Save(saved);
         var loaded = Store().Load()!;
@@ -39,6 +40,7 @@ public class SessionStoreTests : IDisposable
         Assert.Equal(saved.Selected, loaded.Selected);
         Assert.Equal(saved.Window, loaded.Window);
         Assert.Equal(saved.Zoom, loaded.Zoom);
+        Assert.Equal(saved.Split, loaded.Split);
         Assert.Equal(3, loaded.Tabs!.Count);
         Assert.Equal(saved.Tabs![0].Project, loaded.Tabs[0].Project);
         Assert.Equal(saved.Tabs[0].Document, loaded.Tabs[0].Document);
@@ -46,6 +48,17 @@ public class SessionStoreTests : IDisposable
         Assert.True(loaded.Tabs[0].Editing);
         Assert.Null(loaded.Tabs[1].Project);
         Assert.False(loaded.Tabs[2].Editing);
+    }
+
+    [Fact]
+    public void A_session_from_before_split_view_opens_with_one_pane()
+    {
+        _temp.Put("data/session.json", """{"Tabs":[{"Project":"garden"},{"Project":"house"}],"Selected":1}""");
+
+        var loaded = Store().Load()!;
+        Assert.Null(loaded.Split);
+        Assert.Equal(1, loaded.Selected);
+        Assert.Equal(2, loaded.Tabs!.Count);
     }
 
     [Fact]
