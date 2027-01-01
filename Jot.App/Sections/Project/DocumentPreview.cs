@@ -143,7 +143,9 @@ public static class DocumentPreview
                     for (var index = 0; index < count; index++)
                     {
                         using var page = reader.GetPageReader(index);
-                        var image = ToBitmap(page.GetImage(), page.GetPageWidth(), page.GetPageHeight());
+                        // What was typed into a form field is held in an annotation on top of the page, as are stamps,
+                        // signatures and added notes, and PDFium leaves all of those out unless asked.
+                        var image = ToBitmap(page.GetImage(RenderFlags.RenderAnnotations), page.GetPageWidth(), page.GetPageHeight());
                         pages.Add(new MediaPage(image, ReadText(page)));
                     }
 
